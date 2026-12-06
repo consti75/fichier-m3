@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Fichier M3</string>
+    <string name="disclaimer">Inoffizielle, kostenlose App. Nicht mit 1fichier oder DSTORAGE verbunden.</string>
+    <string name="api_key">API-Schlüssel</string>
+    <string name="login">Anmelden</string>
+    <string name="logout">Abmelden</string>
+    <string name="back">Zurück</string>
+    <string name="root">Meine Dateien</string>
+    <string name="empty">Dieser Ordner ist leer.</string>
+</resources>

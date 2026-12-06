@@ -1,0 +1,17 @@
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+
+# Niemals einchecken: Original-APK, dekompilierter Code, Schlüssel
+*.apk
+*.apks
+*.xapk
+*.apkm
+*.aab
+analysis/
+decompiled/
+*.keystore
+*.jks
+.env
