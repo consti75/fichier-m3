@@ -8,7 +8,7 @@ ein Redmi-Smartphone (Android 16, HyperOS 3) und ein Xiaomi Pad 6.
 
 ## Bauen
 - CI: `.github/workflows/build.yml` baut bei jedem Push eine Debug-APK (Artifact `fichier-m3-apk`).
-- Lokal: `./gradlew assembleDebug` (braucht Android SDK 37 und JDK 17+).
+- Lokal: `./gradlew assembleDebug` (braucht Android SDK 37.2 und JDK 17+).
 
 ## Code
 `app/src/main/java/io/github/consti75/fichierm3/`
