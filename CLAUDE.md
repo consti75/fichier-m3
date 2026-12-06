@@ -12,10 +12,14 @@ ein Redmi-Smartphone (Android 16, HyperOS 3) und ein Xiaomi Pad 6.
 
 ## Code
 `app/src/main/java/io/github/consti75/fichierm3/`
-- `FichierApi.kt` – API-Client, alle Anfragen nacheinander mit 500 ms Abstand
+- `FichierApi.kt` – API-Client (alle Endpunkte), alle Anfragen nacheinander mit 500 ms Abstand
+- `Session.kt` – Anmeldung (QR-Code über `device/register.cgi` oder API-Schlüssel)
 - `KeyVault.kt` – API-Schlüssel verschlüsselt im Android Keystore
-- `MainViewModel.kt` – Zustand, Ordner-Cache
-- `MainActivity.kt` – Oberfläche
+- `AppSettings.kt` – Einstellungen (Parallelität, WLAN, Design, Sortierung)
+- `MainViewModel.kt` – Zustand, Ordner-Cache, alle Aktionen
+- `MainActivity.kt` – Navigation (NavigationSuiteScaffold), Teilen-Menü
+- `transfer/` – Downloads/Uploads: Liste (JSON-Datei), WorkManager-Worker, Benachrichtigungen
+- `ui/` – Bildschirme (Login, Dateien, Übertragungen, Einstellungen), Dialoge, Theme
 
 ## Regeln
 - Eigener Code, eigenes Icon, eigener Name. **Kein Code, keine Grafiken oder Texte aus der
@@ -25,14 +29,16 @@ ein Redmi-Smartphone (Android 16, HyperOS 3) und ein Xiaomi Pad 6.
 - 1fichier sperrt IPs bei zu vielen Anfragen: nichts parallel abfragen, nicht blind wiederholen.
 - Immer klar als „inoffiziell“ kennzeichnen, keine Werbung, keine Bezahlfunktionen.
 
-## Aufgaben (Reihenfolge)
-1. APK-Analyse der offiziellen App, siehe `docs/APK-ANALYSE.md` (Besitzer muss die APK liefern).
-2. Downloads (`download/get_token.cgi`), Pause/Fortsetzen per HTTP Range, WorkManager.
-3. Uploads, auch mehrere Dateien und über das Android-Teilen-Menü.
-4. Neuer Ordner, Umbenennen, Verschieben, Kopieren, Löschen (mit Rückfrage).
-5. Remote-Upload per URL.
-6. Mehr als die Original-App: Ordnerfreigaben, Dateipasswörter, Videos in externem Player,
-   automatisches Sichern von Ordnern, Suche, Speicherplatzanzeige.
+## Aufgaben
+Erledigt (0.2): APK-Analyse (1.0.7), QR-Login, Downloads mit Pause/Fortsetzen, Uploads (auch
+Teilen-Menü), Ordner/Datei-Verwaltung, Remote-Upload, Ordnerfreigabe, Videos im externen Player,
+Suche, Speicherplatzanzeige, Gutschein.
+
+Offen:
+- Auf echtem Gerät testen (Besitzer), Fehler beheben.
+- Dateipasswörter setzen (`file/chattr.cgi`, Format erst prüfen).
+- Automatisches Sichern von Ordnern (z. B. Kamera).
+- Übersetzungen (EN/FR), Texte stehen derzeit direkt auf Deutsch im Code.
 
 ## Offen
 - Funktionen, die der Besitzer aus der Web-Oberfläche vermisst und die die API nicht bietet:

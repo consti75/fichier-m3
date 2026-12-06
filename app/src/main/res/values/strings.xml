@@ -2,10 +2,15 @@
 <resources>
     <string name="app_name">Fichier M3</string>
     <string name="disclaimer">Inoffizielle, kostenlose App. Nicht mit 1fichier oder DSTORAGE verbunden.</string>
-    <string name="api_key">API-Schlüssel</string>
-    <string name="login">Anmelden</string>
-    <string name="logout">Abmelden</string>
-    <string name="back">Zurück</string>
-    <string name="root">Meine Dateien</string>
-    <string name="empty">Dieser Ordner ist leer.</string>
+    <string name="upload_to_fichier">Zu 1fichier hochladen</string>
+
+    <string name="channel_progress">Laufende Übertragungen</string>
+    <string name="channel_done">Fertige Übertragungen</string>
+    <string name="notif_downloading">Lädt herunter: %1$s</string>
+    <string name="notif_uploading">Lädt hoch: %1$s</string>
+    <string name="notif_download_done">Download fertig</string>
+    <string name="notif_upload_done">Upload fertig</string>
+    <string name="notif_download_failed">Download fehlgeschlagen</string>
+    <string name="notif_upload_failed">Upload fehlgeschlagen</string>
+    <string name="status_waiting">Wartet …</string>
 </resources>

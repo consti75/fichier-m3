@@ -1,0 +1,70 @@
+package io.github.consti75.fichierm3
+
+import android.content.Context
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+enum class SortOrder { NAME, DATE, SIZE, TYPE }
+enum class ThemeMode { SYSTEM, LIGHT, DARK }
+
+data class Settings(
+    val parallelDownloads: Int = 2,
+    val parallelUploads: Int = 2,
+    val wifiOnly: Boolean = false,
+    val theme: ThemeMode = ThemeMode.SYSTEM,
+    val dynamicColor: Boolean = true,
+    val sort: SortOrder = SortOrder.NAME,
+    val sortDescending: Boolean = false,
+    val grid: Boolean = false,
+)
+
+/** Einfache Einstellungen in SharedPreferences, als StateFlow für die Oberfläche. */
+class AppSettings private constructor(context: Context) {
+    private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+    private val _state = MutableStateFlow(read())
+    val state: StateFlow<Settings> = _state.asStateFlow()
+    val current get() = _state.value
+
+    fun update(change: (Settings) -> Settings) {
+        val next = change(_state.value).let {
+            it.copy(
+                parallelDownloads = it.parallelDownloads.coerceIn(1, 5),
+                parallelUploads = it.parallelUploads.coerceIn(1, 5),
+            )
+        }
+        _state.value = next
+        prefs.edit()
+            .putInt("parallel_downloads", next.parallelDownloads)
+            .putInt("parallel_uploads", next.parallelUploads)
+            .putBoolean("wifi_only", next.wifiOnly)
+            .putString("theme", next.theme.name)
+            .putBoolean("dynamic_color", next.dynamicColor)
+            .putString("sort", next.sort.name)
+            .putBoolean("sort_desc", next.sortDescending)
+            .putBoolean("grid", next.grid)
+            .apply()
+    }
+
+    private fun read() = Settings(
+        parallelDownloads = prefs.getInt("parallel_downloads", 2),
+        parallelUploads = prefs.getInt("parallel_uploads", 2),
+        wifiOnly = prefs.getBoolean("wifi_only", false),
+        theme = enumOr(prefs.getString("theme", null), ThemeMode.SYSTEM),
+        dynamicColor = prefs.getBoolean("dynamic_color", true),
+        sort = enumOr(prefs.getString("sort", null), SortOrder.NAME),
+        sortDescending = prefs.getBoolean("sort_desc", false),
+        grid = prefs.getBoolean("grid", false),
+    )
+
+    private inline fun <reified E : Enum<E>> enumOr(name: String?, default: E): E =
+        enumValues<E>().firstOrNull { it.name == name } ?: default
+
+    companion object {
+        @Volatile private var instance: AppSettings? = null
+        fun get(context: Context): AppSettings =
+            instance ?: synchronized(this) {
+                instance ?: AppSettings(context.applicationContext).also { instance = it }
+            }
+    }
+}

@@ -5,93 +5,306 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 
-data class RemoteFolder(val id: Long, val name: String)
-data class RemoteFile(val name: String, val size: Long, val url: String, val date: String)
-data class Listing(val folders: List<RemoteFolder>, val files: List<RemoteFile>)
+data class RemoteFolder(
+    val id: Long,
+    val name: String,
+    /** E-Mail des Besitzers, wenn jemand anderes den Ordner freigegeben hat. */
+    val owner: String? = null,
+    val shared: Boolean = false,
+    val hasPassword: Boolean = false,
+    val created: String = "",
+)
 
-class ApiException(message: String) : IOException(message)
+data class RemoteFile(
+    val name: String,
+    val size: Long,
+    val url: String,
+    val date: String,
+    val contentType: String = "",
+    val hasPassword: Boolean = false,
+    val checksum: String = "",
+) {
+    val isVideo get() = contentType.startsWith("video/") || extension in VIDEO_EXT
+    val isImage get() = contentType.startsWith("image/") || extension in IMAGE_EXT
+    val isAudio get() = contentType.startsWith("audio/") || extension in AUDIO_EXT
+    val extension get() = name.substringAfterLast('.', "").lowercase()
+
+    private companion object {
+        val VIDEO_EXT = setOf("mp4", "mkv", "avi", "mov", "webm", "m4v", "wmv", "flv", "ts", "m2ts")
+        val IMAGE_EXT = setOf("jpg", "jpeg", "png", "gif", "webp", "heic", "bmp")
+        val AUDIO_EXT = setOf("mp3", "flac", "m4a", "aac", "ogg", "wav", "opus")
+    }
+}
+
+data class Listing(
+    val id: Long,
+    val name: String,
+    val folders: List<RemoteFolder>,
+    val files: List<RemoteFile>,
+)
+
+data class FileInfo(
+    val name: String,
+    val size: Long,
+    val date: String,
+    val contentType: String,
+    val checksum: String,
+    val description: String,
+    val path: String,
+    val hasPassword: Boolean,
+    val url: String,
+)
+
+data class AccountInfo(
+    val email: String,
+    val offer: Int,
+    val subscriptionEnd: String,
+    val hotStorage: Long,
+    val coldStorage: Long,
+    val availableStorage: Long,
+    val allowedColdStorage: Long,
+    val availableColdStorage: Long,
+    val uploadForbidden: Boolean,
+    val twoFactor: Boolean,
+)
+
+data class RemoteUploadRequest(val id: Long, val requested: String, val executed: String)
+
+data class DownloadToken(val url: String, val contentType: String)
+
+data class UploadServer(val host: String, val id: String)
+
+class ApiException(message: String, val code: Int = 0) : IOException(message) {
+    val unauthorized get() = code == 401 || code == 403 && message?.contains("flood", true) != true
+}
 
 /**
- * Kleiner Client für die öffentliche 1fichier-API (siehe docs/API.md).
- * 1fichier sperrt bei zu vielen Anfragen die IP, deshalb laufen alle Aufrufe
- * nacheinander mit Mindestabstand und ohne automatische Wiederholung.
+ * Client für die 1fichier-API (siehe docs/API.md).
+ *
+ * 1fichier sperrt die IP, wenn zu viele Anfragen kommen. Deshalb laufen **alle** API-Aufrufe
+ * der ganzen App nacheinander, mit mindestens 500 ms Abstand und ohne automatische Wiederholung.
+ * Die eigentlichen Datei-Übertragungen (Upload-/Download-Server) laufen nicht über diese Sperre.
  */
 class FichierApi(private val apiKey: String) {
 
-    suspend fun list(folderId: Long): Listing {
-        val body = JSONObject().put("folder_id", folderId)
+    // ---------- Ordner ----------
 
-        val folderJson = post("folder/ls.cgi", body).optJSONArray("sub_folders")
-        val folders = (0 until (folderJson?.length() ?: 0)).map { i ->
-            val o = folderJson!!.getJSONObject(i)
-            RemoteFolder(o.getLong("id"), o.getString("name"))
-        }
-
-        val fileJson = post("file/ls.cgi", body).optJSONArray("items")
-        val files = (0 until (fileJson?.length() ?: 0)).map { i ->
-            val o = fileJson!!.getJSONObject(i)
-            RemoteFile(
-                name = o.getString("filename"),
-                size = o.optLong("size"),
-                url = o.getString("url"),
-                date = o.optString("date"),
+    suspend fun list(folderId: Long, owner: String? = null): Listing {
+        val body = JSONObject().put("folder_id", folderId).put("files", 1)
+        if (owner != null) body.put("sharing_user", owner)
+        val json = post("folder/ls.cgi", body)
+        val folders = json.optJSONArray("sub_folders").objects().map { o ->
+            RemoteFolder(
+                id = o.optLong("id"),
+                name = o.optString("name"),
+                owner = o.optString("email").takeIf { it.isNotBlank() } ?: owner,
+                shared = o.optInt("shared") != 0 || o.optString("shared").let { it.isNotBlank() && it != "0" },
+                hasPassword = o.optInt("pass") != 0,
+                created = o.optString("create_date"),
             )
         }
-
+        val files = json.optJSONArray("items").objects().map { it.toRemoteFile() }
         return Listing(
-            folders.sortedBy { it.name.lowercase() },
-            files.sortedBy { it.name.lowercase() },
+            id = folderId,
+            name = json.optString("name"),
+            folders = folders,
+            files = files,
         )
     }
 
-    private suspend fun post(path: String, body: JSONObject): JSONObject = gate.withLock {
-        val wait = lastRequest + MIN_INTERVAL_MS - System.currentTimeMillis()
-        if (wait > 0) delay(wait)
-        try {
-            withContext(Dispatchers.IO) { execute(path, body) }
-        } finally {
-            lastRequest = System.currentTimeMillis()
-        }
+    suspend fun createFolder(parentId: Long, name: String) {
+        post("folder/mkdir.cgi", JSONObject().put("name", name).put("folder_id", parentId))
     }
 
-    private fun execute(path: String, body: JSONObject): JSONObject {
-        val connection = URL(BASE_URL + path).openConnection() as HttpURLConnection
-        try {
-            connection.requestMethod = "POST"
-            connection.connectTimeout = 15_000
-            connection.readTimeout = 30_000
-            connection.instanceFollowRedirects = false
-            connection.doOutput = true
-            connection.setRequestProperty("Authorization", "Bearer $apiKey")
-            connection.setRequestProperty("Content-Type", "application/json")
-            connection.outputStream.use { it.write(body.toString().toByteArray()) }
+    suspend fun renameFolder(folderId: Long, parentId: Long, newName: String) {
+        post(
+            "folder/mv.cgi",
+            JSONObject().put("folder_id", folderId).put("destination_folder_id", parentId).put("rename", newName),
+        )
+    }
 
-            val code = connection.responseCode
-            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
-            val text = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
-            val json = runCatching { JSONObject(text) }.getOrNull()
-                ?: throw ApiException("Unerwartete Antwort (HTTP $code)")
+    suspend fun moveFolder(folderId: Long, destinationId: Long) {
+        post("folder/mv.cgi", JSONObject().put("folder_id", folderId).put("destination_folder_id", destinationId))
+    }
 
-            // Fehler sehen so aus: {"status":"KO","message":"..."}
-            val status = json.optString("status", json.optString("Status"))
-            if (code !in 200..299 || status == "KO") {
-                throw ApiException(json.optString("message", "HTTP $code"))
+    suspend fun deleteFolder(folderId: Long) {
+        post("folder/rm.cgi", JSONObject().put("folder_id", folderId))
+    }
+
+    /** Gibt den Ordner frei und liefert den Freigabelink. */
+    suspend fun shareFolder(folderId: Long): String =
+        post("folder/share.cgi", JSONObject().put("folder_id", folderId).put("share", 1)).optString("url")
+
+    // ---------- Dateien ----------
+
+    suspend fun fileInfo(url: String): FileInfo {
+        val o = post("file/info.cgi", JSONObject().put("url", url))
+        return FileInfo(
+            name = o.optString("filename"),
+            size = o.optLong("size"),
+            date = o.optString("date"),
+            contentType = o.optString("content-type", o.optString("content_type")),
+            checksum = o.optString("checksum"),
+            description = o.optString("description"),
+            path = o.optString("path"),
+            hasPassword = o.optInt("pass") != 0,
+            url = o.optString("url", url),
+        )
+    }
+
+    suspend fun renameFile(url: String, newName: String) {
+        val entry = JSONObject().put("url", url).put("filename", newName)
+        post("file/rename.cgi", JSONObject().put("urls", JSONArray().put(entry)))
+    }
+
+    suspend fun moveFiles(urls: List<String>, destinationId: Long) {
+        post("file/mv.cgi", JSONObject().put("urls", JSONArray(urls)).put("destination_folder_id", destinationId))
+    }
+
+    suspend fun copyFiles(urls: List<String>, destinationId: Long) {
+        post("file/cp.cgi", JSONObject().put("urls", JSONArray(urls)).put("folder_id", destinationId))
+    }
+
+    suspend fun deleteFiles(urls: List<String>) {
+        val files = JSONArray()
+        urls.forEach { files.put(JSONObject().put("url", it)) }
+        post("file/rm.cgi", JSONObject().put("files", files))
+    }
+
+    /** Kurzlebiger Download-Link. [inline] = zum Abspielen im Player. */
+    suspend fun downloadToken(url: String, inline: Boolean = false): DownloadToken {
+        val body = JSONObject().put("url", url)
+        if (inline) body.put("inline", 1)
+        val o = post("download/get_token.cgi", body)
+        return DownloadToken(o.getString("url"), o.optString("content-type", o.optString("content_type")))
+    }
+
+    // ---------- Upload ----------
+
+    suspend fun uploadServer(): UploadServer {
+        val o = request("upload/get_upload_server.cgi", null)
+        return UploadServer(o.getString("url"), o.getString("id"))
+    }
+
+    suspend fun remoteUpload(urls: List<String>, folderId: Long) {
+        post("remote/request.cgi", JSONObject().put("urls", JSONArray(urls)).put("folder_id", folderId))
+    }
+
+    suspend fun remoteUploads(): List<RemoteUploadRequest> =
+        request("remote/ls.cgi", null).optJSONArray("data").objects().map {
+            RemoteUploadRequest(it.optLong("id"), it.optString("request_date"), it.optString("execution_date"))
+        }
+
+    // ---------- Konto ----------
+
+    suspend fun accountInfo(): AccountInfo {
+        val o = post("user/info.cgi", JSONObject())
+        return AccountInfo(
+            email = o.optString("email"),
+            offer = o.optInt("offer"),
+            subscriptionEnd = o.optString("subscription_end"),
+            hotStorage = o.optLong("hot_storage"),
+            coldStorage = o.optLong("cold_storage"),
+            availableStorage = o.optLong("available_storage"),
+            allowedColdStorage = o.optLong("allowed_cold_storage"),
+            availableColdStorage = o.optLong("available_cold_storage"),
+            uploadForbidden = o.optInt("upload_forbidden") != 0,
+            twoFactor = o.optInt("two_fa") != 0,
+        )
+    }
+
+    /** Prüft einen Gutschein und gibt die Server-Meldung zurück. */
+    suspend fun checkVoucher(code: String): String =
+        post("vouchers/check.cgi", JSONObject().put("voucher", code)).optString("message")
+
+    suspend fun useVoucher(code: String, email: String?): String {
+        val body = JSONObject().put("voucher", code)
+        if (!email.isNullOrBlank()) body.put("user_email", email)
+        return post("vouchers/use.cgi", body).optString("message")
+    }
+
+    // ---------- Technik ----------
+
+    private suspend fun post(path: String, body: JSONObject) = request(path, body)
+
+    private suspend fun request(path: String, body: JSONObject?): JSONObject =
+        throttled { execute(path, body, apiKey) }
+
+    companion object {
+        private const val BASE_URL = "https://api.1fichier.com/v1/"
+        private const val MIN_INTERVAL_MS = 500L
+        private val gate = Mutex()
+        private var lastRequest = 0L
+
+        /**
+         * Verknüpft dieses Gerät mit dem Konto (Inhalt des QR-Codes aus
+         * „Einstellungen → Verknüpfte Geräte“). Danach ist [token] der API-Schlüssel.
+         */
+        suspend fun registerDevice(token: String, deviceName: String) {
+            throttled {
+                execute("device/register.cgi", JSONObject().put("registration_id", token).put("device", deviceName), null)
             }
-            return json
-        } finally {
-            connection.disconnect()
         }
-    }
 
-    private companion object {
-        const val BASE_URL = "https://api.1fichier.com/v1/"
-        const val MIN_INTERVAL_MS = 500L
-        val gate = Mutex()
-        var lastRequest = 0L
+        private suspend fun <T> throttled(block: () -> T): T = gate.withLock {
+            val wait = lastRequest + MIN_INTERVAL_MS - System.currentTimeMillis()
+            if (wait > 0) delay(wait)
+            try {
+                withContext(Dispatchers.IO) { block() }
+            } finally {
+                lastRequest = System.currentTimeMillis()
+            }
+        }
+
+        private fun execute(path: String, body: JSONObject?, apiKey: String?): JSONObject {
+            val connection = URL(BASE_URL + path).openConnection() as HttpURLConnection
+            try {
+                connection.requestMethod = if (body == null) "GET" else "POST"
+                connection.connectTimeout = 30_000
+                connection.readTimeout = 60_000
+                connection.instanceFollowRedirects = false
+                connection.setRequestProperty("Content-Type", "application/json")
+                connection.setRequestProperty("Accept", "application/json")
+                if (apiKey != null) connection.setRequestProperty("Authorization", "Bearer $apiKey")
+                if (body != null) {
+                    connection.doOutput = true
+                    connection.outputStream.use { it.write(body.toString().toByteArray()) }
+                }
+
+                val code = connection.responseCode
+                val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+                val text = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                val json = runCatching { JSONObject(text) }.getOrNull()
+                    ?: throw ApiException("Unerwartete Antwort vom Server (HTTP $code)", code)
+
+                // Fehler sehen so aus: {"status":"KO","message":"..."}
+                val status = json.optString("status", json.optString("Status"))
+                if (code !in 200..299 || status.equals("KO", ignoreCase = true)) {
+                    throw ApiException(json.optString("message").ifBlank { "HTTP $code" }, code)
+                }
+                return json
+            } finally {
+                connection.disconnect()
+            }
+        }
+
+        private fun JSONArray?.objects(): List<JSONObject> =
+            if (this == null) emptyList() else (0 until length()).mapNotNull { optJSONObject(it) }
+
+        private fun JSONObject.toRemoteFile() = RemoteFile(
+            name = optString("filename"),
+            size = optLong("size"),
+            url = optString("url"),
+            date = optString("date"),
+            contentType = optString("content-type", optString("content_type")),
+            hasPassword = optInt("pass") != 0,
+            checksum = optString("checksum"),
+        )
     }
 }

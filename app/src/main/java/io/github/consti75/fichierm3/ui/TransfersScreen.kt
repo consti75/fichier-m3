@@ -1,0 +1,297 @@
+package io.github.consti75.fichierm3.ui
+
+import android.content.ActivityNotFoundException
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.ClearAll
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.CloudDownload
+import androidx.compose.material.icons.outlined.CloudUpload
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.Pause
+import androidx.compose.material.icons.outlined.PauseCircle
+import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Tab
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import io.github.consti75.fichierm3.MainViewModel
+import io.github.consti75.fichierm3.transfer.Transfer
+import io.github.consti75.fichierm3.transfer.TransferKind
+import io.github.consti75.fichierm3.transfer.TransferStatus
+import kotlinx.coroutines.launch
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TransfersScreen(model: MainViewModel, snackbar: SnackbarHostState) {
+    val all by model.transfers.store.items.collectAsState()
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    val kind = if (tab == 1) TransferKind.UPLOAD else TransferKind.DOWNLOAD
+    val items = all.filter { it.kind == kind }.sortedWith(
+        compareBy<Transfer> { it.status.finished }.thenByDescending { it.created },
+    )
+
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
+        topBar = {
+            TopAppBar(
+                title = { Text("Übertragungen") },
+                actions = {
+                    if (tab < 2) {
+                        val anyActive = items.any { !it.status.finished && it.status != TransferStatus.PAUSED }
+                        val anyPaused = items.any { it.status == TransferStatus.PAUSED || it.status == TransferStatus.FAILED }
+                        if (anyActive) IconButton(onClick = { model.transfers.pauseAll(kind) }) { Icon(Icons.Outlined.Pause, "Alle pausieren") }
+                        if (anyPaused) IconButton(onClick = { model.transfers.resumeAll(kind) }) { Icon(Icons.Outlined.PlayArrow, "Alle fortsetzen") }
+                        if (items.any { it.status.finished }) {
+                            IconButton(onClick = { model.transfers.clearFinished(kind) }) { Icon(Icons.Outlined.ClearAll, "Fertige entfernen") }
+                        }
+                    } else {
+                        IconButton(onClick = model::loadRemoteUploads) { Icon(Icons.Outlined.Refresh, "Aktualisieren") }
+                    }
+                },
+            )
+        },
+    ) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            PrimaryTabRow(selectedTabIndex = tab) {
+                val activeDown = all.count { it.kind == TransferKind.DOWNLOAD && !it.status.finished }
+                val activeUp = all.count { it.kind == TransferKind.UPLOAD && !it.status.finished }
+                TabWithBadge(tab == 0, "Downloads", Icons.Outlined.CloudDownload, activeDown) { tab = 0 }
+                TabWithBadge(tab == 1, "Uploads", Icons.Outlined.CloudUpload, activeUp) { tab = 1 }
+                TabWithBadge(tab == 2, "Remote", Icons.Outlined.Public, 0) { tab = 2 }
+            }
+            if (tab == 2) {
+                RemoteList(model)
+            } else if (items.isEmpty()) {
+                EmptyTransfers(if (kind == TransferKind.DOWNLOAD) "Noch keine Downloads" else "Noch keine Uploads")
+            } else {
+                LazyColumn(
+                    contentPadding = PaddingValues(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    items(items, key = { it.id }) { TransferCard(it, model, snackbar) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TabWithBadge(selected: Boolean, text: String, icon: ImageVector, count: Int, onClick: () -> Unit) {
+    Tab(
+        selected = selected,
+        onClick = onClick,
+        text = { Text(text) },
+        icon = {
+            BadgedBox(badge = { if (count > 0) Badge { Text("$count") } }) { Icon(icon, null) }
+        },
+    )
+}
+
+@Composable
+private fun TransferCard(t: Transfer, model: MainViewModel, snackbar: SnackbarHostState) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val manager = model.transfers
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                StatusIcon(t)
+                Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                    Text(t.name, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        statusLine(context, t),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (t.status == TransferStatus.FAILED) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                when (t.status) {
+                    TransferStatus.RUNNING, TransferStatus.QUEUED ->
+                        IconButton(onClick = { manager.pause(t.id) }) { Icon(Icons.Outlined.Pause, "Pausieren") }
+                    TransferStatus.PAUSED, TransferStatus.FAILED ->
+                        IconButton(onClick = { manager.resume(t.id) }) {
+                            Icon(if (t.status == TransferStatus.FAILED) Icons.Outlined.Refresh else Icons.Outlined.PlayArrow, "Fortsetzen")
+                        }
+                    TransferStatus.DONE -> when (t.kind) {
+                        TransferKind.DOWNLOAD -> manager.openIntent(t)?.let { intent ->
+                            IconButton(onClick = {
+                                try {
+                                    context.startActivity(intent)
+                                } catch (_: ActivityNotFoundException) {
+                                    scope.launch { snackbar.showSnackbar("Keine App zum Öffnen gefunden") }
+                                }
+                            }) { Icon(Icons.AutoMirrored.Outlined.OpenInNew, "Öffnen") }
+                        }
+                        TransferKind.UPLOAD -> t.fileUrl?.let { link ->
+                            IconButton(onClick = { shareText(context, t.name, link) }) { Icon(Icons.Outlined.Share, "Link teilen") }
+                        }
+                    }
+                    TransferStatus.CANCELED -> Unit
+                }
+                IconButton(onClick = {
+                    if (t.status.finished) manager.remove(t.id) else manager.cancel(t.id)
+                }) { Icon(Icons.Outlined.Close, if (t.status.finished) "Entfernen" else "Abbrechen") }
+            }
+            if (!t.status.finished) {
+                if (t.status == TransferStatus.RUNNING && t.total > 0) {
+                    LinearProgressIndicator(progress = { t.progress }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp, end = 8.dp))
+                } else if (t.status == TransferStatus.RUNNING) {
+                    LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp, end = 8.dp))
+                } else if (t.total > 0) {
+                    LinearProgressIndicator(
+                        progress = { t.progress },
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp, end = 8.dp),
+                        color = MaterialTheme.colorScheme.outline,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatusIcon(t: Transfer) {
+    val (icon, color) = when (t.status) {
+        TransferStatus.DONE -> Icons.Outlined.CheckCircle to MaterialTheme.colorScheme.primary
+        TransferStatus.FAILED -> Icons.Outlined.ErrorOutline to MaterialTheme.colorScheme.error
+        TransferStatus.PAUSED -> Icons.Outlined.PauseCircle to MaterialTheme.colorScheme.outline
+        TransferStatus.QUEUED -> Icons.Outlined.Schedule to MaterialTheme.colorScheme.outline
+        TransferStatus.CANCELED -> Icons.Outlined.Close to MaterialTheme.colorScheme.outline
+        TransferStatus.RUNNING -> (if (t.kind == TransferKind.DOWNLOAD) Icons.Outlined.CloudDownload else Icons.Outlined.CloudUpload) to
+            MaterialTheme.colorScheme.tertiary
+    }
+    Box(Modifier.size(40.dp).background(color.copy(alpha = 0.14f), MaterialTheme.shapes.medium), contentAlignment = Alignment.Center) {
+        Icon(icon, null, tint = color)
+    }
+}
+
+private fun statusLine(context: android.content.Context, t: Transfer): String {
+    val sizes = if (t.total > 0) "${context.size(t.done)} von ${context.size(t.total)}" else context.size(t.done)
+    return when (t.status) {
+        TransferStatus.QUEUED -> "Wartet · $sizes"
+        TransferStatus.RUNNING -> buildString {
+            append(sizes)
+            if (t.total > 0) append(" · ${(t.progress * 100).toInt()} %")
+            if (t.speed > 0) {
+                append(" · ${context.size(t.speed)}/s")
+                if (t.total > 0) {
+                    val secs = (t.total - t.done) / t.speed
+                    append(" · noch ${duration(secs)}")
+                }
+            }
+        }
+        TransferStatus.PAUSED -> "Pausiert · $sizes"
+        TransferStatus.DONE -> context.size(t.total.coerceAtLeast(t.done)) +
+            if (t.kind == TransferKind.UPLOAD) " · in „${t.folderName}“" else " · in Download/Fichier M3"
+        TransferStatus.FAILED -> "Fehler: ${t.error ?: "unbekannt"}"
+        TransferStatus.CANCELED -> "Abgebrochen"
+    }
+}
+
+private fun duration(secs: Long): String = when {
+    secs < 60 -> "$secs s"
+    secs < 3600 -> "${secs / 60} min"
+    else -> "${secs / 3600} h ${(secs % 3600) / 60} min"
+}
+
+@Composable
+private fun EmptyTransfers(text: String) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Icon(Icons.Outlined.CloudDownload, null, Modifier.size(56.dp), tint = MaterialTheme.colorScheme.outline)
+            Text(text, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun RemoteList(model: MainViewModel) {
+    LaunchedEffect(Unit) { if (model.remoteUploads == null) model.loadRemoteUploads() }
+    val list = model.remoteUploads
+    PullToRefreshBox(isRefreshing = model.busy && list == null, onRefresh = model::loadRemoteUploads, modifier = Modifier.fillMaxSize()) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 8.dp)) {
+            item {
+                InfoCard(
+                    Icons.Outlined.Public,
+                    "Remote-Uploads startest du im Dateien-Bereich über „Neu“. 1fichier lädt die Dateien dann selbst herunter.",
+                )
+            }
+            if (list != null && list.isEmpty()) item { EmptyState("Keine Remote-Uploads") }
+            items(list.orEmpty(), key = { it.id }) { r ->
+                ListItem(
+                    leadingContent = {
+                        Icon(
+                            if (r.executed.isNotBlank()) Icons.Outlined.CheckCircle else Icons.Outlined.Schedule,
+                            null,
+                            tint = if (r.executed.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                        )
+                    },
+                    headlineContent = { Text("Auftrag #${r.id}") },
+                    supportingContent = {
+                        Text(
+                            "Angefordert: ${shortDate(r.requested)}" +
+                                if (r.executed.isNotBlank()) "\nErledigt: ${shortDate(r.executed)}" else "\nWartet auf Ausführung",
+                        )
+                    },
+                )
+            }
+            if (list == null) item {
+                TextButton(onClick = model::loadRemoteUploads, modifier = Modifier.padding(16.dp)) { Text("Laden") }
+            }
+        }
+    }
+}
