@@ -13,8 +13,35 @@ android {
         applicationId = "io.github.consti75.fichierm3"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.2"
+        versionCode = 3
+        versionName = "0.3"
+    }
+
+    // Fester Signaturschlüssel aus GitHub-Secrets (siehe README, Abschnitt „Signatur“).
+    // Ohne Schlüssel (z. B. lokal) wird mit dem Debug-Schlüssel signiert.
+    val keystoreFile = System.getenv("SIGNING_KEYSTORE")?.let { file(it) }?.takeIf { it.exists() }
+    signingConfigs {
+        if (keystoreFile != null) {
+            create("fixed") {
+                storeFile = keystoreFile
+                storeType = "PKCS12"
+                storePassword = System.getenv("SIGNING_PASSWORD")
+                keyAlias = "fichierm3"
+                keyPassword = System.getenv("SIGNING_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.findByName("fixed") ?: signingConfigs.getByName("debug")
+        }
+        debug {
+            signingConfigs.findByName("fixed")?.let { signingConfig = it }
+        }
     }
 
     compileOptions {

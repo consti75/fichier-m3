@@ -370,14 +370,14 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
                         modifier = Modifier.fillMaxSize(),
                     ) {
                         item(span = { GridItemSpan(maxLineSpan) }) { Column { header() } }
-                        items(entries, key = { it.key }) { e ->
+                        items(entries, key = { it.key }, contentType = { if (it is Entry.Folder) 0 else 1 }) { e ->
                             GridTile(e, e.key in state.selection, { onClick(e) }, { onLongClick(e) })
                         }
                     }
                 } else {
                     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
                         item { header() }
-                        items(entries, key = { it.key }) { e ->
+                        items(entries, key = { it.key }, contentType = { if (it is Entry.Folder) 0 else 1 }) { e ->
                             EntryRow(
                                 entry = e,
                                 selected = e.key in state.selection,

@@ -7,8 +7,12 @@ nach Änderungen sagen, was er auf dem Handy testen soll. Er hat ein 1fichier-Pr
 ein Redmi-Smartphone (Android 16, HyperOS 3) und ein Xiaomi Pad 6.
 
 ## Bauen
-- CI: `.github/workflows/build.yml` baut bei jedem Push eine Debug-APK (Artifact `fichier-m3-apk`).
-- Lokal: `./gradlew assembleDebug` (braucht Android SDK 37.2 und JDK 17+).
+- CI: `.github/workflows/build.yml` baut bei jedem Push eine optimierte Release-APK (R8),
+  signiert mit dem festen Schlüssel aus den GitHub-Secrets `SIGNING_KEYSTORE_BASE64` und
+  `SIGNING_PASSWORD` (Alias `fichierm3`, PKCS12). Artifact `fichier-m3-apk`.
+- Lokal: `./gradlew assembleRelease` bzw. `assembleDebug` (Android SDK 37.2, JDK 17+). Ohne die
+  Umgebungsvariablen `SIGNING_KEYSTORE`/`SIGNING_PASSWORD` wird mit dem Debug-Schlüssel signiert.
+- Debug-Builds ruckeln bei Compose deutlich: Leistung immer mit Release-Build beurteilen.
 
 ## Code
 `app/src/main/java/io/github/consti75/fichierm3/`
@@ -22,27 +26,35 @@ ein Redmi-Smartphone (Android 16, HyperOS 3) und ein Xiaomi Pad 6.
 - `ui/` – Bildschirme (Login, Dateien, Übertragungen, Einstellungen), Dialoge, Theme
 
 ## Regeln
-- Eigener Code, eigenes Icon, eigener Name. **Kein Code, keine Grafiken oder Texte aus der
-  offiziellen App ins Repo**, auch nicht umgeschrieben Zeile für Zeile.
-- Original-APK und dekompilierte Dateien bleiben außerhalb des Repos.
+- Eigenes Icon, eigener Name. Code aus der offiziellen App darf (laut Besitzer) übernommen
+  werden, wenn er dort wirklich besser gelöst ist. Hinweis: Er ist mit R8 verschleiert und
+  View-basiert, meist ist eine eigene Compose-Lösung sinnvoller. Vor einer Veröffentlichung
+  des Repos übernommene Stellen prüfen (Urheberrecht DSTORAGE).
+- Original-APK und kompletter dekompilierter Code nicht ins Repo.
 - Keine API-Schlüssel, Tokens oder Passwörter in Code, Logs, Commits oder Chat.
 - 1fichier sperrt IPs bei zu vielen Anfragen: nichts parallel abfragen, nicht blind wiederholen.
-- Immer klar als „inoffiziell“ kennzeichnen, keine Werbung, keine Bezahlfunktionen.
+- Immer klar als „inoffiziell“ kennzeichnen, keine Werbung. Käufe (Premium, Cold Storage)
+  nur über die Seiten von 1fichier, kein eigenes Bezahlsystem.
 
 ## Aufgaben
+Erledigt (0.3): fester Signaturschlüssel, Release-Build mit R8 (Scrollen flüssiger),
+Hot Storage ohne Limit-Anzeige.
+
 Erledigt (0.2): APK-Analyse (1.0.7), QR-Login, Downloads mit Pause/Fortsetzen, Uploads (auch
 Teilen-Menü), Ordner/Datei-Verwaltung, Remote-Upload, Ordnerfreigabe, Videos im externen Player,
 Suche, Speicherplatzanzeige, Gutschein.
 
-Offen:
-- Auf echtem Gerät testen (Besitzer), Fehler beheben.
+Offen (Wünsche des Besitzers vom 06.12.2026):
+- CDN-Guthaben anzeigen (Feld `cdn` in `user/info.cgi`, Einheit prüfen).
+- Angebote/Preise anzeigen und kaufen (Premium, Gold, zusätzlicher Cold Storage) – Quelle für
+  Angebote und Kaufablauf erst recherchieren.
 - Dateipasswörter setzen (`file/chattr.cgi`, Format erst prüfen).
-- Automatisches Sichern von Ordnern (z. B. Kamera).
-- Übersetzungen (EN/FR), Texte stehen derzeit direkt auf Deutsch im Code.
+- Übersetzungen: Deutsch, Englisch, Französisch, Spanisch, Japanisch, Russisch, Kroatisch und
+  weitere (Italienisch, Portugiesisch, Polnisch, Türkisch …); Texte dafür in `strings.xml` auslagern.
+- Automatisches Sichern von Ordnern (z. B. Kamera) – Besitzer fragen, ob gewünscht.
 
 ## Offen
 - Funktionen, die der Besitzer aus der Web-Oberfläche vermisst und die die API nicht bietet:
   bei ihm konkret nachfragen, welche das sind. Die App-Analyse hilft nur für das, was die
   offizielle App selbst kann.
-- Fester Signaturschlüssel (GitHub Secret), damit Updates ohne Deinstallieren gehen.
 - Lizenz wählen, bevor das Repo öffentlich wird.

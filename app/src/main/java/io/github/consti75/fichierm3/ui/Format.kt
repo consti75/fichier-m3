@@ -17,9 +17,11 @@ import io.github.consti75.fichierm3.RemoteFile
 
 fun Context.size(bytes: Long): String = if (bytes < 0) "?" else Formatter.formatShortFileSize(this, bytes)
 
+private val DATE = Regex("""(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?""")
+
 /** 1fichier liefert Datumsangaben wie „2024-05-01 12:34:56“: für die Anzeige kürzen. */
 fun shortDate(raw: String): String {
-    val m = Regex("""(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?""").find(raw) ?: return raw
+    val m = DATE.find(raw) ?: return raw
     val (y, mo, d, h, mi) = m.destructured
     return if (h.isNotEmpty()) "$d.$mo.$y, $h:$mi" else "$d.$mo.$y"
 }

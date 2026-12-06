@@ -192,7 +192,7 @@ private fun AccountCard(info: AccountInfo?, error: String?, onRefresh: () -> Uni
                 IconButton(onClick = onRefresh) { Icon(Icons.Outlined.Refresh, "Aktualisieren") }
             }
             if (info != null) {
-                StorageBar("Speicher (Hot Storage)", info.hotStorage, info.hotStorage + info.availableStorage.coerceAtLeast(0), context)
+                StorageBar("Hot Storage (belegt)", info.hotStorage, 0, context)
                 if (info.allowedColdStorage > 0 || info.coldStorage > 0) {
                     StorageBar("Cold Storage", info.coldStorage, info.allowedColdStorage, context)
                 }
@@ -210,7 +210,7 @@ private fun StorageBar(label: String, used: Long, total: Long, context: android.
         Row {
             Text(label, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
             Text(
-                if (total > 0) "${context.size(used)} von ${context.size(total)}" else "${context.size(used)} belegt",
+                if (total > 0) "${context.size(used)} von ${context.size(total)}" else context.size(used),
                 style = MaterialTheme.typography.labelLarge,
             )
         }

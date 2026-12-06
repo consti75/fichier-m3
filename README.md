@@ -5,7 +5,7 @@ Inoffizielle Android-App für 1fichier im Material-3-Design.
 **Diese App ist nicht mit 1fichier.com oder DSTORAGE verbunden und wird von ihnen nicht unterstützt.**
 Sie ist ein kostenloses Bastelprojekt ohne Gewinnabsicht und ohne Werbung. Benutzung auf eigene Gefahr.
 
-## Funktionen (0.2)
+## Funktionen (0.3)
 
 **Anmelden**
 - per QR-Code wie die offizielle App (1fichier.com → Einstellungen → Verknüpfte Geräte)
@@ -39,8 +39,13 @@ Für die API wird ein Premium-Konto bei 1fichier benötigt.
 ## Installieren
 
 GitHub → **Actions** → neuester grüner Lauf „APK bauen“ → unten bei **Artifacts** `fichier-m3-apk`
-herunterladen, entpacken, APK installieren. Es ist eine Debug-APK: Vor einem Update ggf. erst
-deinstallieren (jeder Build hat noch einen anderen Signaturschlüssel).
+herunterladen, entpacken, APK installieren. Ab Version 0.3 haben alle Builds denselben
+Signaturschlüssel: Updates einfach drüber installieren.
+
+### Signatur (einmalig)
+Der Schlüssel liegt als zwei Repository-Secrets bei GitHub (Settings → Secrets and variables →
+Actions): `SIGNING_KEYSTORE_BASE64` (Schlüsseldatei als Base64) und `SIGNING_PASSWORD`.
+Fehlen sie, signiert der Build mit einem wechselnden Debug-Schlüssel.
 
 ## Technik
 
