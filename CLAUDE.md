@@ -25,6 +25,8 @@ ein Redmi-Smartphone (Android 16, HyperOS 3) und ein Xiaomi Pad 6.
 - `transfer/` – Downloads/Uploads: Liste (JSON-Datei), WorkManager-Worker, Benachrichtigungen
 - `ui/` – Bildschirme (Login, Dateien, Übertragungen, Einstellungen, Angebote, Sichern), Dialoge, Theme
 - `backup/` – automatisches Sichern (WorkManager-Job, gemerkte Dateien in `backup_seen.json`)
+- `FichierDocumentsProvider.kt` – Dateien im Android-Dateiauswahl-Dialog anderer Apps (nur lesen,
+  Proxy-Dateinummer mit Range-Anfragen, kein Vorab-Download)
 - `L.kt` – App-Sprache (LocaleManager) und `tr()` für Texte außerhalb von Compose
 
 ## Regeln
@@ -46,6 +48,10 @@ mit Sprachwahl.
 0.4.1: Datei-/Ordner-Menüs scrollbar (vorher auf HyperOS nicht antippbar, wenn das Menü etwa
 bildschirmhoch war), Angebote mit Reiter „Live“ (WebView mit 1fichier.com/tarifs.html, nur diese
 Seite in der App, alle anderen Links im Browser) und „Übersicht“ (Richtpreise als Ersatz).
+0.5: neues Logo (Würfel, weißer Hintergrund, Mipmap-PNGs), 1fichier im Android-Dateiauswahl-Dialog
+(`FichierDocumentsProvider`), „An JDownloader senden“ (Datei, Ordner samt Unterordnern, Auswahl) per
+Teilen an die MyJD-App `com.simonsturge.myjdownloader` bzw. offizielle `org.appwork.myjdandroid`,
+sonst Zwischenablage + Teilen-Auswahl.
 0.4.2: Menüs von unten als eigenes `AppSheet` statt ModalBottomSheet (Tipps gingen weiter verloren).
 Hinweis: 1fichier.com ist aus der Claude-Umgebung nicht erreichbar, der Aufbau der Preisseite
 ist daher unbekannt; ein Zerlegen der Seite (Scraping) wäre erst mit ihrem HTML möglich.

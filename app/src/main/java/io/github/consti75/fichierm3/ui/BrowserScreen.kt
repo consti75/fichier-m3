@@ -1,5 +1,6 @@
 package io.github.consti75.fichierm3.ui
 
+import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.platform.LocalView
@@ -251,6 +252,7 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
                     onCopy = { dialog = BrowserDialog.Copy(model.selectedEntries()) },
                     onDelete = { dialog = BrowserDialog.Delete(model.selectedEntries()) },
                     onPassword = { dialog = BrowserDialog.Password(model.selectedEntries().filterIsInstance<Entry.File>().map { it.file }) },
+                    onJd = { model.collectLinks(model.selectedEntries()) { sendToJDownloader(context, it) } },
                 )
             } else {
                 TopAppBar(
@@ -480,6 +482,7 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
             readOnly = state.inForeignShare,
             onDismiss = { dialog = null },
             onDownload = { dialog = null; model.download(listOf(d.file)) },
+            onJd = { dialog = null; sendToJDownloader(context, listOf(d.file.url)) },
             onPlay = { dialog = null; model.play(d.file, ::startIntent) },
             onShare = { dialog = null; shareText(context, d.file.name, d.file.url) },
             onCopyLink = { dialog = null; copyLink(d.file.url) },
@@ -496,6 +499,7 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
             readOnly = state.inForeignShare || d.folder.owner != null,
             onDismiss = { dialog = null },
             onOpen = { dialog = null; model.open(d.folder) },
+            onJd = { dialog = null; model.collectLinks(listOf(Entry.Folder(d.folder))) { sendToJDownloader(context, it) } },
             onShare = {
                 dialog = null
                 model.shareFolder(d.folder) { link -> shareText(context, d.folder.name, link) }
@@ -543,6 +547,7 @@ private fun SelectionBar(
     onCopy: () -> Unit,
     onDelete: () -> Unit,
     onPassword: () -> Unit,
+    onJd: () -> Unit,
 ) {
     TopAppBar(
         colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
@@ -551,6 +556,7 @@ private fun SelectionBar(
         actions = {
             IconButton(onClick = onSelectAll) { Icon(Icons.Outlined.SelectAll, tr(R.string.select_all)) }
             IconButton(onClick = onDownload) { Icon(Icons.Outlined.Download, tr(R.string.download)) }
+            IconButton(onClick = onJd) { Icon(Icons.AutoMirrored.Outlined.Send, tr(R.string.send_to_jd)) }
             if (!readOnly) {
                 IconButton(onClick = onMove) { Icon(Icons.AutoMirrored.Outlined.DriveFileMove, tr(R.string.move)) }
                 if (allowCopy) IconButton(onClick = onCopy) { Icon(Icons.Outlined.ContentCopy, tr(R.string.copy)) }
@@ -789,6 +795,7 @@ private fun FileSheet(
     readOnly: Boolean,
     onDismiss: () -> Unit,
     onDownload: () -> Unit,
+    onJd: () -> Unit,
     onPlay: () -> Unit,
     onShare: () -> Unit,
     onCopyLink: () -> Unit,
@@ -810,6 +817,7 @@ private fun FileSheet(
             )
             HorizontalDivider(Modifier.padding(vertical = 4.dp))
             SheetAction(Icons.Outlined.CloudDownload, tr(R.string.download), tr(R.string.download_sub), onDownload)
+            SheetAction(Icons.AutoMirrored.Outlined.Send, tr(R.string.send_to_jd), tr(R.string.send_to_jd_sub), onJd)
             if (file.isVideo || file.isAudio) {
                 SheetAction(Icons.Outlined.PlayCircle, tr(R.string.play), tr(R.string.play_sub), onPlay)
             }
@@ -839,6 +847,7 @@ private fun FolderSheet(
     readOnly: Boolean,
     onDismiss: () -> Unit,
     onOpen: () -> Unit,
+    onJd: () -> Unit,
     onShare: () -> Unit,
     onShareSettings: () -> Unit,
     onRename: () -> Unit,
@@ -854,6 +863,7 @@ private fun FolderSheet(
             )
             HorizontalDivider(Modifier.padding(vertical = 4.dp))
             SheetAction(Icons.Outlined.Folder, tr(R.string.open), null, onOpen)
+            SheetAction(Icons.AutoMirrored.Outlined.Send, tr(R.string.send_to_jd), tr(R.string.send_to_jd_folder_sub), onJd)
             if (!readOnly) {
                 SheetAction(Icons.Outlined.Share, tr(R.string.share_folder_quick), tr(R.string.share_folder_quick_sub), onShare)
                 SheetAction(Icons.Outlined.ManageAccounts, tr(R.string.share_settings), tr(R.string.share_settings_sub), onShareSettings)

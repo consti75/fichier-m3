@@ -305,4 +305,9 @@
     <string name="offers_live_hint">1fichier.com’dan canlı: her zaman güncel paketler ve kampanyalar. Satın alma tarayıcınızda açılır.</string>
     <string name="offers_live_error">1fichier fiyat sayfası yüklenemedi. İnternet bağlantınızı kontrol edin veya genel bakışı kullanın.</string>
     <string name="open_in_browser">Tarayıcıda aç</string>
+    <string name="docs_root_summary">1fichier (resmî değil)</string>
+    <string name="send_to_jd">JDownloader’a gönder</string>
+    <string name="send_to_jd_sub">MyJD uygulamasıyla bilgisayardaki JDownloader’a</string>
+    <string name="send_to_jd_folder_sub">Alt klasörler dahil tüm dosyalar, MyJD uygulamasıyla</string>
+    <string name="msg_jd_no_files">Dosya bulunamadı</string>
 </resources>

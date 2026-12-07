@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /** Hält den API-Zugang der ganzen App (Oberfläche und Hintergrund-Übertragungen). */
-class Session private constructor(context: Context) {
+class Session private constructor(private val context: Context) {
     private val vault = KeyVault(context)
     private val _api = MutableStateFlow(vault.load()?.let { FichierApi(it) })
     val api: StateFlow<FichierApi?> = _api.asStateFlow()
@@ -20,6 +20,7 @@ class Session private constructor(context: Context) {
         val root = candidate.list(0)
         vault.save(key.trim())
         _api.value = candidate
+        FichierDocumentsProvider.notifyRootsChanged(context)
         return root
     }
 
@@ -33,6 +34,7 @@ class Session private constructor(context: Context) {
     fun logout() {
         vault.clear()
         _api.value = null
+        FichierDocumentsProvider.notifyRootsChanged(context)
     }
 
     companion object {

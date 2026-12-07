@@ -296,6 +296,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /**
+     * Download-Links für JDownloader sammeln: Dateien direkt, Ordner samt Unterordnern
+     * (nacheinander abgefragt, höchstens [JD_MAX_LINKS] Links).
+     */
+    fun collectLinks(entries: List<Entry>, onLinks: (List<String>) -> Unit) = action(null, reload = false) { api ->
+        val links = LinkedHashSet<String>()
+        entries.filterIsInstance<Entry.File>().forEach { links += it.file.url }
+        suspend fun walk(id: Long, owner: String?, depth: Int) {
+            if (links.size >= JD_MAX_LINKS || depth > 20) return
+            val listing = api.list(id, owner)
+            listing.files.forEach { if (links.size < JD_MAX_LINKS) links += it.url }
+            listing.folders.forEach { walk(it.id, it.owner ?: owner, depth + 1) }
+        }
+        entries.filterIsInstance<Entry.Folder>().forEach { walk(it.folder.id, it.folder.owner, 0) }
+        if (links.isEmpty()) _messages.send(tr(R.string.msg_jd_no_files)) else onLinks(links.toList())
+    }
+
     /** Video/Audio direkt in einem externen Player abspielen (Streaming-Link mit inline). */
     fun play(file: RemoteFile, onIntent: (Intent) -> Unit) = action(null, reload = false) {
         val token = it.downloadToken(file.url, inline = true)
@@ -419,3 +436,5 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 }
+
+private const val JD_MAX_LINKS = 5000

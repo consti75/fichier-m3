@@ -305,4 +305,9 @@
     <string name="offers_live_hint">Live van 1fichier.com: altijd de actuele aanbiedingen en acties. Een aankoop opent in je browser.</string>
     <string name="offers_live_error">De prijspagina van 1fichier kon niet worden geladen. Controleer de internetverbinding of gebruik het overzicht.</string>
     <string name="open_in_browser">Openen in browser</string>
+    <string name="docs_root_summary">1fichier (onofficieel)</string>
+    <string name="send_to_jd">Naar JDownloader sturen</string>
+    <string name="send_to_jd_sub">Via de MyJD-app naar JDownloader op je pc</string>
+    <string name="send_to_jd_folder_sub">Alle bestanden inclusief submappen via de MyJD-app</string>
+    <string name="msg_jd_no_files">Geen bestanden gevonden</string>
 </resources>

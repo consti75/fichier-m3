@@ -74,3 +74,31 @@ fun shareText(context: Context, subject: String, text: String) {
         .putExtra(Intent.EXTRA_TEXT, text)
     context.startActivity(Intent.createChooser(send, subject))
 }
+
+/** Pakete von Apps, die Links an JDownloader auf dem PC weitergeben (MyJD von AstroByte, offizielle App). */
+private val JD_APPS = listOf("com.simonsturge.myjdownloader", "org.appwork.myjdandroid")
+
+/**
+ * Links an die MyJD-App senden (Android-Teilen). Ist keine bekannte App installiert oder nimmt sie
+ * nichts an, kommen die Links in die Zwischenablage und die normale Teilen-Auswahl öffnet sich.
+ * Rückgabe: true, wenn eine JDownloader-App direkt geöffnet wurde.
+ */
+fun sendToJDownloader(context: Context, links: List<String>): Boolean {
+    val text = links.joinToString("\n")
+    val send = Intent(Intent.ACTION_SEND)
+        .setType("text/plain")
+        .putExtra(Intent.EXTRA_TEXT, text)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    for (pkg in JD_APPS) {
+        try {
+            context.startActivity(Intent(send).setPackage(pkg))
+            return true
+        } catch (_: android.content.ActivityNotFoundException) {
+        } catch (_: SecurityException) {
+        }
+    }
+    context.getSystemService(android.content.ClipboardManager::class.java)
+        ?.setPrimaryClip(android.content.ClipData.newPlainText("links", text))
+    context.startActivity(Intent.createChooser(send, io.github.consti75.fichierm3.tr(io.github.consti75.fichierm3.R.string.send_to_jd)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    return false
+}

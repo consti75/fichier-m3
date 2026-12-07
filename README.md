@@ -5,7 +5,10 @@ Inoffizielle Android-App für 1fichier im Material-3-Design.
 **Diese App ist nicht mit 1fichier.com oder DSTORAGE verbunden und wird von ihnen nicht unterstützt.**
 Sie ist ein kostenloses Bastelprojekt ohne Gewinnabsicht und ohne Werbung. Benutzung auf eigene Gefahr.
 
-## Funktionen (0.4.2)
+## Funktionen (0.5)
+
+- 1fichier-Dateien direkt im Android-Dateiauswahl-Dialog anderer Apps auswählen (ohne Vorab-Download)
+- Dateien und Ordner per MyJD-App an JDownloader auf dem PC senden
 
 **Anmelden**
 - per QR-Code wie die offizielle App (1fichier.com → Einstellungen → Verknüpfte Geräte)
