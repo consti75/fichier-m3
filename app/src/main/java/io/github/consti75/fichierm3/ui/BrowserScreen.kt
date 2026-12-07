@@ -1,5 +1,22 @@
 package io.github.consti75.fichierm3.ui
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.clickable
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.Dialog
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ColumnScope
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Intent
@@ -85,7 +102,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -98,7 +114,6 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -759,18 +774,14 @@ private fun PendingShareBar(count: Int, folder: String, enabled: Boolean, onUplo
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun NewSheet(onDismiss: () -> Unit, onUpload: () -> Unit, onFolder: () -> Unit, onRemote: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+    AppSheet(onDismiss) {
             Text(tr(R.string.add), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
             SheetAction(Icons.Outlined.UploadFile, tr(R.string.upload_files), tr(R.string.upload_files_sub), onUpload)
             SheetAction(Icons.Outlined.CreateNewFolder, tr(R.string.new_folder), null, onFolder)
             SheetAction(Icons.Outlined.Public, tr(R.string.remote_upload), tr(R.string.remote_upload_sub), onRemote)
-        }
     }
 }
 
-// Hinweis zu den Menüs: Der Inhalt muss scrollbar sein. Ist er etwa so hoch wie der Bildschirm,
-// pendelt ModalBottomSheet sonst wegen der Statusleiste endlos, und jeder Tipp geht verloren.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun FileSheet(
@@ -790,8 +801,7 @@ private fun FileSheet(
     onDescription: () -> Unit,
 ) {
     val context = LocalContext.current
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+    AppSheet(onDismiss) {
             ListItem(
                 leadingContent = { EntryIcon(Entry.File(file), false) },
                 headlineContent = { Text(file.name, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis) },
@@ -819,7 +829,6 @@ private fun FileSheet(
                 SheetAction(Icons.Outlined.EditNote, tr(R.string.description_edit), tr(R.string.description_sub), onDescription)
                 SheetAction(Icons.Outlined.Delete, tr(R.string.delete), null, onDelete, destructive = true)
             }
-        }
     }
 }
 
@@ -836,8 +845,7 @@ private fun FolderSheet(
     onMove: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+    AppSheet(onDismiss) {
             ListItem(
                 leadingContent = { EntryIcon(Entry.Folder(folder), false) },
                 headlineContent = { Text(folder.name, fontWeight = FontWeight.SemiBold) },
@@ -852,6 +860,53 @@ private fun FolderSheet(
                 SheetAction(Icons.Outlined.DriveFileRenameOutline, tr(R.string.rename), null, onRename)
                 SheetAction(Icons.AutoMirrored.Outlined.DriveFileMove, tr(R.string.move), null, onMove)
                 SheetAction(Icons.Outlined.Delete, tr(R.string.delete), tr(R.string.delete_folder_sub), onDelete, destructive = true)
+            }
+    }
+}
+
+/**
+ * Eigenes Menü von unten statt ModalBottomSheet. Dessen Zieh-Mechanismus und der von der
+ * Menüposition abhängige Abstand zur Statusleiste haben auf HyperOS bei bildschirmhohen Menüs alle
+ * Tipps verschluckt. Hier: einfacher Dialog, feste Abstände, Inhalt scrollbar, Schließen durch
+ * Tippen daneben oder Zurück.
+ */
+@Composable
+private fun AppSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    ) {
+        // Eigene Abdunklung statt der des Fensters (die würde die Statusleiste nicht einschließen).
+        val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+        SideEffect { window?.setDimAmount(0f) }
+        val shown = remember { MutableTransitionState(false) }.apply { targetState = true }
+        val scrim by animateFloatAsState(if (shown.targetState) 0.32f else 0f, label = "scrim")
+        Box(
+            Modifier.fillMaxSize()
+                .background(Color.Black.copy(alpha = scrim))
+                .clickable(interactionSource = null, indication = null, onClick = onDismiss),
+            contentAlignment = Alignment.BottomCenter,
+        ) {
+            AnimatedVisibility(
+                visibleState = shown,
+                enter = slideInVertically { it } + fadeIn(),
+                modifier = Modifier.statusBarsPadding().padding(top = 24.dp),
+            ) {
+                Surface(
+                    modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth()
+                        // Tipps auf freie Flächen des Menüs schließen es nicht.
+                        .clickable(interactionSource = null, indication = null) {},
+                    shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                ) {
+                    Column(Modifier.navigationBarsPadding().verticalScroll(rememberScrollState()).padding(top = 8.dp, bottom = 16.dp)) {
+                        Box(
+                            Modifier.align(Alignment.CenterHorizontally).padding(vertical = 8.dp).size(32.dp, 4.dp)
+                                .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f), RoundedCornerShape(2.dp)),
+                        )
+                        content()
+                    }
+                }
             }
         }
     }
