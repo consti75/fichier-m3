@@ -300,4 +300,9 @@
     <string name="err_upload_forbidden">Загрузка отклонена (хранилище заполнено?)</string>
     <string name="err_upload_http">Сервер загрузки отвечает HTTP %1$d</string>
     <string name="err_no_access">Нет доступа к файлу (выберите его снова)</string>
+    <string name="offers_live">Онлайн</string>
+    <string name="offers_overview">Обзор</string>
+    <string name="offers_live_hint">Онлайн с 1fichier.com: всегда актуальные тарифы и акции. Покупка откроется в браузере.</string>
+    <string name="offers_live_error">Не удалось загрузить страницу цен 1fichier. Проверьте подключение к интернету или откройте обзор.</string>
+    <string name="open_in_browser">Открыть в браузере</string>
 </resources>

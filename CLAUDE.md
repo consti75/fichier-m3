@@ -43,6 +43,11 @@ Erledigt (0.4): CDN-Guthaben (+ Schalter `use_cdn`), zusätzlicher Cold Storage,
 Richtpreisen (Kauf nur über 1fichier.com/tarifs.html), Datei-Passwörter und Beschreibung
 (`file/chattr.cgi`), erweiterte Ordnerfreigabe, automatisches Sichern (`backup/`), 13 Sprachen
 mit Sprachwahl.
+0.4.1: Datei-/Ordner-Menüs scrollbar (vorher auf HyperOS nicht antippbar, wenn das Menü etwa
+bildschirmhoch war), Angebote mit Reiter „Live“ (WebView mit 1fichier.com/tarifs.html, nur diese
+Seite in der App, alle anderen Links im Browser) und „Übersicht“ (Richtpreise als Ersatz).
+Hinweis: 1fichier.com ist aus der Claude-Umgebung nicht erreichbar, der Aufbau der Preisseite
+ist daher unbekannt; ein Zerlegen der Seite (Scraping) wäre erst mit ihrem HTML möglich.
 
 Erledigt (0.3): fester Signaturschlüssel, Release-Build mit R8 (Scrollen flüssiger),
 Hot Storage ohne Limit-Anzeige.
@@ -50,6 +55,12 @@ Hot Storage ohne Limit-Anzeige.
 Erledigt (0.2): APK-Analyse (1.0.7), QR-Login, Downloads mit Pause/Fortsetzen, Uploads (auch
 Teilen-Menü), Ordner/Datei-Verwaltung, Remote-Upload, Ordnerfreigabe, Videos im externen Player,
 Suche, Speicherplatzanzeige, Gutschein.
+
+## Compose-Hinweise
+- `ModalBottomSheet`-Inhalt immer `verticalScroll`: Ist er etwa so hoch wie der Bildschirm,
+  pendelt das Sheet wegen der Statusleiste und nimmt keine Tipps an (nur auf echten Geräten,
+  Robolectric hat keine Statusleiste).
+- Dialoge mit Textfeld lassen sich in Robolectric nicht abbilden (Compose wird nie „idle“).
 
 ## Texte und Übersetzungen
 - Keine festen Texte im Code: `tr(R.string.…)` (in `L.kt`) bzw. `stringResource`.

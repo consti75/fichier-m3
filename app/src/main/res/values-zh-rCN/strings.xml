@@ -300,4 +300,9 @@
     <string name="err_upload_forbidden">上传被拒绝（存储已满？）</string>
     <string name="err_upload_http">上传服务器返回 HTTP %1$d</string>
     <string name="err_no_access">已无法访问该文件（请重新选择）</string>
+    <string name="offers_live">实时</string>
+    <string name="offers_overview">概览</string>
+    <string name="offers_live_hint">实时来自 1fichier.com：始终显示最新套餐和优惠。购买会在浏览器中打开。</string>
+    <string name="offers_live_error">无法加载 1fichier 的价格页面。请检查网络连接，或查看概览。</string>
+    <string name="open_in_browser">在浏览器中打开</string>
 </resources>

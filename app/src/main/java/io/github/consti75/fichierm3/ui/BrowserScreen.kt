@@ -33,6 +33,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -759,7 +760,7 @@ private fun PendingShareBar(count: Int, folder: String, enabled: Boolean, onUplo
 @Composable
 private fun NewSheet(onDismiss: () -> Unit, onUpload: () -> Unit, onFolder: () -> Unit, onRemote: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.padding(bottom = 24.dp)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             Text(tr(R.string.add), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
             SheetAction(Icons.Outlined.UploadFile, tr(R.string.upload_files), tr(R.string.upload_files_sub), onUpload)
             SheetAction(Icons.Outlined.CreateNewFolder, tr(R.string.new_folder), null, onFolder)
@@ -768,6 +769,8 @@ private fun NewSheet(onDismiss: () -> Unit, onUpload: () -> Unit, onFolder: () -
     }
 }
 
+// Hinweis zu den Menüs: Der Inhalt muss scrollbar sein. Ist er etwa so hoch wie der Bildschirm,
+// pendelt ModalBottomSheet sonst wegen der Statusleiste endlos, und jeder Tipp geht verloren.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun FileSheet(
@@ -788,7 +791,7 @@ private fun FileSheet(
 ) {
     val context = LocalContext.current
     ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.padding(bottom = 24.dp)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             ListItem(
                 leadingContent = { EntryIcon(Entry.File(file), false) },
                 headlineContent = { Text(file.name, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis) },
@@ -834,7 +837,7 @@ private fun FolderSheet(
     onDelete: () -> Unit,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.padding(bottom = 24.dp)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             ListItem(
                 leadingContent = { EntryIcon(Entry.Folder(folder), false) },
                 headlineContent = { Text(folder.name, fontWeight = FontWeight.SemiBold) },

@@ -5,7 +5,7 @@ Inoffizielle Android-App für 1fichier im Material-3-Design.
 **Diese App ist nicht mit 1fichier.com oder DSTORAGE verbunden und wird von ihnen nicht unterstützt.**
 Sie ist ein kostenloses Bastelprojekt ohne Gewinnabsicht und ohne Werbung. Benutzung auf eigene Gefahr.
 
-## Funktionen (0.4)
+## Funktionen (0.4.1)
 
 **Anmelden**
 - per QR-Code wie die offizielle App (1fichier.com → Einstellungen → Verknüpfte Geräte)
@@ -35,7 +35,8 @@ Sie ist ein kostenloses Bastelprojekt ohne Gewinnabsicht und ohne Werbung. Benut
 **Konto und Aussehen**
 - Speicherplatzanzeige (Hot/Cold Storage, zusätzlicher Cold Storage), Abo-Ende, CDN-Guthaben
 - CDN-Guthaben für eigene Downloads ein-/ausschalten
-- Angebote mit Leistungen und Richtpreisen (ohne Gewähr); gekauft wird auf der Seite von 1fichier
+- Angebote: live die aktuelle Preisseite von 1fichier, dazu eine Übersicht mit Richtpreisen
+  (ohne Gewähr); gekauft wird im Browser auf der Seite von 1fichier
 - Gutschein einlösen
 - Automatisches Sichern: neue Dateien aus gewählten Ordnern (z. B. Kamera) regelmäßig hochladen,
   auch bei geschlossener App (WorkManager); Intervall, nur WLAN, nur beim Laden, Statusanzeige

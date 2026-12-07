@@ -300,4 +300,9 @@
     <string name="err_upload_forbidden">Caricamento rifiutato (spazio pieno?)</string>
     <string name="err_upload_http">Il server di caricamento risponde HTTP %1$d</string>
     <string name="err_no_access">Nessun accesso al file (selezionalo di nuovo)</string>
+    <string name="offers_live">Live</string>
+    <string name="offers_overview">Panoramica</string>
+    <string name="offers_live_hint">Live da 1fichier.com: sempre le offerte e le promozioni attuali. Un acquisto si apre nel browser.</string>
+    <string name="offers_live_error">Impossibile caricare la pagina dei prezzi di 1fichier. Controlla la connessione Internet o usa la panoramica.</string>
+    <string name="open_in_browser">Apri nel browser</string>
 </resources>
