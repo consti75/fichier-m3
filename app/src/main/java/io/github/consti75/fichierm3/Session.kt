@@ -12,7 +12,7 @@ class Session private constructor(context: Context) {
     private val _api = MutableStateFlow(vault.load()?.let { FichierApi(it) })
     val api: StateFlow<FichierApi?> = _api.asStateFlow()
 
-    fun requireApi(): FichierApi = _api.value ?: throw ApiException("Nicht angemeldet")
+    fun requireApi(): FichierApi = _api.value ?: throw ApiException(tr(R.string.err_not_logged_in))
 
     /** Anmelden mit API-Schlüssel: erst prüfen (Hauptordner laden), dann speichern. */
     suspend fun loginWithKey(key: String): Listing {

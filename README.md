@@ -5,7 +5,7 @@ Inoffizielle Android-App für 1fichier im Material-3-Design.
 **Diese App ist nicht mit 1fichier.com oder DSTORAGE verbunden und wird von ihnen nicht unterstützt.**
 Sie ist ein kostenloses Bastelprojekt ohne Gewinnabsicht und ohne Werbung. Benutzung auf eigene Gefahr.
 
-## Funktionen (0.3)
+## Funktionen (0.4)
 
 **Anmelden**
 - per QR-Code wie die offizielle App (1fichier.com → Einstellungen → Verknüpfte Geräte)
@@ -19,7 +19,10 @@ Sie ist ein kostenloses Bastelprojekt ohne Gewinnabsicht und ohne Werbung. Benut
 - Mehrfachauswahl (lange drücken): herunterladen, verschieben, kopieren, löschen
 - Neuer Ordner, Umbenennen, Verschieben, Kopieren, Löschen (immer mit Rückfrage)
 - Dateidetails (Größe, Typ, Datum, Prüfsumme, Passwortschutz, Link)
-- Link teilen oder kopieren, Ordner freigeben
+- Link teilen oder kopieren
+- Datei-Passwort setzen/ändern/entfernen (auch für mehrere Dateien), Beschreibung bearbeiten
+- Ordner freigeben: öffentlicher Link (optional mit Passwort), Freigabe für andere 1fichier-Nutzer
+  (nur lesen, darf ändern, Links verbergen)
 - Videos und Musik direkt im externen Player streamen (z. B. VLC)
 
 **Übertragungen**
@@ -30,8 +33,16 @@ Sie ist ein kostenloses Bastelprojekt ohne Gewinnabsicht und ohne Werbung. Benut
 - Remote-Upload per Link und Liste der Remote-Aufträge
 
 **Konto und Aussehen**
-- Speicherplatzanzeige (Hot/Cold Storage), Abo-Ende
+- Speicherplatzanzeige (Hot/Cold Storage, zusätzlicher Cold Storage), Abo-Ende, CDN-Guthaben
+- CDN-Guthaben für eigene Downloads ein-/ausschalten
+- Angebote mit Leistungen und Richtpreisen (ohne Gewähr); gekauft wird auf der Seite von 1fichier
 - Gutschein einlösen
+- Automatisches Sichern: neue Dateien aus gewählten Ordnern (z. B. Kamera) regelmäßig hochladen,
+  auch bei geschlossener App (WorkManager); Intervall, nur WLAN, nur beim Laden, Statusanzeige
+- 13 Sprachen: Deutsch, Englisch, Französisch, Spanisch, Italienisch, Portugiesisch,
+  Niederländisch, Polnisch, Kroatisch, Russisch, Türkisch, Japanisch, Chinesisch (vereinfacht);
+  Sprachwahl in der App ab Android 13. Texte: `tools/i18n/*.txt`, daraus erzeugt
+  `python3 tools/i18n/gen_strings.py` alle `strings.xml`
 - Hell/Dunkel/System, Material You (Farben vom Hintergrundbild), Tablet-Layout mit Seitenleiste
 
 Für die API wird ein Premium-Konto bei 1fichier benötigt.

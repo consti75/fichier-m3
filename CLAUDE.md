@@ -23,7 +23,9 @@ ein Redmi-Smartphone (Android 16, HyperOS 3) und ein Xiaomi Pad 6.
 - `MainViewModel.kt` – Zustand, Ordner-Cache, alle Aktionen
 - `MainActivity.kt` – Navigation (NavigationSuiteScaffold), Teilen-Menü
 - `transfer/` – Downloads/Uploads: Liste (JSON-Datei), WorkManager-Worker, Benachrichtigungen
-- `ui/` – Bildschirme (Login, Dateien, Übertragungen, Einstellungen), Dialoge, Theme
+- `ui/` – Bildschirme (Login, Dateien, Übertragungen, Einstellungen, Angebote, Sichern), Dialoge, Theme
+- `backup/` – automatisches Sichern (WorkManager-Job, gemerkte Dateien in `backup_seen.json`)
+- `L.kt` – App-Sprache (LocaleManager) und `tr()` für Texte außerhalb von Compose
 
 ## Regeln
 - Eigenes Icon, eigener Name. Code aus der offiziellen App darf (laut Besitzer) übernommen
@@ -37,6 +39,11 @@ ein Redmi-Smartphone (Android 16, HyperOS 3) und ein Xiaomi Pad 6.
   nur über die Seiten von 1fichier, kein eigenes Bezahlsystem.
 
 ## Aufgaben
+Erledigt (0.4): CDN-Guthaben (+ Schalter `use_cdn`), zusätzlicher Cold Storage, Angebote mit
+Richtpreisen (Kauf nur über 1fichier.com/tarifs.html), Datei-Passwörter und Beschreibung
+(`file/chattr.cgi`), erweiterte Ordnerfreigabe, automatisches Sichern (`backup/`), 13 Sprachen
+mit Sprachwahl.
+
 Erledigt (0.3): fester Signaturschlüssel, Release-Build mit R8 (Scrollen flüssiger),
 Hot Storage ohne Limit-Anzeige.
 
@@ -44,14 +51,15 @@ Erledigt (0.2): APK-Analyse (1.0.7), QR-Login, Downloads mit Pause/Fortsetzen, U
 Teilen-Menü), Ordner/Datei-Verwaltung, Remote-Upload, Ordnerfreigabe, Videos im externen Player,
 Suche, Speicherplatzanzeige, Gutschein.
 
-Offen (Wünsche des Besitzers vom 06.12.2026):
-- CDN-Guthaben anzeigen (Feld `cdn` in `user/info.cgi`, Einheit prüfen).
-- Angebote/Preise anzeigen und kaufen (Premium, Gold, zusätzlicher Cold Storage) – Quelle für
-  Angebote und Kaufablauf erst recherchieren.
-- Dateipasswörter setzen (`file/chattr.cgi`, Format erst prüfen).
-- Übersetzungen: Deutsch, Englisch, Französisch, Spanisch, Japanisch, Russisch, Kroatisch und
-  weitere (Italienisch, Portugiesisch, Polnisch, Türkisch …); Texte dafür in `strings.xml` auslagern.
-- Automatisches Sichern von Ordnern (z. B. Kamera) – Besitzer fragen, ob gewünscht.
+## Texte und Übersetzungen
+- Keine festen Texte im Code: `tr(R.string.…)` (in `L.kt`) bzw. `stringResource`.
+- Quelle sind `tools/i18n/<sprache>.txt` (eine Zeile `schlüssel=Text`, `en` ist Standard).
+  Nach Änderungen `python3 tools/i18n/gen_strings.py` ausführen: prüft, dass jede Sprache alle
+  Schlüssel und dieselben Platzhalter hat, und schreibt alle `strings.xml`. Nie die
+  `strings.xml` direkt bearbeiten.
+- Neue Texte immer in allen 13 Sprachen anlegen. Schlüssel dürfen keine Java-Wörter sein (`new`).
+- Richtpreise stehen in den Texten `price_*` und `prices_disclaimer` (mit Stand-Datum): bei
+  Änderungen in allen Sprachen anpassen.
 
 ## Offen
 - Funktionen, die der Besitzer aus der Web-Oberfläche vermisst und die die API nicht bietet:

@@ -67,6 +67,8 @@ import io.github.consti75.fichierm3.transfer.Transfer
 import io.github.consti75.fichierm3.transfer.TransferKind
 import io.github.consti75.fichierm3.transfer.TransferStatus
 import kotlinx.coroutines.launch
+import io.github.consti75.fichierm3.R
+import io.github.consti75.fichierm3.tr
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -82,18 +84,18 @@ fun TransfersScreen(model: MainViewModel, snackbar: SnackbarHostState) {
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
-                title = { Text("Übertragungen") },
+                title = { Text(tr(R.string.transfers)) },
                 actions = {
                     if (tab < 2) {
                         val anyActive = items.any { !it.status.finished && it.status != TransferStatus.PAUSED }
                         val anyPaused = items.any { it.status == TransferStatus.PAUSED || it.status == TransferStatus.FAILED }
-                        if (anyActive) IconButton(onClick = { model.transfers.pauseAll(kind) }) { Icon(Icons.Outlined.Pause, "Alle pausieren") }
-                        if (anyPaused) IconButton(onClick = { model.transfers.resumeAll(kind) }) { Icon(Icons.Outlined.PlayArrow, "Alle fortsetzen") }
+                        if (anyActive) IconButton(onClick = { model.transfers.pauseAll(kind) }) { Icon(Icons.Outlined.Pause, tr(R.string.pause_all)) }
+                        if (anyPaused) IconButton(onClick = { model.transfers.resumeAll(kind) }) { Icon(Icons.Outlined.PlayArrow, tr(R.string.resume_all)) }
                         if (items.any { it.status.finished }) {
-                            IconButton(onClick = { model.transfers.clearFinished(kind) }) { Icon(Icons.Outlined.ClearAll, "Fertige entfernen") }
+                            IconButton(onClick = { model.transfers.clearFinished(kind) }) { Icon(Icons.Outlined.ClearAll, tr(R.string.clear_finished)) }
                         }
                     } else {
-                        IconButton(onClick = model::loadRemoteUploads) { Icon(Icons.Outlined.Refresh, "Aktualisieren") }
+                        IconButton(onClick = model::loadRemoteUploads) { Icon(Icons.Outlined.Refresh, tr(R.string.refresh)) }
                     }
                 },
             )
@@ -103,14 +105,14 @@ fun TransfersScreen(model: MainViewModel, snackbar: SnackbarHostState) {
             PrimaryTabRow(selectedTabIndex = tab) {
                 val activeDown = all.count { it.kind == TransferKind.DOWNLOAD && !it.status.finished }
                 val activeUp = all.count { it.kind == TransferKind.UPLOAD && !it.status.finished }
-                TabWithBadge(tab == 0, "Downloads", Icons.Outlined.CloudDownload, activeDown) { tab = 0 }
-                TabWithBadge(tab == 1, "Uploads", Icons.Outlined.CloudUpload, activeUp) { tab = 1 }
-                TabWithBadge(tab == 2, "Remote", Icons.Outlined.Public, 0) { tab = 2 }
+                TabWithBadge(tab == 0, tr(R.string.downloads), Icons.Outlined.CloudDownload, activeDown) { tab = 0 }
+                TabWithBadge(tab == 1, tr(R.string.uploads), Icons.Outlined.CloudUpload, activeUp) { tab = 1 }
+                TabWithBadge(tab == 2, tr(R.string.remote), Icons.Outlined.Public, 0) { tab = 2 }
             }
             if (tab == 2) {
                 RemoteList(model)
             } else if (items.isEmpty()) {
-                EmptyTransfers(if (kind == TransferKind.DOWNLOAD) "Noch keine Downloads" else "Noch keine Uploads")
+                EmptyTransfers(if (kind == TransferKind.DOWNLOAD) tr(R.string.no_downloads) else tr(R.string.no_uploads))
             } else {
                 LazyColumn(
                     contentPadding = PaddingValues(12.dp),
@@ -160,10 +162,10 @@ private fun TransferCard(t: Transfer, model: MainViewModel, snackbar: SnackbarHo
                 }
                 when (t.status) {
                     TransferStatus.RUNNING, TransferStatus.QUEUED ->
-                        IconButton(onClick = { manager.pause(t.id) }) { Icon(Icons.Outlined.Pause, "Pausieren") }
+                        IconButton(onClick = { manager.pause(t.id) }) { Icon(Icons.Outlined.Pause, tr(R.string.pause)) }
                     TransferStatus.PAUSED, TransferStatus.FAILED ->
                         IconButton(onClick = { manager.resume(t.id) }) {
-                            Icon(if (t.status == TransferStatus.FAILED) Icons.Outlined.Refresh else Icons.Outlined.PlayArrow, "Fortsetzen")
+                            Icon(if (t.status == TransferStatus.FAILED) Icons.Outlined.Refresh else Icons.Outlined.PlayArrow, tr(R.string.resume))
                         }
                     TransferStatus.DONE -> when (t.kind) {
                         TransferKind.DOWNLOAD -> manager.openIntent(t)?.let { intent ->
@@ -171,19 +173,19 @@ private fun TransferCard(t: Transfer, model: MainViewModel, snackbar: SnackbarHo
                                 try {
                                     context.startActivity(intent)
                                 } catch (_: ActivityNotFoundException) {
-                                    scope.launch { snackbar.showSnackbar("Keine App zum Öffnen gefunden") }
+                                    scope.launch { snackbar.showSnackbar(tr(R.string.no_app)) }
                                 }
-                            }) { Icon(Icons.AutoMirrored.Outlined.OpenInNew, "Öffnen") }
+                            }) { Icon(Icons.AutoMirrored.Outlined.OpenInNew, tr(R.string.open)) }
                         }
                         TransferKind.UPLOAD -> t.fileUrl?.let { link ->
-                            IconButton(onClick = { shareText(context, t.name, link) }) { Icon(Icons.Outlined.Share, "Link teilen") }
+                            IconButton(onClick = { shareText(context, t.name, link) }) { Icon(Icons.Outlined.Share, tr(R.string.share_link)) }
                         }
                     }
                     TransferStatus.CANCELED -> Unit
                 }
                 IconButton(onClick = {
                     if (t.status.finished) manager.remove(t.id) else manager.cancel(t.id)
-                }) { Icon(Icons.Outlined.Close, if (t.status.finished) "Entfernen" else "Abbrechen") }
+                }) { Icon(Icons.Outlined.Close, if (t.status.finished) tr(R.string.remove) else tr(R.string.cancel)) }
             }
             if (!t.status.finished) {
                 if (t.status == TransferStatus.RUNNING && t.total > 0) {
@@ -219,9 +221,9 @@ private fun StatusIcon(t: Transfer) {
 }
 
 private fun statusLine(context: android.content.Context, t: Transfer): String {
-    val sizes = if (t.total > 0) "${context.size(t.done)} von ${context.size(t.total)}" else context.size(t.done)
+    val sizes = if (t.total > 0) tr(R.string.x_of_y, context.size(t.done), context.size(t.total)) else context.size(t.done)
     return when (t.status) {
-        TransferStatus.QUEUED -> "Wartet · $sizes"
+        TransferStatus.QUEUED -> "${tr(R.string.waiting)} · $sizes"
         TransferStatus.RUNNING -> buildString {
             append(sizes)
             if (t.total > 0) append(" · ${(t.progress * 100).toInt()} %")
@@ -229,15 +231,15 @@ private fun statusLine(context: android.content.Context, t: Transfer): String {
                 append(" · ${context.size(t.speed)}/s")
                 if (t.total > 0) {
                     val secs = (t.total - t.done) / t.speed
-                    append(" · noch ${duration(secs)}")
+                    append(" · " + tr(R.string.remaining, duration(secs)))
                 }
             }
         }
-        TransferStatus.PAUSED -> "Pausiert · $sizes"
+        TransferStatus.PAUSED -> "${tr(R.string.paused)} · $sizes"
         TransferStatus.DONE -> context.size(t.total.coerceAtLeast(t.done)) +
-            if (t.kind == TransferKind.UPLOAD) " · in „${t.folderName}“" else " · in Download/Fichier M3"
-        TransferStatus.FAILED -> "Fehler: ${t.error ?: "unbekannt"}"
-        TransferStatus.CANCELED -> "Abgebrochen"
+            if (t.kind == TransferKind.UPLOAD) " · " + tr(R.string.in_folder, t.folderName) else " · " + tr(R.string.in_downloads)
+        TransferStatus.FAILED -> tr(R.string.error_x, t.error ?: tr(R.string.unknown))
+        TransferStatus.CANCELED -> tr(R.string.canceled)
     }
 }
 
@@ -267,10 +269,10 @@ private fun RemoteList(model: MainViewModel) {
             item {
                 InfoCard(
                     Icons.Outlined.Public,
-                    "Remote-Uploads startest du im Dateien-Bereich über „Neu“. 1fichier lädt die Dateien dann selbst herunter.",
+                    tr(R.string.remote_info),
                 )
             }
-            if (list != null && list.isEmpty()) item { EmptyState("Keine Remote-Uploads") }
+            if (list != null && list.isEmpty()) item { EmptyState(tr(R.string.no_remote)) }
             items(list.orEmpty(), key = { it.id }) { r ->
                 ListItem(
                     leadingContent = {
@@ -280,17 +282,17 @@ private fun RemoteList(model: MainViewModel) {
                             tint = if (r.executed.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
                         )
                     },
-                    headlineContent = { Text("Auftrag #${r.id}") },
+                    headlineContent = { Text(tr(R.string.job_n, r.id.toString())) },
                     supportingContent = {
                         Text(
-                            "Angefordert: ${shortDate(r.requested)}" +
-                                if (r.executed.isNotBlank()) "\nErledigt: ${shortDate(r.executed)}" else "\nWartet auf Ausführung",
+                            tr(R.string.requested_at, shortDate(r.requested)) +
+                                if (r.executed.isNotBlank()) "\n" + tr(R.string.done_at, shortDate(r.executed)) else "\n" + tr(R.string.waiting_execution),
                         )
                     },
                 )
             }
             if (list == null) item {
-                TextButton(onClick = model::loadRemoteUploads, modifier = Modifier.padding(16.dp)) { Text("Laden") }
+                TextButton(onClick = model::loadRemoteUploads, modifier = Modifier.padding(16.dp)) { Text(tr(R.string.load)) }
             }
         }
     }

@@ -3,6 +3,7 @@ package io.github.consti75.fichierm3.ui
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -15,18 +16,23 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Logout
+import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.LocalOffer
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Redeem
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -39,13 +45,14 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -54,98 +61,145 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.consti75.fichierm3.AccountInfo
 import io.github.consti75.fichierm3.BuildConfig
+import io.github.consti75.fichierm3.L
 import io.github.consti75.fichierm3.MainViewModel
+import io.github.consti75.fichierm3.R
 import io.github.consti75.fichierm3.ThemeMode
+import io.github.consti75.fichierm3.backup.Backup
+import io.github.consti75.fichierm3.tr
+
+private const val PAGE_MAIN = 0
+private const val PAGE_OFFERS = 1
+private const val PAGE_BACKUP = 2
+
+@Composable
+fun SettingsScreen(model: MainViewModel, snackbar: SnackbarHostState) {
+    var page by rememberSaveable { mutableIntStateOf(PAGE_MAIN) }
+    BackHandler(enabled = page != PAGE_MAIN) { page = PAGE_MAIN }
+    when (page) {
+        PAGE_OFFERS -> OffersScreen(model, snackbar, onBack = { page = PAGE_MAIN })
+        PAGE_BACKUP -> BackupScreen(model, snackbar, onBack = { page = PAGE_MAIN })
+        else -> SettingsMain(model, snackbar, onOffers = { page = PAGE_OFFERS }, onBackup = { page = PAGE_BACKUP })
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(model: MainViewModel, snackbar: SnackbarHostState) {
+private fun SettingsMain(model: MainViewModel, snackbar: SnackbarHostState, onOffers: () -> Unit, onBackup: () -> Unit) {
     val settings by model.settings.state.collectAsState()
     val context = LocalContext.current
+    val backup by Backup.get(context).config.collectAsState()
     var confirmLogout by remember { mutableStateOf(false) }
     var voucher by remember { mutableStateOf(false) }
+    var language by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) { model.loadAccount() }
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
-        topBar = { TopAppBar(title = { Text("Einstellungen") }) },
+        topBar = { TopAppBar(title = { Text(tr(R.string.settings)) }) },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
             Column(
                 Modifier.widthIn(max = 720.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
             ) {
-                AccountCard(model.account, model.accountError, onRefresh = { model.loadAccount(force = true) })
+                val account = model.account
+                AccountCard(account, model.accountError, onRefresh = { model.loadAccount(force = true) })
 
-                Section("Übertragungen")
-                SliderSetting(Icons.Outlined.CloudDownload, "Gleichzeitige Downloads", settings.parallelDownloads) { v ->
+                Section(tr(R.string.account))
+                ClickSetting(Icons.Outlined.LocalOffer, tr(R.string.offers), tr(R.string.offers_sub), onClick = onOffers)
+                if (account != null) {
+                    SwitchSetting(
+                        Icons.Outlined.Speed,
+                        tr(R.string.use_cdn),
+                        tr(R.string.use_cdn_sub),
+                        account.useCdn,
+                    ) { model.setUseCdn(it) }
+                }
+                ClickSetting(Icons.Outlined.Redeem, tr(R.string.voucher), tr(R.string.voucher_sub)) { voucher = true }
+
+                Section(tr(R.string.backup))
+                ClickSetting(
+                    Icons.Outlined.Backup,
+                    tr(R.string.backup_auto),
+                    if (backup.enabled) tr(R.string.backup_on_summary, backup.folders.size) else tr(R.string.backup_off_summary),
+                    onClick = onBackup,
+                )
+
+                Section(tr(R.string.transfers))
+                SliderSetting(Icons.Outlined.CloudDownload, tr(R.string.parallel_downloads), settings.parallelDownloads) { v ->
                     model.settings.update { it.copy(parallelDownloads = v) }
                 }
-                SliderSetting(Icons.Outlined.CloudUpload, "Gleichzeitige Uploads", settings.parallelUploads) { v ->
+                SliderSetting(Icons.Outlined.CloudUpload, tr(R.string.parallel_uploads), settings.parallelUploads) { v ->
                     model.settings.update { it.copy(parallelUploads = v) }
                 }
-                SwitchSetting(
-                    Icons.Outlined.Wifi,
-                    "Nur über WLAN",
-                    "Keine Übertragungen über mobile Daten",
-                    settings.wifiOnly,
-                ) { v ->
+                SwitchSetting(Icons.Outlined.Wifi, tr(R.string.wifi_only), tr(R.string.wifi_only_sub), settings.wifiOnly) { v ->
                     model.settings.update { it.copy(wifiOnly = v) }
                     model.transfers.reschedulePending()
                 }
 
-                Section("Darstellung")
+                Section(tr(R.string.appearance))
+                if (Build.VERSION.SDK_INT >= 33) {
+                    val tag = L.current(context)
+                    ClickSetting(
+                        Icons.Outlined.Language,
+                        tr(R.string.language),
+                        L.languages.firstOrNull { it.first == tag }?.second ?: tr(R.string.language_system),
+                    ) { language = true }
+                }
                 ListItem(
                     leadingContent = { Icon(Icons.Outlined.Palette, null) },
-                    headlineContent = { Text("Design") },
+                    headlineContent = { Text(tr(R.string.theme)) },
                     supportingContent = {
                         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                            listOf(ThemeMode.SYSTEM to "System", ThemeMode.LIGHT to "Hell", ThemeMode.DARK to "Dunkel")
-                                .forEachIndexed { i, (mode, label) ->
-                                    SegmentedButton(
-                                        selected = settings.theme == mode,
-                                        onClick = { model.settings.update { it.copy(theme = mode) } },
-                                        shape = SegmentedButtonDefaults.itemShape(i, 3),
-                                    ) { Text(label) }
-                                }
+                            listOf(
+                                ThemeMode.SYSTEM to tr(R.string.theme_system),
+                                ThemeMode.LIGHT to tr(R.string.theme_light),
+                                ThemeMode.DARK to tr(R.string.theme_dark),
+                            ).forEachIndexed { i, (mode, label) ->
+                                SegmentedButton(
+                                    selected = settings.theme == mode,
+                                    onClick = { model.settings.update { it.copy(theme = mode) } },
+                                    shape = SegmentedButtonDefaults.itemShape(i, 3),
+                                ) { Text(label) }
+                            }
                         }
                     },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 )
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     SwitchSetting(
                         Icons.Outlined.Palette,
-                        "Farben vom Hintergrundbild",
-                        "Material You (dynamische Farben)",
+                        tr(R.string.dynamic_color),
+                        tr(R.string.dynamic_color_sub),
                         settings.dynamicColor,
                     ) { v -> model.settings.update { it.copy(dynamicColor = v) } }
                 }
 
-                Section("Konto")
-                ClickSetting(Icons.Outlined.Redeem, "Gutschein einlösen", "Bei 1fichier oder einem Händler gekauften Code aktivieren") {
-                    voucher = true
-                }
-                ClickSetting(Icons.AutoMirrored.Outlined.Logout, "Abmelden", "Schlüssel von diesem Gerät löschen", destructive = true) {
-                    confirmLogout = true
-                }
-
-                Section("Über")
-                ClickSetting(Icons.Outlined.Info, "Fichier M3 ${BuildConfig.VERSION_NAME}", "Inoffiziell · kostenlos · ohne Werbung. Nicht mit 1fichier.com oder DSTORAGE verbunden.") {}
-                ClickSetting(Icons.Outlined.Code, "Quellcode", "github.com/consti75/fichier-m3") {
+                Section(tr(R.string.about))
+                ClickSetting(Icons.Outlined.Info, "Fichier M3 ${BuildConfig.VERSION_NAME}", tr(R.string.about_text)) {}
+                ClickSetting(Icons.Outlined.Code, tr(R.string.source_code), "github.com/consti75/fichier-m3") {
                     runCatching {
                         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/consti75/fichier-m3")))
                     }
+                }
+                ClickSetting(Icons.AutoMirrored.Outlined.Logout, tr(R.string.logout), tr(R.string.logout_sub), destructive = true) {
+                    confirmLogout = true
                 }
             }
         }
@@ -153,16 +207,47 @@ fun SettingsScreen(model: MainViewModel, snackbar: SnackbarHostState) {
 
     if (confirmLogout) {
         ConfirmDialog(
-            title = "Abmelden?",
-            text = "Der Schlüssel wird von diesem Gerät gelöscht. Laufende Übertragungen werden pausiert. " +
-                "Bei Anmeldung per QR-Code kannst du das Gerät zusätzlich auf 1fichier.com unter „Verknüpfte Geräte“ entfernen.",
-            confirm = "Abmelden",
+            title = tr(R.string.logout_q),
+            text = tr(R.string.logout_text),
+            confirm = tr(R.string.logout),
             destructive = true,
             onDismiss = { confirmLogout = false },
             onConfirm = { confirmLogout = false; model.logout() },
         )
     }
     if (voucher) VoucherDialog(model, onDismiss = { voucher = false })
+    if (language) LanguageDialog(onDismiss = { language = false })
+}
+
+@Composable
+private fun LanguageDialog(onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val current = L.current(context)
+    val options = listOf<Pair<String?, String>>(null to tr(R.string.language_system)) + L.languages
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(tr(R.string.language)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                options.forEach { (tag, name) ->
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .selectable(selected = tag == current, role = Role.RadioButton) {
+                                onDismiss()
+                                // Android baut die Activity mit der neuen Sprache neu auf.
+                                L.set(context, tag)
+                            }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = tag == current, onClick = null)
+                        Text(name, Modifier.padding(start = 12.dp))
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(tr(R.string.close)) } },
+    )
 }
 
 @Composable
@@ -178,30 +263,56 @@ private fun AccountCard(info: AccountInfo?, error: String?, onRefresh: () -> Uni
                     Icon(Icons.Outlined.Person, null, tint = MaterialTheme.colorScheme.onPrimary)
                 }
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                    Text(info?.email ?: "Konto", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(info?.email ?: tr(R.string.account), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Text(
                         when {
                             info == null && error != null -> error
-                            info == null -> "Lädt …"
-                            else -> offerName(info.offer) +
-                                if (info.subscriptionEnd.isNotBlank()) " · bis ${shortDate(info.subscriptionEnd).substringBefore(",")}" else ""
+                            info == null -> tr(R.string.loading)
+                            info.subscriptionEnd.isNotBlank() ->
+                                tr(R.string.offer_until, offerName(info.offer), shortDate(info.subscriptionEnd, withTime = false))
+                            else -> offerName(info.offer)
                         },
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
-                IconButton(onClick = onRefresh) { Icon(Icons.Outlined.Refresh, "Aktualisieren") }
+                IconButton(onClick = onRefresh) { Icon(Icons.Outlined.Refresh, tr(R.string.refresh)) }
             }
             if (info != null) {
-                StorageBar("Hot Storage (belegt)", info.hotStorage, 0, context)
+                StorageBar(tr(R.string.hot_storage), info.hotStorage, 0, context)
                 if (info.allowedColdStorage > 0 || info.coldStorage > 0) {
-                    StorageBar("Cold Storage", info.coldStorage, info.allowedColdStorage, context)
+                    StorageBar(tr(R.string.cold_storage), info.coldStorage, info.allowedColdStorage, context)
+                }
+                if (info.extendedColdTb > 0) {
+                    val tb = formatNumber(info.extendedColdTb)
+                    Text(
+                        if (info.extendedColdEnd.isNotBlank()) {
+                            tr(R.string.extra_cold_until, tb, shortDate(info.extendedColdEnd, withTime = false))
+                        } else {
+                            tr(R.string.extra_cold, tb)
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+                Row {
+                    Text(tr(R.string.cdn_credit), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+                    Text(tr(R.string.n_gb, formatNumber(info.cdnGb)), style = MaterialTheme.typography.labelLarge)
+                }
+                if (info.overQuota) {
+                    Text(tr(R.string.over_quota), color = MaterialTheme.colorScheme.error)
                 }
                 if (info.uploadForbidden) {
-                    Text("Hochladen ist gesperrt (Speicher voll?)", color = MaterialTheme.colorScheme.error)
+                    Text(tr(R.string.upload_forbidden), color = MaterialTheme.colorScheme.error)
                 }
             }
         }
     }
+}
+
+/** Zahl ohne unnötige Nachkommastellen im Format der App-Sprache (z. B. 1,5 bzw. 1.5). */
+fun formatNumber(value: Double): String {
+    val f = java.text.NumberFormat.getNumberInstance(appLocale())
+    f.maximumFractionDigits = if (value >= 100) 0 else 2
+    return f.format(value)
 }
 
 @Composable
@@ -210,7 +321,7 @@ private fun StorageBar(label: String, used: Long, total: Long, context: android.
         Row {
             Text(label, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
             Text(
-                if (total > 0) "${context.size(used)} von ${context.size(total)}" else context.size(used),
+                if (total > 0) tr(R.string.x_of_y, context.size(used), context.size(total)) else context.size(used),
                 style = MaterialTheme.typography.labelLarge,
             )
         }
@@ -224,15 +335,16 @@ private fun StorageBar(label: String, used: Long, total: Long, context: android.
     }
 }
 
-private fun offerName(offer: Int) = when (offer) {
-    0 -> "Kostenloses Konto"
+/** offer aus user/info.cgi: 0 = kostenlos, 1 = Premium, 2 = Access. */
+fun offerName(offer: Int) = when (offer) {
+    0 -> tr(R.string.offer_free)
     1 -> "Premium"
-    2 -> "Premium (Abo)"
-    else -> "Angebot $offer"
+    2 -> "Access"
+    else -> tr(R.string.offer_n, offer)
 }
 
 @Composable
-private fun Section(title: String) {
+fun Section(title: String) {
     Text(
         title,
         style = MaterialTheme.typography.titleSmall,
@@ -260,19 +372,26 @@ private fun SliderSetting(icon: ImageVector, title: String, value: Int, onChange
 }
 
 @Composable
-private fun SwitchSetting(icon: ImageVector, title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+fun SwitchSetting(
+    icon: ImageVector,
+    title: String,
+    subtitle: String?,
+    checked: Boolean,
+    enabled: Boolean = true,
+    onChange: (Boolean) -> Unit,
+) {
     ListItem(
-        modifier = Modifier.clickable { onChange(!checked) },
+        modifier = Modifier.clickable(enabled = enabled) { onChange(!checked) },
         leadingContent = { Icon(icon, null) },
         headlineContent = { Text(title) },
-        supportingContent = { Text(subtitle) },
-        trailingContent = { Switch(checked = checked, onCheckedChange = onChange) },
+        supportingContent = subtitle?.let { { Text(it) } },
+        trailingContent = { Switch(checked = checked, onCheckedChange = onChange, enabled = enabled) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
     )
 }
 
 @Composable
-private fun ClickSetting(icon: ImageVector, title: String, subtitle: String?, destructive: Boolean = false, onClick: () -> Unit) {
+fun ClickSetting(icon: ImageVector, title: String, subtitle: String?, destructive: Boolean = false, onClick: () -> Unit) {
     val color = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
     ListItem(
         modifier = Modifier.clickable(onClick = onClick),
@@ -284,20 +403,20 @@ private fun ClickSetting(icon: ImageVector, title: String, subtitle: String?, de
 }
 
 @Composable
-private fun VoucherDialog(model: MainViewModel, onDismiss: () -> Unit) {
+fun VoucherDialog(model: MainViewModel, onDismiss: () -> Unit) {
     var code by remember { mutableStateOf("") }
     var result by remember { mutableStateOf<String?>(null) }
     var checked by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Gutschein einlösen") },
+        title = { Text(tr(R.string.voucher)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Code eines bereits gekauften 1fichier-Gutscheins. Erst prüfen, dann einlösen.")
+                Text(tr(R.string.voucher_text))
                 OutlinedTextField(
                     value = code,
                     onValueChange = { code = it; checked = false; result = null },
-                    label = { Text("Gutschein-Code") },
+                    label = { Text(tr(R.string.voucher_code)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -308,13 +427,13 @@ private fun VoucherDialog(model: MainViewModel, onDismiss: () -> Unit) {
             if (!checked) {
                 TextButton(onClick = {
                     model.voucher(code, apply = false) { result = it; checked = true }
-                }, enabled = code.isNotBlank() && !model.busy) { Text("Prüfen") }
+                }, enabled = code.isNotBlank() && !model.busy) { Text(tr(R.string.check)) }
             } else {
                 TextButton(onClick = {
                     model.voucher(code, apply = true) { result = it }
-                }, enabled = !model.busy) { Text("Einlösen") }
+                }, enabled = !model.busy) { Text(tr(R.string.redeem)) }
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Schließen") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr(R.string.close)) } },
     )
 }

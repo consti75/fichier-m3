@@ -67,4 +67,29 @@ damit lassen sich Downloads pausieren und fortsetzen (für jeden neuen Anlauf ei
 
 ## Weitere bekannte Endpunkte (nicht in der offiziellen App)
 
-`file/ls.cgi`, `file/chattr.cgi`, `file/scan.cgi`, `remote/info.cgi`.
+`file/ls.cgi`, `file/scan.cgi`, `remote/info.cgi`, `vouchers/ls.cgi`.
+
+Quelle für die Felder unten: die öffentliche OpenAPI-Beschreibung im Projekt
+`nunsie/1fichier-ts` (`swagger.yml`), abgeglichen mit rclone.
+
+### `file/chattr.cgi` (von Fichier M3 genutzt)
+`{"urls": [...], "pass": "…"}`: Passwort setzen (mind. 6 Zeichen), `"pass": ""` entfernt es.
+Weitere Felder: `filename`, `description`, `no_ssl`, `inline`, `cdn`,
+`acl: {ip, country, email, premium}`. Antwort: `status`, `updated`, `urls`.
+
+### `user/info.cgi`: weitere Felder
+- `cdn`: CDN-Guthaben in GB (Zahl; bei manchen Konten als Text)
+- `use_cdn`: ob eigene Downloads das CDN-Guthaben nutzen; per POST `{"use_cdn": 0|1}` setzbar
+- `offer`: 0 = kostenlos, 1 = Premium, 2 = Access
+- `extended_quota` (TB), `extended_quota_end`: zusätzlicher Cold Storage
+- `overquota`, `2fa`, `allowed_cold_storage`, `available_cold_storage`
+
+### `folder/share.cgi`: Optionen
+`folder_id`, `share` (0/1), `pass` (mind. 6 Zeichen), `shares: [{email, rw, hide_links}]`.
+Achtung: Ein leeres `shares`-Array entfernt alle Nutzer-Freigaben. Fichier M3 sendet `shares`
+deshalb nur, wenn Nutzer eingetragen wurden.
+
+### Preise
+Die API liefert keine Angebote oder Preise, und die offizielle App enthält keine Kauf-Adressen.
+Fichier M3 zeigt öffentlich genannte Richtpreise (ohne Gewähr) und öffnet zum Kaufen
+`https://1fichier.com/tarifs.html`.

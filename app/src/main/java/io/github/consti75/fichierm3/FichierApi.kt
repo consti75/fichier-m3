@@ -72,7 +72,18 @@ data class AccountInfo(
     val availableColdStorage: Long,
     val uploadForbidden: Boolean,
     val twoFactor: Boolean,
+    /** CDN-Guthaben in GB. */
+    val cdnGb: Double = 0.0,
+    /** CDN-Guthaben für eigene Downloads verwenden. */
+    val useCdn: Boolean = false,
+    /** Zusätzlich gekaufter Cold Storage in TB und dessen Ende. */
+    val extendedColdTb: Double = 0.0,
+    val extendedColdEnd: String = "",
+    val overQuota: Boolean = false,
 )
+
+/** Freigabe eines Ordners für einen anderen 1fichier-Nutzer. */
+data class UserShare(val email: String, val write: Boolean, val hideLinks: Boolean)
 
 data class RemoteUploadRequest(val id: Long, val requested: String, val executed: String)
 
@@ -141,6 +152,24 @@ class FichierApi(private val apiKey: String) {
     suspend fun shareFolder(folderId: Long): String =
         post("folder/share.cgi", JSONObject().put("folder_id", folderId).put("share", 1)).optString("url")
 
+    /**
+     * Freigabe-Einstellungen eines Ordners setzen: öffentlicher Link (optional mit Passwort, mind. 6 Zeichen)
+     * und Freigaben für andere registrierte Nutzer. Liefert den Link (leer, wenn nicht öffentlich).
+     */
+    suspend fun shareFolder(folderId: Long, public: Boolean, password: String?, users: List<UserShare>): String {
+        val body = JSONObject().put("folder_id", folderId).put("share", if (public) 1 else 0)
+        if (public && !password.isNullOrEmpty()) body.put("pass", password)
+        val shares = JSONArray()
+        users.forEach {
+            shares.put(
+                JSONObject().put("email", it.email).put("rw", if (it.write) 1 else 0).put("hide_links", if (it.hideLinks) 1 else 0),
+            )
+        }
+        // Ein leeres "shares" würde bestehende Nutzer-Freigaben löschen: nur senden, wenn welche eingetragen sind.
+        if (shares.length() > 0) body.put("shares", shares)
+        return post("folder/share.cgi", body).optString("url")
+    }
+
     // ---------- Dateien ----------
 
     suspend fun fileInfo(url: String): FileInfo {
@@ -161,6 +190,15 @@ class FichierApi(private val apiKey: String) {
     suspend fun renameFile(url: String, newName: String) {
         val entry = JSONObject().put("url", url).put("filename", newName)
         post("file/rename.cgi", JSONObject().put("urls", JSONArray().put(entry)))
+    }
+
+    /** Passwort setzen (mind. 6 Zeichen) oder mit leerem Text entfernen. */
+    suspend fun setPassword(urls: List<String>, password: String) {
+        post("file/chattr.cgi", JSONObject().put("urls", JSONArray(urls)).put("pass", password))
+    }
+
+    suspend fun setDescription(urls: List<String>, description: String) {
+        post("file/chattr.cgi", JSONObject().put("urls", JSONArray(urls)).put("description", description))
     }
 
     suspend fun moveFiles(urls: List<String>, destinationId: Long) {
@@ -215,8 +253,18 @@ class FichierApi(private val apiKey: String) {
             allowedColdStorage = o.optLong("allowed_cold_storage"),
             availableColdStorage = o.optLong("available_cold_storage"),
             uploadForbidden = o.optInt("upload_forbidden") != 0,
-            twoFactor = o.optInt("two_fa") != 0,
+            twoFactor = o.optInt("2fa", o.optInt("two_fa")) != 0,
+            cdnGb = o.optDouble("cdn", 0.0).takeUnless { it.isNaN() } ?: 0.0,
+            useCdn = o.optInt("use_cdn") != 0,
+            extendedColdTb = o.optDouble("extended_quota", 0.0).takeUnless { it.isNaN() } ?: 0.0,
+            extendedColdEnd = o.optString("extended_quota_end").takeUnless { it == "null" }.orEmpty(),
+            overQuota = o.optInt("overquota") != 0,
         )
+    }
+
+    /** CDN-Guthaben für eigene Downloads verwenden (an/aus). */
+    suspend fun setUseCdn(enabled: Boolean) {
+        post("user/info.cgi", JSONObject().put("use_cdn", if (enabled) 1 else 0))
     }
 
     /** Prüft einen Gutschein und gibt die Server-Meldung zurück. */
@@ -281,7 +329,7 @@ class FichierApi(private val apiKey: String) {
                 val stream = if (code in 200..299) connection.inputStream else connection.errorStream
                 val text = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
                 val json = runCatching { JSONObject(text) }.getOrNull()
-                    ?: throw ApiException("Unerwartete Antwort vom Server (HTTP $code)", code)
+                    ?: throw ApiException(tr(R.string.err_unexpected, code), code)
 
                 // Fehler sehen so aus: {"status":"KO","message":"..."}
                 val status = json.optString("status", json.optString("Status"))

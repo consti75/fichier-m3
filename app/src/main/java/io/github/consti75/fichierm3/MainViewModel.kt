@@ -211,12 +211,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------- Aktionen ----------
 
-    fun createFolder(name: String) = action("Ordner „$name“ angelegt") {
+    fun createFolder(name: String) = action(tr(R.string.msg_folder_created, name)) {
         it.createFolder(browser.current.id, name.trim())
         invalidate(browser.current.id)
     }
 
-    fun rename(entry: Entry, newName: String) = action("Umbenannt in „$newName“") { api ->
+    fun rename(entry: Entry, newName: String) = action(tr(R.string.msg_renamed, newName)) { api ->
         when (entry) {
             is Entry.Folder -> api.renameFolder(entry.folder.id, browser.current.id, newName.trim())
             is Entry.File -> api.renameFile(entry.file.url, newName.trim())
@@ -224,7 +224,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         invalidate(browser.current.id)
     }
 
-    fun delete(entries: List<Entry>) = action(if (entries.size == 1) "„${entries[0].name}“ gelöscht" else "${entries.size} Einträge gelöscht") { api ->
+    fun delete(entries: List<Entry>) = action(if (entries.size == 1) tr(R.string.msg_deleted_one, entries[0].name) else tr(R.string.msg_deleted_many, entries.size)) { api ->
         val files = entries.filterIsInstance<Entry.File>().map { it.file.url }
         if (files.isNotEmpty()) api.deleteFiles(files)
         entries.filterIsInstance<Entry.Folder>().forEach {
@@ -234,7 +234,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         invalidate(browser.current.id)
     }
 
-    fun move(entries: List<Entry>, target: FolderRef) = action("Nach „${target.name.ifEmpty { "Meine Dateien" }}“ verschoben") { api ->
+    fun move(entries: List<Entry>, target: FolderRef) = action(tr(R.string.msg_moved, target.name.ifEmpty { tr(R.string.my_files) })) { api ->
         val files = entries.filterIsInstance<Entry.File>().map { it.file.url }
         if (files.isNotEmpty()) api.moveFiles(files, target.id)
         entries.filterIsInstance<Entry.Folder>().forEach { api.moveFolder(it.folder.id, target.id) }
@@ -242,7 +242,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         invalidate(target.id)
     }
 
-    fun copy(entries: List<Entry>, target: FolderRef) = action("Nach „${target.name.ifEmpty { "Meine Dateien" }}“ kopiert") { api ->
+    fun copy(entries: List<Entry>, target: FolderRef) = action(tr(R.string.msg_copied, target.name.ifEmpty { tr(R.string.my_files) })) { api ->
         val files = entries.filterIsInstance<Entry.File>().map { it.file.url }
         if (files.isNotEmpty()) api.copyFiles(files, target.id)
         invalidate(target.id)
@@ -252,8 +252,37 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun shareFolder(folder: RemoteFolder, onLink: (String) -> Unit) = action(null, reload = false) {
         val link = it.shareFolder(folder.id)
         invalidate(browser.current.id)
-        if (link.isBlank()) _messages.send("Ordner freigegeben") else onLink(link)
+        if (link.isBlank()) _messages.send(tr(R.string.msg_folder_shared)) else onLink(link)
     }
+
+    /** Ordner freigeben mit Optionen (öffentlicher Link mit Passwort, Nutzer-Freigaben). */
+    fun shareFolderAdvanced(
+        folder: RemoteFolder,
+        public: Boolean,
+        password: String?,
+        users: List<UserShare>,
+        onLink: (String) -> Unit,
+    ) = action(null) {
+        val link = it.shareFolder(folder.id, public, password, users)
+        invalidate(browser.current.id)
+        when {
+            public && link.isNotBlank() -> onLink(link)
+            public || users.isNotEmpty() -> _messages.send(tr(R.string.msg_share_saved))
+            else -> _messages.send(tr(R.string.msg_share_removed))
+        }
+    }
+
+    /** Passwort für Dateien setzen; leer = entfernen. */
+    fun setPassword(files: List<RemoteFile>, password: String) =
+        action(tr(if (password.isEmpty()) R.string.msg_password_removed else R.string.msg_password_set)) {
+            it.setPassword(files.map { f -> f.url }, password)
+            invalidate(browser.current.id)
+        }
+
+    fun setDescription(file: RemoteFile, description: String) =
+        action(tr(R.string.msg_description_saved), reload = false) {
+            it.setDescription(listOf(file.url), description)
+        }
 
     fun fileInfo(file: RemoteFile, onResult: (FileInfo) -> Unit) = action(null, reload = false) {
         onResult(it.fileInfo(file.url))
@@ -263,7 +292,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         transfers.download(files)
         clearSelection()
         viewModelScope.launch {
-            _messages.send(if (files.size == 1) "Download gestartet: ${files[0].name}" else "${files.size} Downloads gestartet")
+            _messages.send(if (files.size == 1) tr(R.string.msg_download_started, files[0].name) else tr(R.string.msg_downloads_started, files.size))
         }
     }
 
@@ -289,11 +318,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             busy = !persistable
             try {
                 val prepared = if (persistable) uris else withContext(Dispatchers.IO) { uris.map { transfers.cacheCopy(it) } }
-                transfers.upload(prepared, target.id, target.name.ifEmpty { "Meine Dateien" })
-                _messages.send(if (uris.size == 1) "Upload gestartet" else "${uris.size} Uploads gestartet")
+                transfers.upload(prepared, target.id, target.name.ifEmpty { tr(R.string.my_files) })
+                _messages.send(if (uris.size == 1) tr(R.string.msg_upload_started) else tr(R.string.msg_uploads_started, uris.size))
                 invalidate(target.id)
             } catch (e: Exception) {
-                _messages.send("Upload nicht möglich: ${friendly(e)}")
+                _messages.send(tr(R.string.msg_upload_failed, friendly(e)))
             } finally {
                 busy = false
             }
@@ -310,7 +339,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         upload(uris, persistable = false)
     }
 
-    fun remoteUpload(urls: List<String>) = action("Remote-Upload angefordert (${urls.size})", reload = false) {
+    fun remoteUpload(urls: List<String>) = action(tr(R.string.msg_remote_requested, urls.size), reload = false) {
         it.remoteUpload(urls, browser.current.id)
         remoteUploads = runCatching { it.remoteUploads() }.getOrNull() ?: remoteUploads
     }
@@ -339,8 +368,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun voucher(code: String, apply: Boolean, onResult: (String) -> Unit) = action(null, reload = false) {
         val msg = if (apply) it.useVoucher(code.trim(), account?.email) else it.checkVoucher(code.trim())
-        onResult(msg.ifBlank { if (apply) "Gutschein eingelöst" else "Gutschein ist gültig" })
+        onResult(msg.ifBlank { if (apply) tr(R.string.msg_voucher_used) else tr(R.string.msg_voucher_valid) })
         if (apply) loadAccount(force = true)
+    }
+
+    /** CDN-Guthaben für eigene Downloads nutzen (Konto-Einstellung bei 1fichier). */
+    fun setUseCdn(enabled: Boolean) = action(null, reload = false) {
+        it.setUseCdn(enabled)
+        account = account?.copy(useCdn = enabled)
     }
 
     // ---------- Hilfen ----------
@@ -352,7 +387,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun action(success: String?, reload: Boolean = true, block: suspend (FichierApi) -> Unit) {
         val api = session.api.value ?: return
         if (busy) {
-            viewModelScope.launch { _messages.send("Bitte warten, bis die vorige Aktion fertig ist") }
+            viewModelScope.launch { _messages.send(tr(R.string.msg_wait)) }
             return
         }
         busy = true
@@ -374,11 +409,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val msg = e.message.orEmpty()
         return when {
             e is ApiException && msg.contains("flood", true) ->
-                "1fichier meldet zu viele Anfragen. Bitte ein paar Minuten warten."
-            e is ApiException && e.code == 401 -> "Schlüssel ungültig oder Gerät nicht verknüpft"
-            e is ApiException && e.code == 403 && msg.isBlank() -> "Zugriff verweigert (Premium nötig?)"
-            e is java.net.UnknownHostException -> "Keine Internetverbindung"
-            e is java.net.SocketTimeoutException -> "Zeitüberschreitung, bitte erneut versuchen"
+                tr(R.string.err_flood)
+            e is ApiException && e.code == 401 -> tr(R.string.err_unauthorized)
+            e is ApiException && e.code == 403 && msg.isBlank() -> tr(R.string.err_forbidden)
+            e is java.net.UnknownHostException -> tr(R.string.err_offline)
+            e is java.net.SocketTimeoutException -> tr(R.string.err_timeout)
             msg.isNotBlank() -> msg
             else -> e.javaClass.simpleName
         }

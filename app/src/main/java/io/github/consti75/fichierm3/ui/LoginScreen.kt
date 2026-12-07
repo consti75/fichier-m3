@@ -56,6 +56,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 import io.github.consti75.fichierm3.MainViewModel
+import io.github.consti75.fichierm3.R
+import io.github.consti75.fichierm3.tr
 
 @Composable
 fun LoginScreen(model: MainViewModel) {
@@ -97,7 +99,7 @@ fun LoginScreen(model: MainViewModel) {
             }
             Text("Fichier M3", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.SemiBold)
             Text(
-                "Deine 1fichier-Dateien hochladen, herunterladen und verwalten.",
+                tr(R.string.login_tagline),
                 style = MaterialTheme.typography.bodyLarge,
                 textAlign = TextAlign.Center,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -109,21 +111,21 @@ fun LoginScreen(model: MainViewModel) {
                     onClick = { mode = 0 },
                     shape = SegmentedButtonDefaults.itemShape(0, 2),
                     icon = { Icon(Icons.Outlined.QrCodeScanner, null, Modifier.size(18.dp)) },
-                ) { Text("QR-Code") }
+                ) { Text(tr(R.string.qr_code)) }
                 SegmentedButton(
                     selected = mode == 1,
                     onClick = { mode = 1 },
                     shape = SegmentedButtonDefaults.itemShape(1, 2),
                     icon = { Icon(Icons.Outlined.Key, null, Modifier.size(18.dp)) },
-                ) { Text("API-Schlüssel") }
+                ) { Text(tr(R.string.api_key)) }
             }
 
             if (mode == 0) {
                 StepsCard(
                     listOf(
-                        "Auf 1fichier.com anmelden (am PC oder in einem anderen Browser).",
-                        "„Paramètres / Einstellungen“ → „Appareils liés / Verknüpfte Geräte“ öffnen.",
-                        "Den angezeigten QR-Code hier scannen.",
+                        tr(R.string.login_qr_1),
+                        tr(R.string.login_qr_2),
+                        tr(R.string.login_qr_3),
                     ),
                 )
                 Button(
@@ -131,7 +133,7 @@ fun LoginScreen(model: MainViewModel) {
                         scanner.launch(
                             ScanOptions()
                                 .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
-                                .setPrompt("QR-Code aus „Verknüpfte Geräte“ in den Rahmen halten")
+                                .setPrompt(tr(R.string.scan_prompt))
                                 .setBeepEnabled(false)
                                 .setOrientationLocked(true),
                         )
@@ -141,17 +143,17 @@ fun LoginScreen(model: MainViewModel) {
                 ) {
                     Icon(Icons.Outlined.QrCodeScanner, null)
                     Spacer(Modifier.size(8.dp))
-                    Text("QR-Code scannen")
+                    Text(tr(R.string.scan_qr))
                 }
                 Text(
-                    "QR-Code auf diesem Gerät geöffnet? Inhalt kopieren und hier einfügen:",
+                    tr(R.string.qr_paste_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 OutlinedTextField(
                     value = code,
                     onValueChange = { code = it },
-                    label = { Text("Inhalt des QR-Codes") },
+                    label = { Text(tr(R.string.qr_content)) },
                     leadingIcon = { Icon(Icons.Outlined.ContentPaste, null) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
@@ -161,23 +163,23 @@ fun LoginScreen(model: MainViewModel) {
                     onClick = { model.loginWithQr(code) },
                     enabled = code.isNotBlank() && !model.loginBusy,
                     modifier = Modifier.fillMaxWidth(),
-                ) { Text("Gerät verknüpfen") }
+                ) { Text(tr(R.string.link_device)) }
             } else {
                 StepsCard(
                     listOf(
-                        "Auf 1fichier.com anmelden.",
-                        "„Paramètres / Einstellungen“ → „API-Schlüssel“ (Premium nötig) erzeugen oder kopieren.",
-                        "Schlüssel hier einfügen. Er wird nur verschlüsselt auf diesem Gerät gespeichert.",
+                        tr(R.string.login_key_1),
+                        tr(R.string.login_key_2),
+                        tr(R.string.login_key_3),
                     ),
                 )
                 OutlinedTextField(
                     value = key,
                     onValueChange = { key = it },
-                    label = { Text("API-Schlüssel") },
+                    label = { Text(tr(R.string.api_key)) },
                     leadingIcon = { Icon(Icons.Outlined.Key, null) },
                     trailingIcon = {
                         IconButton(onClick = { showKey = !showKey }) {
-                            Icon(if (showKey) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, "Anzeigen")
+                            Icon(if (showKey) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, tr(R.string.show))
                         }
                     },
                     singleLine = true,
@@ -188,7 +190,7 @@ fun LoginScreen(model: MainViewModel) {
                     onClick = { model.loginWithKey(key) },
                     enabled = key.isNotBlank() && !model.loginBusy,
                     modifier = Modifier.fillMaxWidth().height(56.dp),
-                ) { Text("Anmelden") }
+                ) { Text(tr(R.string.login)) }
             }
 
             if (model.loginBusy) CircularProgressIndicator()
@@ -209,8 +211,7 @@ fun LoginScreen(model: MainViewModel) {
             ) {
                 Icon(Icons.Outlined.Info, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(
-                    "Inoffizielle, kostenlose App. Nicht mit 1fichier.com oder DSTORAGE verbunden. " +
-                        "Für den Zugriff über die API ist ein Premium-Konto nötig.",
+                    tr(R.string.login_disclaimer),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

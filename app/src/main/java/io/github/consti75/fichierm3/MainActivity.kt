@@ -54,6 +54,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        L.ctx = this
         enableEdgeToEdge()
         if (savedInstanceState == null) handleIntent(intent)
         setContent {
@@ -62,6 +63,12 @@ class MainActivity : ComponentActivity() {
                 Surface(Modifier.fillMaxSize()) { App(model, requestedTab) }
             }
         }
+    }
+
+    override fun onDestroy() {
+        // Keine beendete Activity festhalten: Texte dann wieder über die Application holen.
+        if (L.ctx === this) L.ctx = applicationContext
+        super.onDestroy()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -97,12 +104,12 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private data class Destination(val label: String, val icon: ImageVector, val selectedIcon: ImageVector)
+private data class Destination(@androidx.annotation.StringRes val label: Int, val icon: ImageVector, val selectedIcon: ImageVector)
 
 private val destinations = listOf(
-    Destination("Dateien", Icons.Outlined.Folder, Icons.Filled.Folder),
-    Destination("Übertragungen", Icons.Outlined.SwapVert, Icons.Filled.SwapVert),
-    Destination("Einstellungen", Icons.Outlined.Settings, Icons.Filled.Settings),
+    Destination(R.string.files, Icons.Outlined.Folder, Icons.Filled.Folder),
+    Destination(R.string.transfers, Icons.Outlined.SwapVert, Icons.Filled.SwapVert),
+    Destination(R.string.settings, Icons.Outlined.Settings, Icons.Filled.Settings),
 )
 
 @Composable
@@ -144,12 +151,12 @@ private fun App(model: MainViewModel, requestedTab: MutableStateFlow<Int?>) {
                     icon = {
                         val icon = if (tab == i) d.selectedIcon else d.icon
                         if (i == 1 && active > 0) {
-                            BadgedBox(badge = { Badge { Text("$active") } }) { Icon(icon, d.label) }
+                            BadgedBox(badge = { Badge { Text("$active") } }) { Icon(icon, tr(d.label)) }
                         } else {
-                            Icon(icon, d.label)
+                            Icon(icon, tr(d.label))
                         }
                     },
-                    label = { Text(d.label) },
+                    label = { Text(tr(d.label)) },
                 )
             }
         },

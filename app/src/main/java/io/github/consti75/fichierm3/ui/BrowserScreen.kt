@@ -50,12 +50,14 @@ import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.DriveFileRenameOutline
+import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.FolderShared
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.outlined.ManageAccounts
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.PlayCircle
@@ -121,9 +123,11 @@ import androidx.compose.ui.unit.dp
 import io.github.consti75.fichierm3.Entry
 import io.github.consti75.fichierm3.FileInfo
 import io.github.consti75.fichierm3.MainViewModel
+import io.github.consti75.fichierm3.R
 import io.github.consti75.fichierm3.RemoteFile
 import io.github.consti75.fichierm3.RemoteFolder
 import io.github.consti75.fichierm3.SortOrder
+import io.github.consti75.fichierm3.tr
 import kotlinx.coroutines.launch
 
 private sealed interface BrowserDialog {
@@ -137,6 +141,9 @@ private sealed interface BrowserDialog {
     data class FileActions(val file: RemoteFile) : BrowserDialog
     data class FolderActions(val folder: RemoteFolder) : BrowserDialog
     data class Details(val info: FileInfo) : BrowserDialog
+    data class Password(val files: List<RemoteFile>) : BrowserDialog
+    data class Description(val file: RemoteFile, val text: String) : BrowserDialog
+    data class ShareFolder(val folder: RemoteFolder) : BrowserDialog
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
@@ -171,16 +178,16 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
 
     fun copyLink(text: String) {
         scope.launch {
-            clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("Link", text)))
-            snackbar.showSnackbar("Link kopiert")
+            clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(tr(R.string.link), text)))
+            snackbar.showSnackbar(tr(R.string.link_copied))
         }
     }
 
     fun startIntent(intent: Intent) {
         try {
-            context.startActivity(Intent.createChooser(intent, "Öffnen mit"))
+            context.startActivity(Intent.createChooser(intent, tr(R.string.open_with)))
         } catch (_: ActivityNotFoundException) {
-            scope.launch { snackbar.showSnackbar("Keine passende App installiert") }
+            scope.launch { snackbar.showSnackbar(tr(R.string.no_app)) }
         }
     }
 
@@ -227,6 +234,7 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
                     onMove = { dialog = BrowserDialog.Move(model.selectedEntries()) },
                     onCopy = { dialog = BrowserDialog.Copy(model.selectedEntries()) },
                     onDelete = { dialog = BrowserDialog.Delete(model.selectedEntries()) },
+                    onPassword = { dialog = BrowserDialog.Password(model.selectedEntries().filterIsInstance<Entry.File>().map { it.file }) },
                 )
             } else {
                 TopAppBar(
@@ -237,11 +245,11 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
                     navigationIcon = {
                         if (searching) {
                             IconButton(onClick = { searching = false; model.setQuery("") }) {
-                                Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Suche schließen")
+                                Icon(Icons.AutoMirrored.Outlined.ArrowBack, tr(R.string.search_close))
                             }
                         } else if (state.path.size > 1) {
                             IconButton(onClick = { model.back() }) {
-                                Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Zurück")
+                                Icon(Icons.AutoMirrored.Outlined.ArrowBack, tr(R.string.back))
                             }
                         }
                     },
@@ -252,7 +260,7 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
                             TextField(
                                 value = state.query,
                                 onValueChange = model::setQuery,
-                                placeholder = { Text("In diesem Ordner suchen") },
+                                placeholder = { Text(tr(R.string.search_hint)) },
                                 singleLine = true,
                                 colors = TextFieldDefaults.colors(
                                     focusedContainerColor = Color.Transparent,
@@ -265,13 +273,13 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
                         } else {
                             Column {
                                 Text(
-                                    state.current.name.ifEmpty { "Meine Dateien" },
+                                    state.current.name.ifEmpty { tr(R.string.my_files) },
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 if (listing != null) {
                                     Text(
-                                        "${listing.folders.size} Ordner · ${listing.files.size} Dateien",
+                                        tr(R.string.folder_counts, listing.folders.size, listing.files.size),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -282,10 +290,10 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
                     actions = {
                         if (searching) {
                             if (state.query.isNotEmpty()) {
-                                IconButton(onClick = { model.setQuery("") }) { Icon(Icons.Outlined.Close, "Leeren") }
+                                IconButton(onClick = { model.setQuery("") }) { Icon(Icons.Outlined.Close, tr(R.string.clear)) }
                             }
                         } else {
-                            IconButton(onClick = { searching = true }) { Icon(Icons.Outlined.Search, "Suchen") }
+                            IconButton(onClick = { searching = true }) { Icon(Icons.Outlined.Search, tr(R.string.search)) }
                             SortMenu(
                                 sort = settings.sort,
                                 descending = settings.sortDescending,
@@ -295,7 +303,7 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
                             IconButton(onClick = { model.settings.update { it.copy(grid = !it.grid) } }) {
                                 Icon(
                                     if (settings.grid) Icons.AutoMirrored.Outlined.ViewList else Icons.Outlined.GridView,
-                                    if (settings.grid) "Liste" else "Raster",
+                                    if (settings.grid) tr(R.string.list_view) else tr(R.string.grid_view),
                                 )
                             }
                         }
@@ -312,7 +320,7 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
                 ExtendedFloatingActionButton(
                     onClick = { dialog = BrowserDialog.NewMenu },
                     icon = { Icon(Icons.Outlined.Add, null) },
-                    text = { Text("Neu") },
+                    text = { Text(tr(R.string.new_item)) },
                 )
             }
         },
@@ -320,7 +328,7 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
             if (model.pendingShare.isNotEmpty()) {
                 PendingShareBar(
                     count = model.pendingShare.size,
-                    folder = state.current.name.ifEmpty { "Meine Dateien" },
+                    folder = state.current.name.ifEmpty { tr(R.string.my_files) },
                     enabled = !state.inForeignShare,
                     onUpload = model::uploadPendingShareHere,
                     onCancel = { model.shareIntoApp(emptyList()) },
@@ -354,10 +362,10 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
                 val header: @Composable () -> Unit = {
                     state.error?.let { ErrorCard(it, onRetry = model::refresh) }
                     if (state.inForeignShare) {
-                        InfoCard(Icons.Outlined.FolderShared, "Freigabe von ${state.current.owner}. Nur lesen und herunterladen.")
+                        InfoCard(Icons.Outlined.FolderShared, tr(R.string.foreign_share_info, state.current.owner ?: ""))
                     }
                     if (listing != null && entries.isEmpty()) {
-                        EmptyState(if (state.query.isNotBlank()) "Nichts gefunden" else "Dieser Ordner ist leer")
+                        EmptyState(if (state.query.isNotBlank()) tr(R.string.nothing_found) else tr(R.string.folder_empty))
                     }
                 }
 
@@ -403,22 +411,22 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
             onRemote = { dialog = BrowserDialog.RemoteUpload },
         )
         BrowserDialog.NewFolder -> TextInputDialog(
-            title = "Neuer Ordner",
-            label = "Name",
-            confirm = "Anlegen",
+            title = tr(R.string.new_folder),
+            label = tr(R.string.name),
+            confirm = tr(R.string.create),
             onDismiss = { dialog = null },
             onConfirm = { dialog = null; model.createFolder(it) },
         )
         BrowserDialog.RemoteUpload -> RemoteUploadDialog(
-            folderName = state.current.name.ifEmpty { "Meine Dateien" },
+            folderName = state.current.name.ifEmpty { tr(R.string.my_files) },
             onDismiss = { dialog = null },
             onConfirm = { dialog = null; model.remoteUpload(it) },
         )
         is BrowserDialog.Rename -> TextInputDialog(
-            title = "Umbenennen",
-            label = "Neuer Name",
+            title = tr(R.string.rename),
+            label = tr(R.string.new_name),
             initial = d.entry.name,
-            confirm = "Umbenennen",
+            confirm = tr(R.string.rename),
             selectWithoutExtension = d.entry is Entry.File,
             onDismiss = { dialog = null },
             onConfirm = { dialog = null; model.rename(d.entry, it) },
@@ -426,26 +434,26 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
         is BrowserDialog.Delete -> {
             val folders = d.entries.count { it is Entry.Folder }
             ConfirmDialog(
-                title = if (d.entries.size == 1) "„${d.entries[0].name}“ löschen?" else "${d.entries.size} Einträge löschen?",
-                text = "Gelöschte Dateien lassen sich nicht wiederherstellen." +
-                    if (folders > 0) " Ordner werden mit ihrem gesamten Inhalt gelöscht." else "",
-                confirm = "Löschen",
+                title = if (d.entries.size == 1) tr(R.string.delete_one_q, d.entries[0].name) else tr(R.string.delete_many_q, d.entries.size),
+                text = tr(R.string.delete_text) +
+                    if (folders > 0) " " + tr(R.string.delete_text_folders) else "",
+                confirm = tr(R.string.delete),
                 destructive = true,
                 onDismiss = { dialog = null },
                 onConfirm = { dialog = null; model.delete(d.entries) },
             )
         }
         is BrowserDialog.Move -> FolderPickerDialog(
-            title = "Verschieben nach",
-            confirm = "Hierher verschieben",
+            title = tr(R.string.move_to),
+            confirm = tr(R.string.move_here),
             excluded = d.entries.filterIsInstance<Entry.Folder>().map { it.folder.id }.toSet(),
             load = model::foldersOf,
             onDismiss = { dialog = null },
             onPick = { dialog = null; model.move(d.entries, it) },
         )
         is BrowserDialog.Copy -> FolderPickerDialog(
-            title = "Kopieren nach",
-            confirm = "Hierher kopieren",
+            title = tr(R.string.copy_to),
+            confirm = tr(R.string.copy_here),
             excluded = emptySet(),
             load = model::foldersOf,
             onDismiss = { dialog = null },
@@ -464,6 +472,8 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
             onMove = { dialog = BrowserDialog.Move(listOf(Entry.File(d.file))) },
             onCopy = { dialog = BrowserDialog.Copy(listOf(Entry.File(d.file))) },
             onDelete = { dialog = BrowserDialog.Delete(listOf(Entry.File(d.file))) },
+            onPassword = { dialog = BrowserDialog.Password(listOf(d.file)) },
+            onDescription = { model.fileInfo(d.file) { info -> dialog = BrowserDialog.Description(d.file, info.description) } },
         )
         is BrowserDialog.FolderActions -> FolderSheet(
             folder = d.folder,
@@ -474,11 +484,31 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
                 dialog = null
                 model.shareFolder(d.folder) { link -> shareText(context, d.folder.name, link) }
             },
+            onShareSettings = { dialog = BrowserDialog.ShareFolder(d.folder) },
             onRename = { dialog = BrowserDialog.Rename(Entry.Folder(d.folder)) },
             onMove = { dialog = BrowserDialog.Move(listOf(Entry.Folder(d.folder))) },
             onDelete = { dialog = BrowserDialog.Delete(listOf(Entry.Folder(d.folder))) },
         )
         is BrowserDialog.Details -> DetailsDialog(d.info, onDismiss = { dialog = null }, onCopy = { copyLink(it) })
+        is BrowserDialog.Password -> PasswordDialog(
+            name = if (d.files.size == 1) d.files[0].name else tr(R.string.n_files, d.files.size),
+            hasPassword = d.files.any { it.hasPassword },
+            onDismiss = { dialog = null },
+            onConfirm = { dialog = null; model.setPassword(d.files, it) },
+        )
+        is BrowserDialog.Description -> DescriptionDialog(
+            initial = d.text,
+            onDismiss = { dialog = null },
+            onConfirm = { dialog = null; model.setDescription(d.file, it) },
+        )
+        is BrowserDialog.ShareFolder -> ShareFolderDialog(
+            folder = d.folder,
+            onDismiss = { dialog = null },
+            onConfirm = { public, pass, users ->
+                dialog = null
+                model.shareFolderAdvanced(d.folder, public, pass, users) { link -> shareText(context, d.folder.name, link) }
+            },
+        )
     }
 }
 
@@ -496,18 +526,20 @@ private fun SelectionBar(
     onMove: () -> Unit,
     onCopy: () -> Unit,
     onDelete: () -> Unit,
+    onPassword: () -> Unit,
 ) {
     TopAppBar(
         colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
-        navigationIcon = { IconButton(onClick = onClose) { Icon(Icons.Outlined.Close, "Auswahl beenden") } },
-        title = { Text("$count ausgewählt") },
+        navigationIcon = { IconButton(onClick = onClose) { Icon(Icons.Outlined.Close, tr(R.string.selection_end)) } },
+        title = { Text(tr(R.string.n_selected, count)) },
         actions = {
-            IconButton(onClick = onSelectAll) { Icon(Icons.Outlined.SelectAll, "Alle auswählen") }
-            IconButton(onClick = onDownload) { Icon(Icons.Outlined.Download, "Herunterladen") }
+            IconButton(onClick = onSelectAll) { Icon(Icons.Outlined.SelectAll, tr(R.string.select_all)) }
+            IconButton(onClick = onDownload) { Icon(Icons.Outlined.Download, tr(R.string.download)) }
             if (!readOnly) {
-                IconButton(onClick = onMove) { Icon(Icons.AutoMirrored.Outlined.DriveFileMove, "Verschieben") }
-                if (allowCopy) IconButton(onClick = onCopy) { Icon(Icons.Outlined.ContentCopy, "Kopieren") }
-                IconButton(onClick = onDelete) { Icon(Icons.Outlined.Delete, "Löschen") }
+                IconButton(onClick = onMove) { Icon(Icons.AutoMirrored.Outlined.DriveFileMove, tr(R.string.move)) }
+                if (allowCopy) IconButton(onClick = onCopy) { Icon(Icons.Outlined.ContentCopy, tr(R.string.copy)) }
+                if (allowCopy) IconButton(onClick = onPassword) { Icon(Icons.Outlined.Lock, tr(R.string.password)) }
+                IconButton(onClick = onDelete) { Icon(Icons.Outlined.Delete, tr(R.string.delete)) }
             }
         },
     )
@@ -517,13 +549,13 @@ private fun SelectionBar(
 private fun SortMenu(sort: SortOrder, descending: Boolean, onSort: (SortOrder) -> Unit, onDescending: (Boolean) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { open = true }) { Icon(Icons.AutoMirrored.Outlined.Sort, "Sortieren") }
+        IconButton(onClick = { open = true }) { Icon(Icons.AutoMirrored.Outlined.Sort, tr(R.string.sort)) }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             listOf(
-                SortOrder.NAME to "Name",
-                SortOrder.DATE to "Datum",
-                SortOrder.SIZE to "Größe",
-                SortOrder.TYPE to "Dateityp",
+                SortOrder.NAME to tr(R.string.name),
+                SortOrder.DATE to tr(R.string.date),
+                SortOrder.SIZE to tr(R.string.size),
+                SortOrder.TYPE to tr(R.string.file_type),
             ).forEach { (s, label) ->
                 DropdownMenuItem(
                     text = { Text(label) },
@@ -533,7 +565,7 @@ private fun SortMenu(sort: SortOrder, descending: Boolean, onSort: (SortOrder) -
             }
             HorizontalDivider()
             DropdownMenuItem(
-                text = { Text("Absteigend") },
+                text = { Text(tr(R.string.descending)) },
                 onClick = { onDescending(!descending); open = false },
                 trailingIcon = { Checkbox(checked = descending, onCheckedChange = null) },
             )
@@ -578,15 +610,15 @@ private fun EntryRow(
         supportingContent = {
             val text = when (entry) {
                 is Entry.Folder -> listOfNotNull(
-                    entry.folder.owner?.let { "von $it" },
-                    if (entry.folder.shared) "freigegeben" else null,
+                    entry.folder.owner?.let { tr(R.string.from_owner, it) },
+                    if (entry.folder.shared) tr(R.string.shared) else null,
                     entry.folder.created.takeIf { it.isNotBlank() }?.let(::shortDate),
-                ).joinToString(" · ").ifEmpty { "Ordner" }
+                ).joinToString(" · ").ifEmpty { tr(R.string.folder) }
                 is Entry.File -> "${context.size(entry.file.size)} · ${shortDate(entry.file.date)}"
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val locked = (entry as? Entry.File)?.file?.hasPassword == true || (entry as? Entry.Folder)?.folder?.hasPassword == true
-                if (locked) Icon(Icons.Outlined.Lock, "Passwort", Modifier.size(14.dp).padding(end = 2.dp))
+                if (locked) Icon(Icons.Outlined.Lock, tr(R.string.password), Modifier.size(14.dp).padding(end = 2.dp))
                 Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         },
@@ -594,7 +626,7 @@ private fun EntryRow(
             if (selecting) {
                 Checkbox(checked = selected, onCheckedChange = { onClick() })
             } else {
-                IconButton(onClick = onMore) { Icon(Icons.Outlined.MoreVert, "Mehr") }
+                IconButton(onClick = onMore) { Icon(Icons.Outlined.MoreVert, tr(R.string.more)) }
             }
         },
     )
@@ -644,7 +676,7 @@ private fun GridTile(entry: Entry, selected: Boolean, onClick: () -> Unit, onLon
             )
             Text(
                 when (entry) {
-                    is Entry.Folder -> "Ordner"
+                    is Entry.Folder -> tr(R.string.folder)
                     is Entry.File -> context.size(entry.file.size)
                 },
                 style = MaterialTheme.typography.labelSmall,
@@ -665,7 +697,7 @@ private fun ErrorCard(message: String, onRetry: () -> Unit) {
     ) {
         Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(message, Modifier.weight(1f))
-            TextButton(onClick = onRetry) { Text("Erneut") }
+            TextButton(onClick = onRetry) { Text(tr(R.string.retry)) }
         }
     }
 }
@@ -702,22 +734,22 @@ private fun PendingShareBar(count: Int, folder: String, enabled: Boolean, onUplo
     Surface(color = MaterialTheme.colorScheme.primaryContainer, tonalElevation = 3.dp) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
-                if (count == 1) "1 Datei zum Hochladen" else "$count Dateien zum Hochladen",
+                if (count == 1) tr(R.string.one_file_upload) else tr(R.string.n_files_upload, count),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
-                if (enabled) "Zielordner öffnen und dann „Hier hochladen“ tippen. Aktuell: $folder"
-                else "In fremde Freigaben kann nicht hochgeladen werden.",
+                if (enabled) tr(R.string.pending_share_hint, folder)
+                else tr(R.string.pending_share_foreign),
                 style = MaterialTheme.typography.bodyMedium,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = onUpload, enabled = enabled) {
                     Icon(Icons.Outlined.CloudUpload, null, Modifier.size(18.dp))
                     Spacer(Modifier.size(8.dp))
-                    Text("Hier hochladen")
+                    Text(tr(R.string.upload_here))
                 }
-                OutlinedButton(onClick = onCancel) { Text("Abbrechen") }
+                OutlinedButton(onClick = onCancel) { Text(tr(R.string.cancel)) }
             }
         }
     }
@@ -728,10 +760,10 @@ private fun PendingShareBar(count: Int, folder: String, enabled: Boolean, onUplo
 private fun NewSheet(onDismiss: () -> Unit, onUpload: () -> Unit, onFolder: () -> Unit, onRemote: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.padding(bottom = 24.dp)) {
-            Text("Hinzufügen", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
-            SheetAction(Icons.Outlined.UploadFile, "Dateien hochladen", "Eine oder mehrere Dateien vom Gerät", onUpload)
-            SheetAction(Icons.Outlined.CreateNewFolder, "Neuer Ordner", null, onFolder)
-            SheetAction(Icons.Outlined.Public, "Remote-Upload", "1fichier lädt Dateien von einer Web-Adresse", onRemote)
+            Text(tr(R.string.add), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
+            SheetAction(Icons.Outlined.UploadFile, tr(R.string.upload_files), tr(R.string.upload_files_sub), onUpload)
+            SheetAction(Icons.Outlined.CreateNewFolder, tr(R.string.new_folder), null, onFolder)
+            SheetAction(Icons.Outlined.Public, tr(R.string.remote_upload), tr(R.string.remote_upload_sub), onRemote)
         }
     }
 }
@@ -751,6 +783,8 @@ private fun FileSheet(
     onMove: () -> Unit,
     onCopy: () -> Unit,
     onDelete: () -> Unit,
+    onPassword: () -> Unit,
+    onDescription: () -> Unit,
 ) {
     val context = LocalContext.current
     ModalBottomSheet(onDismissRequest = onDismiss) {
@@ -762,18 +796,25 @@ private fun FileSheet(
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
             )
             HorizontalDivider(Modifier.padding(vertical = 4.dp))
-            SheetAction(Icons.Outlined.CloudDownload, "Herunterladen", "In „Download/Fichier M3“", onDownload)
+            SheetAction(Icons.Outlined.CloudDownload, tr(R.string.download), tr(R.string.download_sub), onDownload)
             if (file.isVideo || file.isAudio) {
-                SheetAction(Icons.Outlined.PlayCircle, "Abspielen", "Im externen Player streamen (z. B. VLC)", onPlay)
+                SheetAction(Icons.Outlined.PlayCircle, tr(R.string.play), tr(R.string.play_sub), onPlay)
             }
-            SheetAction(Icons.Outlined.Share, "Link teilen", null, onShare)
-            SheetAction(Icons.Outlined.Link, "Link kopieren", null, onCopyLink)
-            SheetAction(Icons.Outlined.Info, "Details", null, onDetails)
+            SheetAction(Icons.Outlined.Share, tr(R.string.share_link), null, onShare)
+            SheetAction(Icons.Outlined.Link, tr(R.string.copy_link), null, onCopyLink)
+            SheetAction(Icons.Outlined.Info, tr(R.string.details), null, onDetails)
             if (!readOnly) {
-                SheetAction(Icons.Outlined.DriveFileRenameOutline, "Umbenennen", null, onRename)
-                SheetAction(Icons.AutoMirrored.Outlined.DriveFileMove, "Verschieben", null, onMove)
-                SheetAction(Icons.Outlined.ContentCopy, "Kopieren", null, onCopy)
-                SheetAction(Icons.Outlined.Delete, "Löschen", null, onDelete, destructive = true)
+                SheetAction(Icons.Outlined.DriveFileRenameOutline, tr(R.string.rename), null, onRename)
+                SheetAction(Icons.AutoMirrored.Outlined.DriveFileMove, tr(R.string.move), null, onMove)
+                SheetAction(Icons.Outlined.ContentCopy, tr(R.string.copy), null, onCopy)
+                SheetAction(
+                    Icons.Outlined.Lock,
+                    if (file.hasPassword) tr(R.string.password_change) else tr(R.string.password_set),
+                    tr(R.string.password_sub),
+                    onPassword,
+                )
+                SheetAction(Icons.Outlined.EditNote, tr(R.string.description_edit), tr(R.string.description_sub), onDescription)
+                SheetAction(Icons.Outlined.Delete, tr(R.string.delete), null, onDelete, destructive = true)
             }
         }
     }
@@ -787,6 +828,7 @@ private fun FolderSheet(
     onDismiss: () -> Unit,
     onOpen: () -> Unit,
     onShare: () -> Unit,
+    onShareSettings: () -> Unit,
     onRename: () -> Unit,
     onMove: () -> Unit,
     onDelete: () -> Unit,
@@ -796,16 +838,17 @@ private fun FolderSheet(
             ListItem(
                 leadingContent = { EntryIcon(Entry.Folder(folder), false) },
                 headlineContent = { Text(folder.name, fontWeight = FontWeight.SemiBold) },
-                supportingContent = { folder.owner?.let { Text("Freigabe von $it") } },
+                supportingContent = { folder.owner?.let { Text(tr(R.string.shared_by, it)) } },
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
             )
             HorizontalDivider(Modifier.padding(vertical = 4.dp))
-            SheetAction(Icons.Outlined.Folder, "Öffnen", null, onOpen)
+            SheetAction(Icons.Outlined.Folder, tr(R.string.open), null, onOpen)
             if (!readOnly) {
-                SheetAction(Icons.Outlined.Share, "Freigeben und Link teilen", "Jeder mit dem Link sieht den Ordner", onShare)
-                SheetAction(Icons.Outlined.DriveFileRenameOutline, "Umbenennen", null, onRename)
-                SheetAction(Icons.AutoMirrored.Outlined.DriveFileMove, "Verschieben", null, onMove)
-                SheetAction(Icons.Outlined.Delete, "Löschen", "Mit gesamtem Inhalt", onDelete, destructive = true)
+                SheetAction(Icons.Outlined.Share, tr(R.string.share_folder_quick), tr(R.string.share_folder_quick_sub), onShare)
+                SheetAction(Icons.Outlined.ManageAccounts, tr(R.string.share_settings), tr(R.string.share_settings_sub), onShareSettings)
+                SheetAction(Icons.Outlined.DriveFileRenameOutline, tr(R.string.rename), null, onRename)
+                SheetAction(Icons.AutoMirrored.Outlined.DriveFileMove, tr(R.string.move), null, onMove)
+                SheetAction(Icons.Outlined.Delete, tr(R.string.delete), tr(R.string.delete_folder_sub), onDelete, destructive = true)
             }
         }
     }
@@ -831,22 +874,22 @@ private fun DetailsDialog(info: FileInfo, onDismiss: () -> Unit, onCopy: (String
     val context = LocalContext.current
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Details") },
+        title = { Text(tr(R.string.details)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Detail("Name", info.name)
-                Detail("Größe", "${context.size(info.size)} (${"%,d".format(info.size)} Bytes)")
-                Detail("Typ", info.contentType.ifBlank { "unbekannt" })
-                Detail("Hochgeladen", shortDate(info.date))
-                if (info.path.isNotBlank()) Detail("Ordner", info.path)
-                if (info.description.isNotBlank()) Detail("Beschreibung", info.description)
-                Detail("Passwortschutz", if (info.hasPassword) "ja" else "nein")
-                if (info.checksum.isNotBlank()) Detail("Prüfsumme", info.checksum)
-                Detail("Link", info.url)
+                Detail(tr(R.string.name), info.name)
+                Detail(tr(R.string.size), "${context.size(info.size)} (${tr(R.string.n_bytes, "%,d".format(info.size))})")
+                Detail(tr(R.string.type), info.contentType.ifBlank { tr(R.string.unknown) })
+                Detail(tr(R.string.uploaded), shortDate(info.date))
+                if (info.path.isNotBlank()) Detail(tr(R.string.folder), info.path)
+                if (info.description.isNotBlank()) Detail(tr(R.string.description), info.description)
+                Detail(tr(R.string.password_protection), if (info.hasPassword) tr(R.string.yes) else tr(R.string.no))
+                if (info.checksum.isNotBlank()) Detail(tr(R.string.checksum), info.checksum)
+                Detail(tr(R.string.link), info.url)
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Schließen") } },
-        dismissButton = { TextButton(onClick = { onCopy(info.url) }) { Text("Link kopieren") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(tr(R.string.close)) } },
+        dismissButton = { TextButton(onClick = { onCopy(info.url) }) { Text(tr(R.string.copy_link)) } },
     )
 }
 

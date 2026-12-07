@@ -1,5 +1,7 @@
 package io.github.consti75.fichierm3.transfer
 
+import io.github.consti75.fichierm3.tr
+import io.github.consti75.fichierm3.R
 import android.content.ContentValues
 import android.content.Context
 import android.content.pm.ServiceInfo
@@ -112,7 +114,7 @@ class TransferWorker(context: Context, params: WorkerParameters) : CoroutineWork
                 finishTarget(target)
                 return@withContext
             }
-            if (code !in 200..299) throw IOException("Download-Server antwortet mit HTTP $code")
+            if (code !in 200..299) throw IOException(tr(R.string.err_download_http, code))
             if (code == 200) offset = 0 // Server unterstützt hier kein Fortsetzen: von vorn.
             val length = connection.getHeaderField("Content-Length")?.toLongOrNull() ?: -1
             val total = if (length >= 0) offset + length else t.total
@@ -140,7 +142,7 @@ class TransferWorker(context: Context, params: WorkerParameters) : CoroutineWork
                 if (t.contentType.isNotBlank()) put(MediaStore.Downloads.MIME_TYPE, t.contentType)
             }
             return resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
-                ?: throw IOException("Datei im Download-Ordner konnte nicht angelegt werden")
+                ?: throw IOException(tr(R.string.err_create_file))
         }
         val dir = File(applicationContext.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), FOLDER).apply { mkdirs() }
         var file = File(dir, t.name)
@@ -160,7 +162,7 @@ class TransferWorker(context: Context, params: WorkerParameters) : CoroutineWork
     private fun openTarget(uri: Uri, append: Boolean): OutputStream =
         if (uri.scheme == "file") FileOutputStream(File(uri.path!!), append)
         else applicationContext.contentResolver.openOutputStream(uri, if (append) "wa" else "wt")
-            ?: throw IOException("Ziel-Datei kann nicht geöffnet werden")
+            ?: throw IOException(tr(R.string.err_open_target))
 
     private fun finishTarget(uri: Uri) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && uri.scheme != "file") {
@@ -204,7 +206,7 @@ class TransferWorker(context: Context, params: WorkerParameters) : CoroutineWork
             store.update(id) { it.copy(total = size, done = 0) }
 
             val input = if (source.scheme == "file") File(source.path!!).inputStream()
-            else resolver.openInputStream(source) ?: throw IOException("Datei kann nicht gelesen werden")
+            else resolver.openInputStream(source) ?: throw IOException(tr(R.string.err_read_file))
             connection.outputStream.use { out ->
                 out.write(head)
                 input.use { copy(it, out, 0) }
@@ -214,7 +216,7 @@ class TransferWorker(context: Context, params: WorkerParameters) : CoroutineWork
             if (code !in 200..399) {
                 val text = connection.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
                 throw IOException(
-                    if (code == 403) "Upload verweigert (Speicherplatz voll?)" else "Upload-Server antwortet mit HTTP $code ${text.take(120)}",
+                    if (code == 403) tr(R.string.err_upload_forbidden) else tr(R.string.err_upload_http, code) + " " + text.take(120),
                 )
             }
             runCatching { connection.inputStream.use { it.readBytes() } }
@@ -284,10 +286,10 @@ class TransferWorker(context: Context, params: WorkerParameters) : CoroutineWork
     }
 
     private fun errorText(e: Exception): String = when (e) {
-        is ApiException -> e.message ?: "Fehler vom Server"
-        is java.net.UnknownHostException -> "Keine Internetverbindung"
-        is java.net.SocketTimeoutException -> "Zeitüberschreitung"
-        is SecurityException -> "Kein Zugriff mehr auf die Datei (bitte erneut auswählen)"
+        is ApiException -> e.message ?: tr(R.string.err_server)
+        is java.net.UnknownHostException -> tr(R.string.err_offline)
+        is java.net.SocketTimeoutException -> tr(R.string.err_timeout)
+        is SecurityException -> tr(R.string.err_no_access)
         else -> e.message ?: e.javaClass.simpleName
     }
 
