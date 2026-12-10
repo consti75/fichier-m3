@@ -10,6 +10,8 @@ Unofficial Android app for [1fichier.com](https://1fichier.com) in Material 3 de
 > It is a free hobby project – no ads, no tracking, no in-app purchases. Use at your own risk.
 > The 1fichier API requires a **Premium account**.
 
+<a href="https://ko-fi.com/consti75"><img src="https://img.shields.io/badge/Support-Ko--fi-FF5E5B?style=for-the-badge&logo=kofi&logoColor=white" alt="Support on Ko-fi"/></a>
+
 <p>
 <img src="docs/screenshots/files.png" width="200">
 <img src="docs/screenshots/file_menu.png" width="200">
@@ -63,8 +65,9 @@ Android 8.0 or newer.
 
 **Account and appearance**
 - Storage (hot/cold, extra cold storage), subscription end, CDN credit; CDN on/off for own downloads
-- Offers: the current 1fichier price page live in the app plus an overview; purchases always happen
-  on the 1fichier website in your browser
+- Offers: current prices and promotions, read invisibly from the 1fichier price page and shown as
+  native cards (reference prices if that fails); purchases always happen on the 1fichier website
+  in your browser
 - Redeem vouchers
 - 13 languages: English, German, French, Spanish, Italian, Portuguese, Dutch, Polish, Croatian,
   Russian, Turkish, Japanese, Chinese (simplified) – selectable in the app from Android 13
@@ -83,9 +86,16 @@ Android 8.0 or newer.
 
 ## Privacy
 
-The app talks only to 1fichier (API, download and upload servers, and the 1fichier website when you
-open it). No analytics, no third-party services. Your API key never leaves the device except in
+The app talks only to 1fichier (API, download and upload servers, and – for statistics and prices –
+the 1fichier website, loaded invisibly). Your website password is not stored, only the login cookie. No analytics, no third-party services. Your API key never leaves the device except in
 requests to the 1fichier API.
+
+## ☕ Support
+
+Fichier M3 is free and has no ads. If you like the app, you can support its development with a
+small donation:
+
+<a href="https://ko-fi.com/consti75"><img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Support me on Ko-fi"/></a>
 
 ## Building
 

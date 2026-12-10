@@ -17,13 +17,10 @@ import kotlin.coroutines.resume
 /**
  * Download-Statistik von der 1fichier-Webseite, unsichtbar im Hintergrund gelesen.
  *
- * Die API kennt keine Statistik; die Webseite schon. Ihr Aufbau ist nicht dokumentiert und war
- * beim Schreiben nicht einsehbar (1fichier.com aus der Entwicklungsumgebung nicht erreichbar).
- * Deshalb arbeitet alles mit Erkennung statt fester Felder:
- * - Anmeldung: Passwortfeld suchen, E-Mail-Feld daneben, Formular abschicken.
- * - Statistikseite: Links mit „stat“, die den Datei-Code enthalten.
- * - Länder: Tabellenzeilen/Listen mit Ländername bzw. Flagge und einer Zahl, oder Diagrammdaten
- *   der Form ['Land', 12] in Skripten.
+ * Die API kennt keine Statistik; die Web-Konsole schon. Ihr Aufbau ist nicht dokumentiert:
+ * - Anmeldung: Passwortfeld suchen, E-Mail-Feld daneben, Formular abschicken (2FA-Code danach).
+ * - Die Konsole (`console/index.pl`) zeigt Dateien per JavaScript (`files.pl`), Downloads per
+ *   `info.pl` (siehe [stats]). Länder werden in den Zeilen erkannt (Name, Kürzel oder Flagge).
  * Schlägt etwas fehl, liefert [diagnostics] den Seitenaufbau (ohne Passwort, E-Mails/IPs entfernt).
  *
  * Seitenaufrufe nur einzeln und mit Pause: 1fichier sperrt bei zu vielen Anfragen.
@@ -31,7 +28,8 @@ import kotlin.coroutines.resume
 class WebStats(private val web: WebView) {
 
     sealed interface Outcome {
-        data class Stats(val countries: List<CountryCount>, val total: Long) : Outcome
+        /** [files] ausgewertete Dateien, [missing] nicht in der Konsole gefundene. */
+        data class Stats(val countries: List<CountryCount>, val total: Long, val files: Int = 1, val missing: Int = 0) : Outcome
         data object NeedLogin : Outcome
         data object NeedCode : Outcome
         data object LoggedIn : Outcome
@@ -39,6 +37,7 @@ class WebStats(private val web: WebView) {
     }
 
     private var pageLoaded: CompletableDeferred<String>? = null
+    private var infoOutline = ""
     private val log = StringBuilder()
 
     init {
@@ -56,36 +55,90 @@ class WebStats(private val web: WebView) {
 
     // ---------- Ablauf ----------
 
-    /** Statistik einer Datei (Link wie https://1fichier.com/?abc123). */
-    suspend fun fileStats(fileUrl: String): Outcome {
-        val code = fileUrl.substringAfter('?').substringBefore('&').trim()
-        if (code.isEmpty()) return Outcome.Failed("no code")
-        note("file code length ${code.length}")
+    /**
+     * Statistik für Dateien (auch viele, z. B. ein ganzer Ordner).
+     *
+     * So macht es die Konsole selbst: `files.pl?dir_id=…` liefert die Dateiliste eines Ordners
+     * (`<li class="file …" rel="…_CODE">`), `info.pl` (POST `selected[]=<rel>`, mehrere auf einmal)
+     * die Downloads dieser Dateien als Tabelle. Beide Anfragen laufen im angemeldeten, unsichtbaren
+     * WebView (gleiche Cookies), nacheinander und mit Pause.
+     */
+    suspend fun stats(files: List<StatsFile>, progress: (done: Int, of: Int) -> Unit = { _, _ -> }): Outcome {
+        val wanted = files.mapNotNull { f -> codeOf(f.url)?.let { it to f.dirId } }.toMap()
+        if (wanted.isEmpty()) return Outcome.Failed("no code")
+        note("files ${wanted.size} in ${wanted.values.toSet().size} folders")
 
         load(CONSOLE_URL)
         probe().let { if (it.password) return Outcome.NeedLogin; if (it.otp) return Outcome.NeedCode }
 
-        // Dateiliste lädt die Konsole evtl. nachträglich: ein paar Sekunden nach dem Link suchen.
-        var link: String? = null
-        repeat(6) {
-            link = findStatsLink(code)
-            if (link != null) return@repeat
-            delay(800)
-        }
-        if (link == null) {
-            // Gibt es eine allgemeine Statistikseite, dort nach der Datei suchen.
-            val general = generalStatsLink()
-            if (general != null) {
-                delay(PAUSE)
-                load(general)
-                link = findStatsLink(code)
-                if (link == null) return readStats() // die Seite selbst könnte schon Länder zeigen
+        // 1. rel-Werte aus den Dateilisten der Ordner
+        val rels = LinkedHashMap<String, String>()
+        val dirs = wanted.values.toSet().toList()
+        val steps = dirs.size + (wanted.size + INFO_CHUNK - 1) / INFO_CHUNK
+        var step = 0
+        for (dir in dirs) {
+            progress(step++, steps)
+            delay(PAUSE)
+            val o = runCatching { JSONObject(js(LIST_JS.replace("@DIR@", dir.toString()))) }.getOrNull()
+            if (o == null) { note("files.pl $dir: no result"); continue }
+            if (o.optBoolean("login")) return Outcome.NeedLogin
+            val items = o.optJSONArray("items") ?: JSONArray()
+            note("files.pl dir=${if (dir == 0L) "0" else "n"} status ${o.optInt("status")} len ${o.optInt("len")} items ${items.length()}")
+            val codes = wanted.filterValues { it == dir }.keys
+            for (i in 0 until items.length()) {
+                val it = items.optJSONArray(i) ?: continue
+                val rel = it.optString(0)
+                val code = codes.firstOrNull { c -> rel == c || rel.endsWith("_$c") } ?: continue
+                rels[code] = rel
+                if (rels.size == 1) note("rel shape ${rel.replace(code, "<code>").replace(Regex("\\d"), "9")} class ${it.optString(1)}")
             }
         }
-        val target = link ?: return Outcome.Failed("stats link not found")
-        delay(PAUSE)
-        load(target)
-        return readStats()
+        val missing = wanted.size - rels.size
+        if (rels.isEmpty()) return Outcome.Failed("files not found in console")
+
+        // 2. Downloads der Dateien (info.pl, mehrere Dateien pro Anfrage)
+        val result = HashMap<String, FileInfo>()
+        for (chunk in rels.entries.chunked(INFO_CHUNK)) {
+            progress(step++, steps)
+            delay(PAUSE)
+            val arg = JSONArray(chunk.map { it.value }).toString()
+            val o = runCatching { JSONObject(js(INFO_JS.replace("@RELS@", arg))) }.getOrNull()
+            if (o == null) { note("info.pl: no result"); continue }
+            val rows = o.optJSONArray("rows") ?: JSONArray()
+            note("info.pl status ${o.optInt("status")} len ${o.optInt("len")} rows ${rows.length()}")
+            if (infoOutline.isEmpty()) infoOutline = outline(rows, chunk.map { it.key })
+            result.putAll(parseInfo(rows, chunk.map { it.key }.toSet()))
+        }
+        progress(steps, steps)
+        if (result.isEmpty()) return Outcome.Failed("no statistics found")
+
+        val countries = HashMap<String, Long>()
+        result.values.forEach { f -> f.countries.forEach { (c, n) -> countries.merge(c, n, Long::plus) } }
+        val total = result.values.sumOf { it.total }
+        note("parsed ${result.size} files, total $total, countries ${countries.size}")
+        return Outcome.Stats(
+            countries = countries.map { CountryCount(it.key, it.value) }.sortedByDescending { it.count },
+            total = total,
+            files = result.size,
+            missing = missing,
+        )
+    }
+
+    /** Aufbau der info.pl-Antwort für die Diagnose: Klassen, kurze Zelltexte, Bilder, Link-Form. */
+    private fun outline(rows: JSONArray, codes: List<String>): String = buildString {
+        for (i in 0 until minOf(rows.length(), 40)) {
+            val r = rows.optJSONObject(i) ?: continue
+            append("tr.").append(r.optString("c")).append(": ")
+            val cells = r.optJSONArray("cells") ?: JSONArray()
+            for (j in 0 until cells.length()) {
+                val c = cells.optJSONArray(j) ?: continue
+                var t = c.optString(0).take(40) + (c.optString(1).takeIf { it.isNotBlank() }?.let { " [img ${it.take(80)}]" } ?: "") +
+                    (c.optString(2).takeIf { it.isNotBlank() }?.let { " [a ${it.substringBefore('?').takeLast(40)}${if ('?' in it) "?…" else ""}]" } ?: "")
+                codes.forEach { t = t.replace(it, "<code>") }
+                append(t).append(" ; ")
+            }
+            append('\n')
+        }
     }
 
     /** Anmelden auf der Webseite. Danach erneut [fileStats] aufrufen. */
@@ -155,66 +208,6 @@ class WebStats(private val web: WebView) {
         web.clearCache(true)
     }
 
-    // ---------- Lesen ----------
-
-    private suspend fun readStats(): Outcome {
-        // Diagramme werden oft erst nach dem Laden gezeichnet: kurz warten.
-        delay(1200)
-        val raw = js(EXTRACT_JS)
-        val data = runCatching { JSONObject(raw) }.getOrNull() ?: return Outcome.Failed("extract")
-        val countries = parseCountries(data)
-        val total = parseTotal(data.optString("text"))
-        note("rows ${data.optJSONArray("rows")?.length()} scripts ${data.optString("scripts").length} -> ${countries.size} countries, total $total")
-        if (countries.isEmpty() && total == null) return Outcome.Failed("no statistics found")
-        return Outcome.Stats(countries, total ?: countries.sumOf { it.count })
-    }
-
-    private suspend fun findStatsLink(code: String): String? {
-        val raw = js(
-            """
-            (function(code){
-              var out = [];
-              document.querySelectorAll('a,[onclick],[data-url],[data-href],option,button').forEach(function(e){
-                var h = [e.getAttribute('href'), e.getAttribute('onclick'), e.getAttribute('data-url'), e.getAttribute('data-href'), e.value].filter(Boolean).join(' ');
-                var t = ((e.textContent || '') + ' ' + (e.title || '')).trim();
-                if (/stat/i.test(h + ' ' + t) && h.indexOf(code) >= 0) out.push(e.href || h);
-              });
-              return JSON.stringify(out);
-            })(${JSONObject.quote(code)})
-            """,
-        )
-        val list = runCatching { JSONArray(raw) }.getOrNull() ?: return null
-        for (i in 0 until list.length()) {
-            val s = list.optString(i)
-            val url = absolute(s) ?: Regex("""['"]([^'"]*stat[^'"]*)['"]""", RegexOption.IGNORE_CASE).find(s)?.groupValues?.get(1)?.let { absolute(it) }
-            if (url != null) return url
-        }
-        return null
-    }
-
-    private suspend fun generalStatsLink(): String? {
-        val raw = js(
-            """
-            JSON.stringify(Array.prototype.slice.call(document.querySelectorAll('a[href]'))
-              .filter(function(a){ return /stat/i.test(a.getAttribute('href') + ' ' + a.textContent); })
-              .map(function(a){ return a.href; }))
-            """,
-        )
-        val list = runCatching { JSONArray(raw) }.getOrNull() ?: return null
-        return (0 until list.length()).map { list.optString(it) }.firstOrNull { isOwn(it) }
-    }
-
-    private fun absolute(s: String): String? {
-        val t = s.trim()
-        return when {
-            t.startsWith("http") && isOwn(t) -> t
-            t.startsWith("/") -> "https://1fichier.com$t"
-            else -> null
-        }
-    }
-
-    private fun isOwn(url: String) = Regex("""^https://([a-z0-9-]+\.)?1fichier\.com(/|$)""").containsMatchIn(url)
-
     // ---------- Erkennung ----------
 
     private data class Probe(val password: Boolean, val otp: Boolean, val error: String)
@@ -238,7 +231,7 @@ class WebStats(private val web: WebView) {
     /** Seitenaufbau für die Fehlersuche, ohne Eingabewerte; E-Mails und IPs werden entfernt. */
     suspend fun diagnostics(): String {
         val raw = runCatching { js(DIAG_JS) }.getOrDefault("")
-        val text = "Fichier M3 stats diagnostics\n--- log ---\n$log--- page ---\n$raw"
+        val text = "Fichier M3 stats diagnostics\n--- log ---\n$log--- info.pl ---\n$infoOutline--- page ---\n$raw"
         return text
             .replace(Regex("""[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"""), "<email>")
             .replace(Regex("""\b\d{1,3}(\.\d{1,3}){3}\b"""), "<ip>")
@@ -284,28 +277,50 @@ class WebStats(private val web: WebView) {
         const val LOGIN_URL = "https://1fichier.com/login.pl"
         private const val PAUSE = 700L
 
-        private val EXTRACT_JS = """
-            (function(){
-              function cellInfo(c){
+        /** Wie viele Dateien pro info.pl-Anfrage (die Konsole selbst schickt bis zu 150). */
+        private const val INFO_CHUNK = 100
+
+        private val LIST_JS = """
+            (function(dir){
+              var x = new XMLHttpRequest();
+              x.open('GET', '/console/files.pl?dir_id=' + dir + '&oby=0&search=', false);
+              x.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+              x.send();
+              var html = x.responseText || '';
+              var d = new DOMParser().parseFromString(html, 'text/html');
+              var items = Array.prototype.slice.call(d.querySelectorAll('li[rel]')).map(function(li){
+                return [li.getAttribute('rel'), li.className];
+              });
+              return JSON.stringify({status: x.status, len: html.length, items: items, login: !!d.querySelector('input[type="password"]')});
+            })(@DIR@)
+        """
+
+        private val INFO_JS = """
+            (function(rels){
+              var body = rels.map(function(r){ return 'selected%5B%5D=' + encodeURIComponent(r); }).join('&');
+              var x = new XMLHttpRequest();
+              x.open('POST', '/console/info.pl', false);
+              x.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded; charset=UTF-8');
+              x.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+              x.send(body);
+              var html = x.responseText || '';
+              if (!/<table/i.test(html)) html = '<table>' + html + '</table>';
+              var d = new DOMParser().parseFromString(html, 'text/html');
+              function cell(c){
                 var imgs = Array.prototype.slice.call(c.querySelectorAll('img,[class*="flag"],[class*="fi-"]')).map(function(i){
                   return [i.getAttribute('alt'), i.getAttribute('title'), i.getAttribute('src'), i.className].filter(Boolean).join(' ');
                 }).join(' ');
-                return [(c.textContent || '').trim().slice(0, 120), imgs.slice(0, 200)];
+                var a = c.querySelector('a[href]');
+                return [(c.textContent || '').trim().slice(0, 120), imgs.slice(0, 200), a ? a.getAttribute('href') : '', c.getAttribute('title') || ''];
               }
-              var rows = [];
-              document.querySelectorAll('tr').forEach(function(tr){
-                rows.push(Array.prototype.slice.call(tr.children).map(cellInfo));
+              var rows = Array.prototype.slice.call(d.querySelectorAll('tr')).map(function(tr){
+                return {c: tr.className || '', cells: Array.prototype.slice.call(tr.cells).map(cell)};
               });
-              document.querySelectorAll('li,div.row,.list-group-item').forEach(function(li){
-                if (li.children.length >= 2 && li.children.length <= 6 && (li.textContent || '').length < 200)
-                  rows.push(Array.prototype.slice.call(li.children).map(cellInfo));
-              });
-              var scripts = Array.prototype.slice.call(document.scripts).map(function(s){ return s.text || ''; }).join('\n');
-              return JSON.stringify({rows: rows.slice(0, 600), scripts: scripts.slice(0, 300000), text: (document.body ? document.body.innerText : '').slice(0, 20000)});
-            })()
+              return JSON.stringify({status: x.status, len: html.length, rows: rows});
+            })(@RELS@)
         """
 
-        private val DIAG_JS = """
+        internal val DIAG_JS = """
             (function(){
               var o = {url: location.pathname + (location.search ? '?…' : ''), title: document.title};
               o.forms = Array.prototype.slice.call(document.forms).map(function(f){
@@ -388,43 +403,70 @@ internal fun countryOf(text: String, imageInfo: String): String? {
 private fun number(text: String): Long? {
     val t = text.trim()
     if (t.isEmpty() || '%' in t || ':' in t || '/' in t) return null
+    if (Regex("""\b\d{1,3}(\.\d{1,3}){3}\b""").containsMatchIn(t)) return null // IP-Adresse
     val digits = t.replace(Regex("""[\s  .,']"""), "")
     return if (digits.matches(Regex("\\d{1,12}"))) digits.toLong() else null
 }
 
-internal fun parseCountries(data: JSONObject): List<CountryCount> {
-    val fromRows = HashMap<String, Long>()
-    val rows = data.optJSONArray("rows") ?: JSONArray()
-    for (i in 0 until rows.length()) {
-        val cells = rows.optJSONArray(i) ?: continue
-        var country: String? = null
-        var count: Long? = null
-        for (j in 0 until cells.length()) {
-            val c = cells.optJSONArray(j) ?: continue
-            val text = c.optString(0)
-            val img = c.optString(1)
-            if (country == null) {
-                val c2 = countryOf(text, img)
-                if (c2 != null) { country = c2; continue }
-            }
-            if (count == null) count = number(text)
-        }
-        if (country != null && count != null) fromRows.merge(country, count, ::maxOf)
+/** Datei für die Statistik: Link und Ordner-Nummer (0 = Hauptordner), wie in der API. */
+data class StatsFile(val url: String, val dirId: Long)
+
+internal fun codeOf(url: String): String? =
+    url.substringAfter('?', "").substringBefore('&').trim().takeIf { it.isNotEmpty() }
+
+internal data class FileInfo(val total: Long, val countries: Map<String, Long>)
+
+/**
+ * Antwort von info.pl auswerten. Aufbau laut Konsolen-Skript: je Datei eine Zeile, deren erste
+ * Zelle einen Link `…?CODE` hat; danach Download-Zeilen (Klasse `t` bzw. `t1`) und eine
+ * Summenzeile (Gesamtzahl in Zelle 3). Eine Zeile mit nur einer Zelle heißt „noch nie geladen“.
+ * Das Land steht in einer der Download-Zellen (Name, Kürzel oder Flagge), die Anzahl – falls die
+ * Zeilen zusammengefasst sind – in Zelle 3, sonst zählt jede Zeile als ein Download.
+ */
+internal fun parseInfo(rows: JSONArray, codes: Set<String>): Map<String, FileInfo> {
+    val out = LinkedHashMap<String, FileInfo>()
+    var current: String? = null
+    var total: Long? = null
+    var counted = 0L
+    var countries = HashMap<String, Long>()
+
+    fun finish() {
+        val c = current ?: return
+        out[c] = FileInfo(total ?: counted, countries)
     }
 
-    val fromScripts = HashMap<String, Long>()
-    Regex("""\[\s*['"]([^'"\]]{2,40})['"]\s*,\s*['"]?(\d{1,12})['"]?\s*[,\]]""")
-        .findAll(data.optString("scripts")).forEach { m ->
-            val c = countryOf(m.groupValues[1], "") ?: return@forEach
-            fromScripts.merge(c, m.groupValues[2].toLong(), ::maxOf)
+    for (i in 0 until rows.length()) {
+        val r = rows.optJSONObject(i) ?: continue
+        val cells = r.optJSONArray("cells") ?: continue
+        fun text(j: Int) = cells.optJSONArray(j)?.optString(0).orEmpty()
+        fun img(j: Int) = cells.optJSONArray(j)?.let { it.optString(1) + " " + it.optString(3) }.orEmpty().trim()
+        fun href(j: Int) = cells.optJSONArray(j)?.optString(2).orEmpty()
+
+        val head = href(0).takeIf { '?' in it }?.substringAfterLast('?')?.substringBefore('&')
+        if (head != null && head in codes) {
+            finish()
+            current = head; total = null; counted = 0; countries = HashMap()
+            continue
         }
-
-    val best = if (fromScripts.size > fromRows.size) fromScripts else fromRows
-    return best.filter { it.value > 0 }.map { CountryCount(it.key, it.value) }.sortedByDescending { it.count }
+        if (current == null) continue
+        val classes = r.optString("c").split(Regex("\\s+")).toSet()
+        when {
+            cells.length() <= 1 -> if (counted == 0L) total = total ?: 0
+            "t" in classes || "t1" in classes -> {
+                val n = number(text(2)) ?: 1
+                counted += n
+                for (j in 0 until cells.length()) {
+                    val c = countryOf(text(j), img(j)) ?: continue
+                    countries.merge(c, n, Long::plus)
+                    break
+                }
+            }
+            else -> {
+                val t = number(text(2)) ?: (0 until cells.length()).mapNotNull { number(text(it)) }.lastOrNull()
+                if (t != null) { total = t; finish(); current = null }
+            }
+        }
+    }
+    finish()
+    return out
 }
-
-internal fun parseTotal(text: String): Long? =
-    Regex("""(\d[\d\s  .,]{0,14})\s*(?:t[ée]l[ée]chargements?|downloads?|descargas?|download)""", RegexOption.IGNORE_CASE)
-        .find(text)?.groupValues?.get(1)?.let { number(it) }
-        ?: Regex("""(?:t[ée]l[ée]chargements?|downloads?)\s*:?\s*(\d[\d\s  .,]{0,14})""", RegexOption.IGNORE_CASE)
-            .find(text)?.groupValues?.get(1)?.let { number(it) }

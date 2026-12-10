@@ -178,6 +178,12 @@
     <string name="account">アカウント</string>
     <string name="offers">プランと料金</string>
     <string name="offers_sub">Premium、GOLD、追加の cold storage</string>
+    <string name="offers_loading">最新の価格を読み込み中…</string>
+    <string name="offers_live_title">1fichier.com の最新価格</string>
+    <string name="offers_fallback">現在の価格を読み取れませんでした。特典と参考価格:</string>
+    <string name="offers_live_disclaimer">価格は 1fichier.com から直接読み取ったもので、保証はありません。有効なのは 1fichier のページのみで、購入もそちらで行います。Fichier M3 は何も販売せず、収益も得ません。</string>
+    <string name="donate">プロジェクトを支援</string>
+    <string name="donate_sub">Ko-fi で任意の少額寄付</string>
     <string name="use_cdn">CDN クレジットを使用</string>
     <string name="use_cdn_sub">自分のファイルを高速ダウンロード。CDN クレジットを消費します</string>
     <string name="voucher">バウチャーを引き換え</string>
@@ -300,10 +306,6 @@
     <string name="err_upload_forbidden">アップロードが拒否されました（容量不足？）</string>
     <string name="err_upload_http">アップロードサーバーの応答: HTTP %1$d</string>
     <string name="err_no_access">ファイルにアクセスできなくなりました（もう一度選択してください）</string>
-    <string name="offers_live">ライブ</string>
-    <string name="offers_overview">概要</string>
-    <string name="offers_live_hint">1fichier.com からライブ表示: 常に最新のプランとキャンペーン。購入はブラウザで開きます。</string>
-    <string name="offers_live_error">1fichier の料金ページを読み込めませんでした。インターネット接続を確認するか、概要をご覧ください。</string>
     <string name="open_in_browser">ブラウザで開く</string>
     <string name="docs_root_summary">1fichier（非公式）</string>
     <string name="send_to_jd">JDownloaderに送る</string>
@@ -333,12 +335,15 @@
     <string name="stats_countries">国（%1$d）</string>
     <string name="stats_most">最も多いダウンロード</string>
     <string name="stats_least">最も少ないダウンロード</string>
-    <string name="stats_none">国別のダウンロードはまだありません</string>
     <string name="stats_failed">統計を読み込めませんでした。1fichier がサイトを変更した可能性があります。</string>
     <string name="stats_diag">診断を送信</string>
     <string name="stats_diag_text">読み取りを調整するため、1fichier のページ構造を送信します（パスワードなし、メールと IP アドレスは削除）。</string>
     <string name="stats_web_logout">1fichier ウェブサイトからログアウト</string>
     <string name="stats_folder_note">%1$d 個のファイルの合計</string>
     <string name="stats_folder_limit">最初の %1$d 個のファイルのみ集計しました</string>
+    <string name="stats_missing">%1$d 件のファイルが 1fichier コンソールで見つかりませんでした</string>
+    <string name="stats_partial">%2$s 件中 %1$s 件のダウンロードで国が判明</string>
+    <string name="stats_no_countries">1fichier はこれらのダウンロードの国を表示していません。おかしい場合は ⋮ →「診断を送信」。</string>
+    <string name="stats_none">まだダウンロードはありません</string>
     <string name="download_stats_sub">回数と国別</string>
 </resources>

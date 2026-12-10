@@ -32,10 +32,12 @@ ein Redmi-Smartphone (Android 16, HyperOS 3) und ein Xiaomi Pad 6.
   Proxy-Dateinummer mit Range-Anfragen, kein Vorab-Download)
 - `Demo.kt` – Demo-Modus (`DemoApi` mit Beispieldaten, Entwickler-Optionen: 7× auf Version tippen)
 - `stats/WebStats.kt` – Download-Statistik: lädt die Web-Konsole (`console/index.pl`) unsichtbar in einem
-  WebView, meldet per JavaScript an (Passwort wird nicht gespeichert, nur Cookies), liest Länder/Zahlen
-  (Tabellen oder Diagramm-Skripte); API hat dafür keinen Endpunkt. `diagnostics()` liefert anonymisierten
+  WebView, meldet per JavaScript an (Passwort wird nicht gespeichert, nur Cookies), liest Downloads über
+  `files.pl`/`info.pl` (siehe 1.2); API hat dafür keinen Endpunkt. `diagnostics()` liefert anonymisierten
   Seitenaufbau, falls das Auslesen scheitert (Menü „Diagnose senden“)
 - `ui/StatsScreen.kt` – native Statistik-Ansicht (Gesamt, meiste/wenigste, Balken pro Land)
+- `stats/WebPrices.kt` – liest `tarifs.html` unsichtbar (alle €-Preise samt Tabellenkopf/Überschrift,
+  durchgestrichen = alter Preis) für die Angebote-Ansicht (`ui/OffersScreen.kt`), sonst Richtpreise
 - `L.kt` – App-Sprache (LocaleManager) und `tr()` für Texte außerhalb von Compose
 
 ## Regeln
@@ -67,6 +69,13 @@ Deutsch (`README.de.md`) mit Screenshots aus dem Demo-Modus (`docs/screenshots`)
 1.1: sichtbare Web-Konsole entfernt (Besitzer will keine Webseite in der App), Statistik jetzt nativ
 (`StatsScreen.kt`) für Dateien und Ordner (max. 25 Dateien, nacheinander). Aufbau der echten
 Statistik-Seite unbekannt: bei Fehlern Diagnose-Text vom Besitzer auswerten.
+1.2: Diagnose zeigte: Konsole lädt Dateien per JavaScript (`<a href="#" onclick="return false">`),
+kein Statistik-Link. Jetzt wie das Konsolen-Skript: `console/files.pl?dir_id=…&oby=0&search=` (li[rel],
+Datei-Code nach dem letzten `_`), dann POST `console/info.pl` mit `selected[]=<rel>` (bis 100 Dateien;
+Zeilen `tr.t`/`tr.t1` = Downloads, Summenzeile Zelle 3). Quelle: Userscript „1fichier tools“
+(greasyfork 6728) und Plowshare-Modul. Spalte mit dem Land noch unbestätigt (Diagnose enthält
+info.pl-Aufbau). Angebote ohne WebView-Reiter (nativ, `WebPrices`), Ko-fi-Link
+(https://ko-fi.com/consti75, wie bei MEGA Untis) in Einstellungen, README und `.github/FUNDING.yml`.
 0.4.2: Menüs von unten als eigenes `AppSheet` statt ModalBottomSheet (Tipps gingen weiter verloren).
 Hinweis: 1fichier.com ist aus der Claude-Umgebung nicht erreichbar, der Aufbau der Preisseite
 ist daher unbekannt; ein Zerlegen der Seite (Scraping) wäre erst mit ihrem HTML möglich.

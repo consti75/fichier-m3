@@ -178,6 +178,12 @@
     <string name="account">Account</string>
     <string name="offers">Aanbiedingen en prijzen</string>
     <string name="offers_sub">Premium, GOLD, extra cold storage</string>
+    <string name="offers_loading">Actuele prijzen laden…</string>
+    <string name="offers_live_title">Actuele prijzen van 1fichier.com</string>
+    <string name="offers_fallback">De actuele prijzen konden nu niet worden gelezen. Hier de voordelen en richtprijzen:</string>
+    <string name="offers_live_disclaimer">Prijzen live gelezen van 1fichier.com, zonder garantie. Alleen de pagina van 1fichier is bindend; daar wordt gekocht. Fichier M3 verkoopt niets en verdient er niets aan.</string>
+    <string name="donate">Project steunen</string>
+    <string name="donate_sub">Vrijwillige kleine donatie via Ko-fi</string>
     <string name="use_cdn">CDN-tegoed gebruiken</string>
     <string name="use_cdn_sub">Snellere downloads van je eigen bestanden; verbruikt CDN-tegoed</string>
     <string name="voucher">Voucher inwisselen</string>
@@ -300,10 +306,6 @@
     <string name="err_upload_forbidden">Upload geweigerd (opslag vol?)</string>
     <string name="err_upload_http">Uploadserver antwoordt met HTTP %1$d</string>
     <string name="err_no_access">Geen toegang meer tot het bestand (selecteer het opnieuw)</string>
-    <string name="offers_live">Live</string>
-    <string name="offers_overview">Overzicht</string>
-    <string name="offers_live_hint">Live van 1fichier.com: altijd de actuele aanbiedingen en acties. Een aankoop opent in je browser.</string>
-    <string name="offers_live_error">De prijspagina van 1fichier kon niet worden geladen. Controleer de internetverbinding of gebruik het overzicht.</string>
     <string name="open_in_browser">Openen in browser</string>
     <string name="docs_root_summary">1fichier (onofficieel)</string>
     <string name="send_to_jd">Naar JDownloader sturen</string>
@@ -333,12 +335,15 @@
     <string name="stats_countries">Landen (%1$d)</string>
     <string name="stats_most">Meeste downloads</string>
     <string name="stats_least">Minste downloads</string>
-    <string name="stats_none">Nog geen downloads per land</string>
     <string name="stats_failed">De statistieken konden niet worden gelezen. Misschien heeft 1fichier de website gewijzigd.</string>
     <string name="stats_diag">Diagnose versturen</string>
     <string name="stats_diag_text">Verstuurt de opbouw van de 1fichier-pagina’s (zonder wachtwoord, e-mails en IP-adressen verwijderd) om het lezen aan te passen.</string>
     <string name="stats_web_logout">Afmelden van 1fichier-website</string>
     <string name="stats_folder_note">Som van %1$d bestanden</string>
     <string name="stats_folder_limit">Alleen de eerste %1$d bestanden zijn geteld</string>
+    <string name="stats_missing">%1$d bestanden niet gevonden in de 1fichier-console</string>
+    <string name="stats_partial">Land bekend voor %1$s van %2$s downloads</string>
+    <string name="stats_no_countries">1fichier toont geen landen voor deze downloads. Lijkt dat niet te kloppen: ⋮ → „Diagnose versturen”.</string>
+    <string name="stats_none">Nog geen downloads</string>
     <string name="download_stats_sub">Hoe vaak en uit welke landen</string>
 </resources>

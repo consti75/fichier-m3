@@ -28,6 +28,7 @@ import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.Code
+import androidx.compose.material.icons.outlined.Favorite
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.LocalOffer
@@ -209,6 +210,9 @@ private fun SettingsMain(model: MainViewModel, snackbar: SnackbarHostState, onOf
                     runCatching {
                         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/consti75/fichier-m3")))
                     }
+                }
+                ClickSetting(Icons.Outlined.Favorite, tr(R.string.donate), tr(R.string.donate_sub)) {
+                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://ko-fi.com/consti75"))) }
                 }
                 if (model.developer || demo) {
                     Section(tr(R.string.developer))

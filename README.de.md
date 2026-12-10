@@ -10,6 +10,8 @@ Inoffizielle Android-App für [1fichier.com](https://1fichier.com) im Material-3
 > Sie ist ein kostenloses Bastelprojekt – ohne Werbung, ohne Tracking, ohne In-App-Käufe.
 > Benutzung auf eigene Gefahr. Für die 1fichier-API wird ein **Premium-Konto** benötigt.
 
+<a href="https://ko-fi.com/consti75"><img src="https://img.shields.io/badge/Unterst%C3%BCtzen-Ko--fi-FF5E5B?style=for-the-badge&logo=kofi&logoColor=white" alt="Auf Ko-fi unterstützen"/></a>
+
 <p>
 <img src="docs/screenshots/files.png" width="200">
 <img src="docs/screenshots/file_menu.png" width="200">
@@ -62,8 +64,8 @@ Version installieren (alle Versionen haben denselben Signaturschlüssel). Ab And
 
 **Konto und Aussehen**
 - Speicherplatz (Hot/Cold, zusätzlicher Cold Storage), Abo-Ende, CDN-Guthaben; CDN für eigene Downloads ein/aus
-- Angebote: die aktuelle Preisseite von 1fichier live in der App plus Übersicht; gekauft wird immer
-  auf der Seite von 1fichier im Browser
+- Angebote: aktuelle Preise und Aktionen, unsichtbar von der Preisseite von 1fichier gelesen und als
+  eigene Karten gezeigt (sonst Richtpreise); gekauft wird immer auf der Seite von 1fichier im Browser
 - Gutschein einlösen
 - 13 Sprachen: Deutsch, Englisch, Französisch, Spanisch, Italienisch, Portugiesisch, Niederländisch,
   Polnisch, Kroatisch, Russisch, Türkisch, Japanisch, Chinesisch (vereinfacht) – ab Android 13 in der App wählbar
@@ -82,9 +84,17 @@ Version installieren (alle Versionen haben denselben Signaturschlüssel). Ab And
 
 ## Datenschutz
 
-Die App spricht nur mit 1fichier (API, Download- und Upload-Server und – wenn du sie öffnest – die
-1fichier-Webseite). Keine Analyse-Dienste, keine Drittanbieter. Der API-Schlüssel verlässt das Gerät
+Die App spricht nur mit 1fichier (API, Download- und Upload-Server und – für Statistik und Preise –
+die 1fichier-Webseite, unsichtbar geladen). Das Webseiten-Passwort wird nicht gespeichert, nur das
+Anmelde-Cookie. Keine Analyse-Dienste, keine Drittanbieter. Der API-Schlüssel verlässt das Gerät
 nur in Anfragen an die 1fichier-API.
+
+## ☕ Unterstützen
+
+Fichier M3 ist kostenlos und ohne Werbung. Wenn dir die App gefällt, kannst du die Entwicklung mit
+einer kleinen Spende unterstützen:
+
+<a href="https://ko-fi.com/consti75"><img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Auf Ko-fi unterstützen"/></a>
 
 ## Bauen
 

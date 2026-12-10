@@ -68,22 +68,22 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import io.github.consti75.fichierm3.R
-import io.github.consti75.fichierm3.RemoteFile
 import io.github.consti75.fichierm3.stats.CountryCount
+import io.github.consti75.fichierm3.stats.StatsFile
 import io.github.consti75.fichierm3.stats.WebStats
 import io.github.consti75.fichierm3.tr
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Locale
 
-/** Höchstens so viele Dateien eines Ordners auswerten (jede Datei = Seitenaufrufe bei 1fichier). */
-private const val FOLDER_LIMIT = 25
+/** Höchstens so viele Dateien eines Ordners auswerten (info.pl fragt 100 Dateien auf einmal ab). */
+private const val FOLDER_LIMIT = 1000
 
 private sealed interface StatsUi {
     data class Loading(val message: String) : StatsUi
     data class Login(val error: String?) : StatsUi
     data class Code(val error: String?) : StatsUi
-    data class Result(val countries: List<CountryCount>, val total: Long, val files: Int, val limited: Boolean) : StatsUi
+    data class Result(val countries: List<CountryCount>, val total: Long, val files: Int, val missing: Int, val limited: Boolean) : StatsUi
     data class Failed(val reason: String) : StatsUi
 }
 
@@ -93,7 +93,7 @@ private sealed interface StatsUi {
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun StatsDialog(title: String, files: List<RemoteFile>, onDismiss: () -> Unit) {
+fun StatsDialog(title: String, files: List<StatsFile>, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var engine by remember { mutableStateOf<WebStats?>(null) }
@@ -104,36 +104,22 @@ fun StatsDialog(title: String, files: List<RemoteFile>, onDismiss: () -> Unit) {
     LaunchedEffect(engine, attempt) {
         if (io.github.consti75.fichierm3.Session.get(context).demo.value) {
             val demo = io.github.consti75.fichierm3.Demo.stats
-            ui = StatsUi.Result(demo, demo.sumOf { it.count }, files.size.coerceAtMost(FOLDER_LIMIT), files.size > FOLDER_LIMIT)
+            ui = StatsUi.Result(demo, demo.sumOf { it.count }, files.size.coerceAtMost(FOLDER_LIMIT), 0, files.size > FOLDER_LIMIT)
             return@LaunchedEffect
         }
         val e = engine ?: return@LaunchedEffect
         ui = StatsUi.Loading(tr(R.string.stats_connecting))
-        val sums = HashMap<String, Long>()
-        var total = 0L
-        var counted = 0
-        var lastFail = ""
         val todo = files.take(FOLDER_LIMIT)
-        for ((i, f) in todo.withIndex()) {
-            ui = StatsUi.Loading(if (todo.size > 1) tr(R.string.stats_reading_n, i + 1, todo.size) else tr(R.string.stats_reading))
-            if (i > 0) delay(1200)
-            when (val o = runCatching { e.fileStats(f.url) }.getOrElse { WebStats.Outcome.Failed(it.javaClass.simpleName) }) {
-                is WebStats.Outcome.Stats -> {
-                    o.countries.forEach { sums.merge(it.code, it.count, Long::plus) }
-                    total += o.total
-                    counted++
-                }
-                WebStats.Outcome.NeedLogin -> { ui = StatsUi.Login(null); return@LaunchedEffect }
-                WebStats.Outcome.NeedCode -> { ui = StatsUi.Code(null); return@LaunchedEffect }
-                is WebStats.Outcome.Failed -> lastFail = o.reason
-                WebStats.Outcome.LoggedIn -> Unit
-            }
+        val o = runCatching {
+            e.stats(todo) { done, of -> ui = StatsUi.Loading(if (of > 1) tr(R.string.stats_reading_n, done, of) else tr(R.string.stats_reading)) }
+        }.getOrElse { WebStats.Outcome.Failed(it.javaClass.simpleName) }
+        ui = when (o) {
+            is WebStats.Outcome.Stats -> StatsUi.Result(o.countries, o.total, o.files, o.missing, files.size > FOLDER_LIMIT)
+            WebStats.Outcome.NeedLogin -> StatsUi.Login(null)
+            WebStats.Outcome.NeedCode -> StatsUi.Code(null)
+            is WebStats.Outcome.Failed -> StatsUi.Failed(o.reason)
+            WebStats.Outcome.LoggedIn -> StatsUi.Failed("")
         }
-        ui = if (counted == 0) StatsUi.Failed(lastFail)
-        else StatsUi.Result(
-            sums.map { CountryCount(it.key, it.value) }.sortedByDescending { it.count },
-            total, counted, files.size > FOLDER_LIMIT,
-        )
     }
 
     fun shareDiagnostics() {
@@ -315,11 +301,21 @@ private fun ResultView(r: StatsUi.Result) {
                     Text(fmt(r.total), style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.SemiBold)
                     if (r.files > 1) Text(tr(R.string.stats_folder_note, r.files), style = MaterialTheme.typography.bodyMedium)
                     if (r.limited) Text(tr(R.string.stats_folder_limit, FOLDER_LIMIT), style = MaterialTheme.typography.bodySmall)
+                    if (r.missing > 0) Text(tr(R.string.stats_missing, r.missing), style = MaterialTheme.typography.bodySmall)
+                    val known = r.countries.sumOf { it.count }
+                    if (r.countries.isNotEmpty() && known < r.total) {
+                        Text(tr(R.string.stats_partial, fmt(known), fmt(r.total)), style = MaterialTheme.typography.bodySmall)
+                    }
                 }
             }
         }
         if (r.countries.isEmpty()) {
-            item { Text(tr(R.string.stats_none), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(8.dp)) }
+            item {
+                Text(
+                    tr(if (r.total == 0L) R.string.stats_none else R.string.stats_no_countries),
+                    style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(8.dp),
+                )
+            }
         } else {
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

@@ -178,6 +178,12 @@
     <string name="account">Аккаунт</string>
     <string name="offers">Тарифы и цены</string>
     <string name="offers_sub">Premium, GOLD, дополнительный cold storage</string>
+    <string name="offers_loading">Загрузка актуальных цен…</string>
+    <string name="offers_live_title">Актуальные цены с 1fichier.com</string>
+    <string name="offers_fallback">Не удалось прочитать актуальные цены. Вот преимущества и ориентировочные цены:</string>
+    <string name="offers_live_disclaimer">Цены прочитаны напрямую с 1fichier.com, без гарантии. Обязательна только страница 1fichier; покупка происходит там. Fichier M3 ничего не продаёт и ничего на этом не зарабатывает.</string>
+    <string name="donate">Поддержать проект</string>
+    <string name="donate_sub">Небольшое добровольное пожертвование через Ko-fi</string>
     <string name="use_cdn">Использовать CDN-кредит</string>
     <string name="use_cdn_sub">Более быстрое скачивание своих файлов; расходует CDN-кредит</string>
     <string name="voucher">Активировать ваучер</string>
@@ -300,10 +306,6 @@
     <string name="err_upload_forbidden">Загрузка отклонена (хранилище заполнено?)</string>
     <string name="err_upload_http">Сервер загрузки отвечает HTTP %1$d</string>
     <string name="err_no_access">Нет доступа к файлу (выберите его снова)</string>
-    <string name="offers_live">Онлайн</string>
-    <string name="offers_overview">Обзор</string>
-    <string name="offers_live_hint">Онлайн с 1fichier.com: всегда актуальные тарифы и акции. Покупка откроется в браузере.</string>
-    <string name="offers_live_error">Не удалось загрузить страницу цен 1fichier. Проверьте подключение к интернету или откройте обзор.</string>
     <string name="open_in_browser">Открыть в браузере</string>
     <string name="docs_root_summary">1fichier (неофициально)</string>
     <string name="send_to_jd">Отправить в JDownloader</string>
@@ -333,12 +335,15 @@
     <string name="stats_countries">Страны (%1$d)</string>
     <string name="stats_most">Больше всего скачиваний</string>
     <string name="stats_least">Меньше всего скачиваний</string>
-    <string name="stats_none">Пока нет скачиваний по странам</string>
     <string name="stats_failed">Не удалось прочитать статистику. Возможно, 1fichier изменил сайт.</string>
     <string name="stats_diag">Отправить диагностику</string>
     <string name="stats_diag_text">Отправляет структуру страниц 1fichier (без пароля, e-mail и IP-адреса удалены), чтобы доработать чтение.</string>
     <string name="stats_web_logout">Выйти с сайта 1fichier</string>
     <string name="stats_folder_note">Сумма %1$d файлов</string>
     <string name="stats_folder_limit">Учтены только первые %1$d файлов</string>
+    <string name="stats_missing">%1$d файлов не найдено в консоли 1fichier</string>
+    <string name="stats_partial">Страна известна для %1$s из %2$s загрузок</string>
+    <string name="stats_no_countries">1fichier не показывает страны для этих загрузок. Если это ошибка: ⋮ → «Отправить диагностику».</string>
+    <string name="stats_none">Загрузок пока нет</string>
     <string name="download_stats_sub">Сколько раз и из каких стран</string>
 </resources>

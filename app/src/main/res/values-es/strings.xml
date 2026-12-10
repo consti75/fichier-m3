@@ -178,6 +178,12 @@
     <string name="account">Cuenta</string>
     <string name="offers">Ofertas y precios</string>
     <string name="offers_sub">Premium, GOLD, cold storage adicional</string>
+    <string name="offers_loading">Cargando precios actuales…</string>
+    <string name="offers_live_title">Precios actuales de 1fichier.com</string>
+    <string name="offers_fallback">No se pudieron leer los precios actuales. Aquí tienes las ventajas y precios orientativos:</string>
+    <string name="offers_live_disclaimer">Precios leídos en directo de 1fichier.com, sin garantía. Solo es vinculante la página de 1fichier; la compra se hace allí. Fichier M3 no vende nada ni gana nada con ello.</string>
+    <string name="donate">Apoyar el proyecto</string>
+    <string name="donate_sub">Pequeña donación voluntaria por Ko-fi</string>
     <string name="use_cdn">Usar crédito CDN</string>
     <string name="use_cdn_sub">Descargas más rápidas de tus archivos; consume crédito CDN</string>
     <string name="voucher">Canjear cupón</string>
@@ -300,10 +306,6 @@
     <string name="err_upload_forbidden">Subida rechazada (¿almacenamiento lleno?)</string>
     <string name="err_upload_http">El servidor de subida responde HTTP %1$d</string>
     <string name="err_no_access">Ya no hay acceso al archivo (vuelve a seleccionarlo)</string>
-    <string name="offers_live">En directo</string>
-    <string name="offers_overview">Resumen</string>
-    <string name="offers_live_hint">En directo desde 1fichier.com: siempre las ofertas y promociones actuales. Al comprar se abre tu navegador.</string>
-    <string name="offers_live_error">No se pudo cargar la página de precios de 1fichier. Comprueba la conexión a Internet o usa el resumen.</string>
     <string name="open_in_browser">Abrir en el navegador</string>
     <string name="docs_root_summary">1fichier (no oficial)</string>
     <string name="send_to_jd">Enviar a JDownloader</string>
@@ -333,12 +335,15 @@
     <string name="stats_countries">Países (%1$d)</string>
     <string name="stats_most">Más descargas</string>
     <string name="stats_least">Menos descargas</string>
-    <string name="stats_none">Aún no hay descargas por país</string>
     <string name="stats_failed">No se pudieron leer las estadísticas. Puede que 1fichier haya cambiado su web.</string>
     <string name="stats_diag">Enviar diagnóstico</string>
     <string name="stats_diag_text">Envía la estructura de las páginas de 1fichier (sin contraseña, sin correos ni direcciones IP) para ajustar la lectura.</string>
     <string name="stats_web_logout">Cerrar sesión en la web de 1fichier</string>
     <string name="stats_folder_note">Suma de %1$d archivos</string>
     <string name="stats_folder_limit">Solo se contaron los primeros %1$d archivos</string>
+    <string name="stats_missing">%1$d archivos no se encontraron en la consola de 1fichier</string>
+    <string name="stats_partial">País conocido para %1$s de %2$s descargas</string>
+    <string name="stats_no_countries">1fichier no muestra países para estas descargas. Si parece incorrecto: ⋮ → «Enviar diagnóstico».</string>
+    <string name="stats_none">Aún no hay descargas</string>
     <string name="download_stats_sub">Cuántas veces y desde qué países</string>
 </resources>

@@ -13,8 +13,8 @@ android {
         applicationId = "io.github.consti75.fichierm3"
         minSdk = 26
         targetSdk = 36
-        versionCode = 9
-        versionName = "1.1"
+        versionCode = 10
+        versionName = "1.2"
     }
 
     // Fester Signaturschlüssel aus GitHub-Secrets (siehe README, Abschnitt „Signatur“).

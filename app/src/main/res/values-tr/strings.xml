@@ -178,6 +178,12 @@
     <string name="account">Hesap</string>
     <string name="offers">Paketler ve fiyatlar</string>
     <string name="offers_sub">Premium, GOLD, ek cold storage</string>
+    <string name="offers_loading">Güncel fiyatlar yükleniyor…</string>
+    <string name="offers_live_title">1fichier.com\'dan güncel fiyatlar</string>
+    <string name="offers_fallback">Güncel fiyatlar şu anda okunamadı. Özellikler ve tahmini fiyatlar:</string>
+    <string name="offers_live_disclaimer">Fiyatlar 1fichier.com\'dan canlı okunur, garanti yoktur. Yalnızca 1fichier sayfası bağlayıcıdır; satın alma orada yapılır. Fichier M3 hiçbir şey satmaz ve bundan para kazanmaz.</string>
+    <string name="donate">Projeyi destekle</string>
+    <string name="donate_sub">Ko-fi üzerinden isteğe bağlı küçük bağış</string>
     <string name="use_cdn">CDN kredisini kullan</string>
     <string name="use_cdn_sub">Kendi dosyalarınızı daha hızlı indirin; CDN kredisi harcar</string>
     <string name="voucher">Kupon kullan</string>
@@ -300,10 +306,6 @@
     <string name="err_upload_forbidden">Yükleme reddedildi (depolama dolu mu?)</string>
     <string name="err_upload_http">Yükleme sunucusu HTTP %1$d ile yanıt veriyor</string>
     <string name="err_no_access">Dosyaya artık erişim yok (lütfen yeniden seçin)</string>
-    <string name="offers_live">Canlı</string>
-    <string name="offers_overview">Genel bakış</string>
-    <string name="offers_live_hint">1fichier.com’dan canlı: her zaman güncel paketler ve kampanyalar. Satın alma tarayıcınızda açılır.</string>
-    <string name="offers_live_error">1fichier fiyat sayfası yüklenemedi. İnternet bağlantınızı kontrol edin veya genel bakışı kullanın.</string>
     <string name="open_in_browser">Tarayıcıda aç</string>
     <string name="docs_root_summary">1fichier (resmî değil)</string>
     <string name="send_to_jd">JDownloader’a gönder</string>
@@ -333,12 +335,15 @@
     <string name="stats_countries">Ülkeler (%1$d)</string>
     <string name="stats_most">En çok indirme</string>
     <string name="stats_least">En az indirme</string>
-    <string name="stats_none">Henüz ülkeye göre indirme yok</string>
     <string name="stats_failed">İstatistikler okunamadı. 1fichier web sitesini değiştirmiş olabilir.</string>
     <string name="stats_diag">Tanılama gönder</string>
     <string name="stats_diag_text">Okumanın düzeltilebilmesi için 1fichier sayfalarının yapısını gönderir (şifre yok, e-postalar ve IP adresleri kaldırılır).</string>
     <string name="stats_web_logout">1fichier web sitesinden çıkış yap</string>
     <string name="stats_folder_note">%1$d dosyanın toplamı</string>
     <string name="stats_folder_limit">Yalnızca ilk %1$d dosya sayıldı</string>
+    <string name="stats_missing">%1$d dosya 1fichier konsolunda bulunamadı</string>
+    <string name="stats_partial">%2$s indirmenin %1$s tanesi için ülke biliniyor</string>
+    <string name="stats_no_countries">1fichier bu indirmeler için ülke göstermiyor. Yanlış görünüyorsa: ⋮ → “Tanılama gönder”.</string>
+    <string name="stats_none">Henüz indirme yok</string>
     <string name="download_stats_sub">Kaç kez ve hangi ülkelerden</string>
 </resources>

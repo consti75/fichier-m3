@@ -13,8 +13,10 @@ Die Datei `fichier-m3-….apk` unten herunterladen und auf dem Handy öffnen (ab
 - Send files and folders to JDownloader (MyJD app) · Dateien und Ordner an JDownloader senden
 - Automatic backup of chosen folders · Automatisches Sichern gewählter Ordner
 - Stream videos in an external player · Videos im externen Player streamen
-- Storage, CDN credit, offers, vouchers · Speicher, CDN-Guthaben, Angebote, Gutscheine
+- Storage, CDN credit, live offers and prices, vouchers · Speicher, CDN-Guthaben, aktuelle Angebote und Preise, Gutscheine
 - 13 languages, light/dark, Material You, tablet layout · 13 Sprachen, Hell/Dunkel, Material You, Tablet-Layout
 - Demo mode for screenshots (developer options) · Demo-Modus für Screenshots (Entwickler-Optionen)
+
+Support the project / Projekt unterstützen: [Ko-fi](https://ko-fi.com/consti75)
 
 See [README](https://github.com/consti75/fichier-m3#readme) · [README (Deutsch)](https://github.com/consti75/fichier-m3/blob/main/README.de.md)

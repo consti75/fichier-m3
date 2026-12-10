@@ -146,6 +146,7 @@ import io.github.consti75.fichierm3.FileInfo
 import io.github.consti75.fichierm3.MainViewModel
 import io.github.consti75.fichierm3.R
 import io.github.consti75.fichierm3.RemoteFile
+import io.github.consti75.fichierm3.stats.StatsFile
 import io.github.consti75.fichierm3.RemoteFolder
 import io.github.consti75.fichierm3.SortOrder
 import io.github.consti75.fichierm3.tr
@@ -165,7 +166,7 @@ private sealed interface BrowserDialog {
     data class Password(val files: List<RemoteFile>) : BrowserDialog
     data class Description(val file: RemoteFile, val text: String) : BrowserDialog
     data class ShareFolder(val folder: RemoteFolder) : BrowserDialog
-    data class Stats(val title: String, val files: List<RemoteFile>) : BrowserDialog
+    data class Stats(val title: String, val files: List<StatsFile>) : BrowserDialog
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
@@ -488,7 +489,7 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
             onDismiss = { dialog = null },
             onDownload = { dialog = null; model.download(listOf(d.file)) },
             onJd = { dialog = null; sendToJDownloader(context, listOf(d.file.url)) },
-            onStats = { dialog = BrowserDialog.Stats(d.file.name, listOf(d.file)) },
+            onStats = { dialog = BrowserDialog.Stats(d.file.name, listOf(StatsFile(d.file.url, state.current.id))) },
             onPlay = { dialog = null; model.play(d.file, ::startIntent) },
             onShare = { dialog = null; shareText(context, d.file.name, d.file.url) },
             onCopyLink = { dialog = null; copyLink(d.file.url) },
@@ -506,7 +507,7 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
             onDismiss = { dialog = null },
             onOpen = { dialog = null; model.open(d.folder) },
             onJd = { dialog = null; model.collectLinks(listOf(Entry.Folder(d.folder))) { sendToJDownloader(context, it) } },
-            onStats = { dialog = null; model.collectFiles(listOf(Entry.Folder(d.folder))) { dialog = BrowserDialog.Stats(d.folder.name, it) } },
+            onStats = { dialog = null; model.collectStatsFiles(d.folder) { dialog = BrowserDialog.Stats(d.folder.name, it) } },
             onShare = {
                 dialog = null
                 model.shareFolder(d.folder) { link -> shareText(context, d.folder.name, link) }

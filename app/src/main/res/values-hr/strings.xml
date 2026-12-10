@@ -178,6 +178,12 @@
     <string name="account">Račun</string>
     <string name="offers">Ponude i cijene</string>
     <string name="offers_sub">Premium, GOLD, dodatni cold storage</string>
+    <string name="offers_loading">Učitavanje trenutačnih cijena…</string>
+    <string name="offers_live_title">Trenutačne cijene s 1fichier.com</string>
+    <string name="offers_fallback">Trenutačne cijene trenutno nije moguće pročitati. Evo pogodnosti i okvirnih cijena:</string>
+    <string name="offers_live_disclaimer">Cijene pročitane uživo s 1fichier.com, bez jamstva. Obvezujuća je samo stranica 1fichiera; kupnja se obavlja tamo. Fichier M3 ništa ne prodaje i ništa ne zarađuje.</string>
+    <string name="donate">Podrži projekt</string>
+    <string name="donate_sub">Dobrovoljna mala donacija putem Ko-fija</string>
     <string name="use_cdn">Koristi CDN kredit</string>
     <string name="use_cdn_sub">Brža preuzimanja vlastitih datoteka; troši CDN kredit</string>
     <string name="voucher">Iskoristi kupon</string>
@@ -300,10 +306,6 @@
     <string name="err_upload_forbidden">Prijenos odbijen (pohrana puna?)</string>
     <string name="err_upload_http">Poslužitelj za prijenos odgovara HTTP %1$d</string>
     <string name="err_no_access">Više nema pristupa datoteci (ponovno je odaberi)</string>
-    <string name="offers_live">Uživo</string>
-    <string name="offers_overview">Pregled</string>
-    <string name="offers_live_hint">Uživo s 1fichier.com: uvijek aktualne ponude i akcije. Kupnja se otvara u pregledniku.</string>
-    <string name="offers_live_error">Stranicu s cijenama 1fichiera nije moguće učitati. Provjeri internetsku vezu ili koristi pregled.</string>
     <string name="open_in_browser">Otvori u pregledniku</string>
     <string name="docs_root_summary">1fichier (neslužbeno)</string>
     <string name="send_to_jd">Pošalji u JDownloader</string>
@@ -333,12 +335,15 @@
     <string name="stats_countries">Zemlje (%1$d)</string>
     <string name="stats_most">Najviše preuzimanja</string>
     <string name="stats_least">Najmanje preuzimanja</string>
-    <string name="stats_none">Još nema preuzimanja po zemljama</string>
     <string name="stats_failed">Statistika se nije mogla pročitati. Možda je 1fichier promijenio web-stranicu.</string>
     <string name="stats_diag">Pošalji dijagnostiku</string>
     <string name="stats_diag_text">Šalje strukturu 1fichier stranica (bez lozinke, e-pošta i IP adrese uklonjene) kako bi se čitanje prilagodilo.</string>
     <string name="stats_web_logout">Odjava s web-stranice 1fichier</string>
     <string name="stats_folder_note">Zbroj %1$d datoteka</string>
     <string name="stats_folder_limit">Prebrojano je samo prvih %1$d datoteka</string>
+    <string name="stats_missing">%1$d datoteka nije pronađeno u 1fichier konzoli</string>
+    <string name="stats_partial">Zemlja poznata za %1$s od %2$s preuzimanja</string>
+    <string name="stats_no_countries">1fichier ne prikazuje zemlje za ova preuzimanja. Ako se čini pogrešnim: ⋮ → „Pošalji dijagnostiku”.</string>
+    <string name="stats_none">Još nema preuzimanja</string>
     <string name="download_stats_sub">Koliko puta i iz kojih zemalja</string>
 </resources>

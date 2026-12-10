@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.consti75.fichierm3.stats.StatsFile
 import io.github.consti75.fichierm3.transfer.TransferKind
 import io.github.consti75.fichierm3.transfer.TransferManager
 import kotlinx.coroutines.Dispatchers
@@ -340,6 +341,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         entries.filterIsInstance<Entry.Folder>().forEach { walk(it.folder.id, it.folder.owner, 0) }
         if (files.isEmpty()) _messages.send(tr(R.string.msg_jd_no_files)) else onFiles(files.values.toList())
+    }
+
+    /** Alle Dateien eines Ordners samt Unterordnern, mit ihrer Ordner-Nummer (für die Statistik). */
+    fun collectStatsFiles(folder: RemoteFolder, onFiles: (List<StatsFile>) -> Unit) = action(null, reload = false) { api ->
+        val files = ArrayList<StatsFile>()
+        suspend fun walk(id: Long, owner: String?, depth: Int) {
+            if (files.size >= JD_MAX_LINKS || depth > 20) return
+            val listing = api.list(id, owner)
+            listing.files.forEach { if (files.size < JD_MAX_LINKS) files += StatsFile(it.url, id) }
+            listing.folders.forEach { walk(it.id, it.owner ?: owner, depth + 1) }
+        }
+        walk(folder.id, folder.owner, 0)
+        if (files.isEmpty()) _messages.send(tr(R.string.msg_jd_no_files)) else onFiles(files)
     }
 
     /** Video/Audio direkt in einem externen Player abspielen (Streaming-Link mit inline). */

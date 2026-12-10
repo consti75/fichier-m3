@@ -132,6 +132,25 @@ object Demo {
         io.github.consti75.fichierm3.stats.CountryCount("ES", 9),
     )
 
+    /** Beispielpreise für Screenshots (keine echten Live-Daten). */
+    val offers = listOf(
+        io.github.consti75.fichierm3.stats.LiveOffer(
+            "Premium",
+            listOf(
+                io.github.consti75.fichierm3.stats.PriceRow("1 month", "5 €"),
+                io.github.consti75.fichierm3.stats.PriceRow("1 year", "30 €", old = "60 €"),
+                io.github.consti75.fichierm3.stats.PriceRow("5 years", "142 €"),
+            ),
+        ),
+        io.github.consti75.fichierm3.stats.LiveOffer(
+            "Premium GOLD",
+            listOf(
+                io.github.consti75.fichierm3.stats.PriceRow("1 month", "10 €"),
+                io.github.consti75.fichierm3.stats.PriceRow("1 year", "50 €", old = "120 €"),
+            ),
+        ),
+    )
+
     val transfers: List<Transfer> = listOf(
         Transfer("d1", TransferKind.DOWNLOAD, "Mountains 4K.mkv", 21 * GB, done = 13 * GB, status = TransferStatus.RUNNING, speed = 38 * MB),
         Transfer("d2", TransferKind.DOWNLOAD, "Birthday party.mp4", 2_400 * MB, status = TransferStatus.QUEUED),
