@@ -310,4 +310,15 @@
     <string name="send_to_jd_sub">Via l’app MyJD vers JDownloader sur votre PC</string>
     <string name="send_to_jd_folder_sub">Tous les fichiers, sous-dossiers compris, via l’app MyJD</string>
     <string name="msg_jd_no_files">Aucun fichier trouvé</string>
+    <string name="developer_enabled">Options développeur activées</string>
+    <string name="developer">Options développeur</string>
+    <string name="demo_mode">Mode démo</string>
+    <string name="demo_mode_sub">Données d’exemple au lieu de votre compte – pour des captures sans données personnelles</string>
+    <string name="demo_blocked">Impossible en mode démo</string>
+    <string name="web_console">Site 1fichier</string>
+    <string name="web_console_sub">Statistiques de téléchargement et tout ce que l’app ne fait pas (connexion web séparée)</string>
+    <string name="web_console_hint">Connectez-vous ici au site 1fichier (séparé de l’app). Statistiques : sélectionnez le fichier ou le dossier dans le gestionnaire.</string>
+    <string name="web_logout">Se déconnecter du site</string>
+    <string name="download_stats">Statistiques de téléchargement</string>
+    <string name="download_stats_sub">Combien de fois et depuis quels pays (site 1fichier)</string>
 </resources>

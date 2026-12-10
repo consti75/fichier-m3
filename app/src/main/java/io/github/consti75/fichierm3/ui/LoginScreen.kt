@@ -18,7 +18,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CloudQueue
 import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Key
@@ -87,14 +86,13 @@ fun LoginScreen(model: MainViewModel) {
         ) {
             Spacer(Modifier.height(24.dp))
             Box(
-                Modifier.size(96.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
+                Modifier.size(112.dp).background(androidx.compose.ui.graphics.Color.White, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    Icons.Outlined.CloudQueue,
+                androidx.compose.foundation.Image(
+                    androidx.compose.ui.res.painterResource(R.mipmap.ic_launcher_foreground),
                     null,
-                    Modifier.size(52.dp),
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    Modifier.size(112.dp),
                 )
             }
             Text("Fichier M3", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.SemiBold)

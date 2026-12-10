@@ -102,11 +102,11 @@ class ApiException(message: String, val code: Int = 0) : IOException(message) {
  * der ganzen App nacheinander, mit mindestens 500 ms Abstand und ohne automatische Wiederholung.
  * Die eigentlichen Datei-Übertragungen (Upload-/Download-Server) laufen nicht über diese Sperre.
  */
-class FichierApi(private val apiKey: String) {
+open class FichierApi(private val apiKey: String) {
 
     // ---------- Ordner ----------
 
-    suspend fun list(folderId: Long, owner: String? = null): Listing {
+    open suspend fun list(folderId: Long, owner: String? = null): Listing {
         val body = JSONObject().put("folder_id", folderId).put("files", 1)
         if (owner != null) body.put("sharing_user", owner)
         val json = post("folder/ls.cgi", body)
@@ -129,34 +129,34 @@ class FichierApi(private val apiKey: String) {
         )
     }
 
-    suspend fun createFolder(parentId: Long, name: String) {
+    open suspend fun createFolder(parentId: Long, name: String) {
         post("folder/mkdir.cgi", JSONObject().put("name", name).put("folder_id", parentId))
     }
 
-    suspend fun renameFolder(folderId: Long, parentId: Long, newName: String) {
+    open suspend fun renameFolder(folderId: Long, parentId: Long, newName: String) {
         post(
             "folder/mv.cgi",
             JSONObject().put("folder_id", folderId).put("destination_folder_id", parentId).put("rename", newName),
         )
     }
 
-    suspend fun moveFolder(folderId: Long, destinationId: Long) {
+    open suspend fun moveFolder(folderId: Long, destinationId: Long) {
         post("folder/mv.cgi", JSONObject().put("folder_id", folderId).put("destination_folder_id", destinationId))
     }
 
-    suspend fun deleteFolder(folderId: Long) {
+    open suspend fun deleteFolder(folderId: Long) {
         post("folder/rm.cgi", JSONObject().put("folder_id", folderId))
     }
 
     /** Gibt den Ordner frei und liefert den Freigabelink. */
-    suspend fun shareFolder(folderId: Long): String =
+    open suspend fun shareFolder(folderId: Long): String =
         post("folder/share.cgi", JSONObject().put("folder_id", folderId).put("share", 1)).optString("url")
 
     /**
      * Freigabe-Einstellungen eines Ordners setzen: öffentlicher Link (optional mit Passwort, mind. 6 Zeichen)
      * und Freigaben für andere registrierte Nutzer. Liefert den Link (leer, wenn nicht öffentlich).
      */
-    suspend fun shareFolder(folderId: Long, public: Boolean, password: String?, users: List<UserShare>): String {
+    open suspend fun shareFolder(folderId: Long, public: Boolean, password: String?, users: List<UserShare>): String {
         val body = JSONObject().put("folder_id", folderId).put("share", if (public) 1 else 0)
         if (public && !password.isNullOrEmpty()) body.put("pass", password)
         val shares = JSONArray()
@@ -172,7 +172,7 @@ class FichierApi(private val apiKey: String) {
 
     // ---------- Dateien ----------
 
-    suspend fun fileInfo(url: String): FileInfo {
+    open suspend fun fileInfo(url: String): FileInfo {
         val o = post("file/info.cgi", JSONObject().put("url", url))
         return FileInfo(
             name = o.optString("filename"),
@@ -187,36 +187,36 @@ class FichierApi(private val apiKey: String) {
         )
     }
 
-    suspend fun renameFile(url: String, newName: String) {
+    open suspend fun renameFile(url: String, newName: String) {
         val entry = JSONObject().put("url", url).put("filename", newName)
         post("file/rename.cgi", JSONObject().put("urls", JSONArray().put(entry)))
     }
 
     /** Passwort setzen (mind. 6 Zeichen) oder mit leerem Text entfernen. */
-    suspend fun setPassword(urls: List<String>, password: String) {
+    open suspend fun setPassword(urls: List<String>, password: String) {
         post("file/chattr.cgi", JSONObject().put("urls", JSONArray(urls)).put("pass", password))
     }
 
-    suspend fun setDescription(urls: List<String>, description: String) {
+    open suspend fun setDescription(urls: List<String>, description: String) {
         post("file/chattr.cgi", JSONObject().put("urls", JSONArray(urls)).put("description", description))
     }
 
-    suspend fun moveFiles(urls: List<String>, destinationId: Long) {
+    open suspend fun moveFiles(urls: List<String>, destinationId: Long) {
         post("file/mv.cgi", JSONObject().put("urls", JSONArray(urls)).put("destination_folder_id", destinationId))
     }
 
-    suspend fun copyFiles(urls: List<String>, destinationId: Long) {
+    open suspend fun copyFiles(urls: List<String>, destinationId: Long) {
         post("file/cp.cgi", JSONObject().put("urls", JSONArray(urls)).put("folder_id", destinationId))
     }
 
-    suspend fun deleteFiles(urls: List<String>) {
+    open suspend fun deleteFiles(urls: List<String>) {
         val files = JSONArray()
         urls.forEach { files.put(JSONObject().put("url", it)) }
         post("file/rm.cgi", JSONObject().put("files", files))
     }
 
     /** Kurzlebiger Download-Link. [inline] = zum Abspielen im Player. */
-    suspend fun downloadToken(url: String, inline: Boolean = false): DownloadToken {
+    open suspend fun downloadToken(url: String, inline: Boolean = false): DownloadToken {
         val body = JSONObject().put("url", url)
         if (inline) body.put("inline", 1)
         val o = post("download/get_token.cgi", body)
@@ -225,23 +225,23 @@ class FichierApi(private val apiKey: String) {
 
     // ---------- Upload ----------
 
-    suspend fun uploadServer(): UploadServer {
+    open suspend fun uploadServer(): UploadServer {
         val o = request("upload/get_upload_server.cgi", null)
         return UploadServer(o.getString("url"), o.getString("id"))
     }
 
-    suspend fun remoteUpload(urls: List<String>, folderId: Long) {
+    open suspend fun remoteUpload(urls: List<String>, folderId: Long) {
         post("remote/request.cgi", JSONObject().put("urls", JSONArray(urls)).put("folder_id", folderId))
     }
 
-    suspend fun remoteUploads(): List<RemoteUploadRequest> =
+    open suspend fun remoteUploads(): List<RemoteUploadRequest> =
         request("remote/ls.cgi", null).optJSONArray("data").objects().map {
             RemoteUploadRequest(it.optLong("id"), it.optString("request_date"), it.optString("execution_date"))
         }
 
     // ---------- Konto ----------
 
-    suspend fun accountInfo(): AccountInfo {
+    open suspend fun accountInfo(): AccountInfo {
         val o = post("user/info.cgi", JSONObject())
         return AccountInfo(
             email = o.optString("email"),
@@ -263,15 +263,15 @@ class FichierApi(private val apiKey: String) {
     }
 
     /** CDN-Guthaben für eigene Downloads verwenden (an/aus). */
-    suspend fun setUseCdn(enabled: Boolean) {
+    open suspend fun setUseCdn(enabled: Boolean) {
         post("user/info.cgi", JSONObject().put("use_cdn", if (enabled) 1 else 0))
     }
 
     /** Prüft einen Gutschein und gibt die Server-Meldung zurück. */
-    suspend fun checkVoucher(code: String): String =
+    open suspend fun checkVoucher(code: String): String =
         post("vouchers/check.cgi", JSONObject().put("voucher", code)).optString("message")
 
-    suspend fun useVoucher(code: String, email: String?): String {
+    open suspend fun useVoucher(code: String, email: String?): String {
         val body = JSONObject().put("voucher", code)
         if (!email.isNullOrBlank()) body.put("user_email", email)
         return post("vouchers/use.cgi", body).optString("message")

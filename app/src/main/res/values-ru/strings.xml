@@ -310,4 +310,15 @@
     <string name="send_to_jd_sub">Через приложение MyJD в JDownloader на ПК</string>
     <string name="send_to_jd_folder_sub">Все файлы, включая подпапки, через приложение MyJD</string>
     <string name="msg_jd_no_files">Файлы не найдены</string>
+    <string name="developer_enabled">Параметры разработчика включены</string>
+    <string name="developer">Параметры разработчика</string>
+    <string name="demo_mode">Демо-режим</string>
+    <string name="demo_mode_sub">Примерные данные вместо вашего аккаунта – для скриншотов без личных данных</string>
+    <string name="demo_blocked">Недоступно в демо-режиме</string>
+    <string name="web_console">Сайт 1fichier</string>
+    <string name="web_console_sub">Статистика скачиваний и всё, чего нет в приложении (отдельный вход на сайт)</string>
+    <string name="web_console_hint">Войдите здесь на сайт 1fichier (отдельно от приложения). Статистика: выберите файл или папку в файловом менеджере.</string>
+    <string name="web_logout">Выйти с сайта</string>
+    <string name="download_stats">Статистика скачиваний</string>
+    <string name="download_stats_sub">Сколько раз и из каких стран (сайт 1fichier)</string>
 </resources>

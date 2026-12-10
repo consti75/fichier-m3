@@ -27,6 +27,8 @@ ein Redmi-Smartphone (Android 16, HyperOS 3) und ein Xiaomi Pad 6.
 - `backup/` – automatisches Sichern (WorkManager-Job, gemerkte Dateien in `backup_seen.json`)
 - `FichierDocumentsProvider.kt` – Dateien im Android-Dateiauswahl-Dialog anderer Apps (nur lesen,
   Proxy-Dateinummer mit Range-Anfragen, kein Vorab-Download)
+- `Demo.kt` – Demo-Modus (`DemoApi` mit Beispieldaten, Entwickler-Optionen: 7× auf Version tippen)
+- `ui/WebConsole.kt` – 1fichier-Webseite in der App (Download-Statistik; API hat dafür keinen Endpunkt)
 - `L.kt` – App-Sprache (LocaleManager) und `tr()` für Texte außerhalb von Compose
 
 ## Regeln
@@ -52,6 +54,9 @@ Seite in der App, alle anderen Links im Browser) und „Übersicht“ (Richtprei
 (`FichierDocumentsProvider`), „An JDownloader senden“ (Datei, Ordner samt Unterordnern, Auswahl) per
 Teilen an die MyJD-App `com.simonsturge.myjdownloader` bzw. offizielle `org.appwork.myjdandroid`,
 sonst Zwischenablage + Teilen-Auswahl.
+1.0: Download-Statistik über die Web-Konsole (`console/index.pl`, eigene Web-Anmeldung im WebView),
+Demo-Modus für Screenshots, neues Logo auch beim Anmelden, README Englisch (`README.md`) und
+Deutsch (`README.de.md`) mit Screenshots aus dem Demo-Modus (`docs/screenshots`), erster Release.
 0.4.2: Menüs von unten als eigenes `AppSheet` statt ModalBottomSheet (Tipps gingen weiter verloren).
 Hinweis: 1fichier.com ist aus der Claude-Umgebung nicht erreichbar, der Aufbau der Preisseite
 ist daher unbekannt; ein Zerlegen der Seite (Scraping) wäre erst mit ihrem HTML möglich.

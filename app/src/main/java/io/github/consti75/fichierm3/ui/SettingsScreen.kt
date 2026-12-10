@@ -1,5 +1,9 @@
 package io.github.consti75.fichierm3.ui
 
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import androidx.compose.material.icons.outlined.Science
+import androidx.compose.material.icons.outlined.QueryStats
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -107,6 +111,10 @@ private fun SettingsMain(model: MainViewModel, snackbar: SnackbarHostState, onOf
     var confirmLogout by remember { mutableStateOf(false) }
     var voucher by remember { mutableStateOf(false) }
     var language by remember { mutableStateOf(false) }
+    var webConsole by remember { mutableStateOf(false) }
+    var versionTaps by remember { mutableIntStateOf(0) }
+    val scope = rememberCoroutineScope()
+    val demo by model.demo.collectAsState()
 
     LaunchedEffect(Unit) { model.loadAccount() }
 
@@ -132,6 +140,7 @@ private fun SettingsMain(model: MainViewModel, snackbar: SnackbarHostState, onOf
                     ) { model.setUseCdn(it) }
                 }
                 ClickSetting(Icons.Outlined.Redeem, tr(R.string.voucher), tr(R.string.voucher_sub)) { voucher = true }
+                ClickSetting(Icons.Outlined.QueryStats, tr(R.string.web_console), tr(R.string.web_console_sub)) { webConsole = true }
 
                 Section(tr(R.string.backup))
                 ClickSetting(
@@ -192,11 +201,21 @@ private fun SettingsMain(model: MainViewModel, snackbar: SnackbarHostState, onOf
                 }
 
                 Section(tr(R.string.about))
-                ClickSetting(Icons.Outlined.Info, "Fichier M3 ${BuildConfig.VERSION_NAME}", tr(R.string.about_text)) {}
+                ClickSetting(Icons.Outlined.Info, "Fichier M3 ${BuildConfig.VERSION_NAME}", tr(R.string.about_text)) {
+                    // Wie bei Android: 7× tippen schaltet die Entwickler-Optionen frei.
+                    if (!model.developer && ++versionTaps >= 7) {
+                        model.enableDeveloper()
+                        scope.launch { snackbar.showSnackbar(tr(R.string.developer_enabled)) }
+                    }
+                }
                 ClickSetting(Icons.Outlined.Code, tr(R.string.source_code), "github.com/consti75/fichier-m3") {
                     runCatching {
                         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/consti75/fichier-m3")))
                     }
+                }
+                if (model.developer || demo) {
+                    Section(tr(R.string.developer))
+                    SwitchSetting(Icons.Outlined.Science, tr(R.string.demo_mode), tr(R.string.demo_mode_sub), demo) { model.setDemo(it) }
                 }
                 ClickSetting(Icons.AutoMirrored.Outlined.Logout, tr(R.string.logout), tr(R.string.logout_sub), destructive = true) {
                     confirmLogout = true
@@ -204,6 +223,8 @@ private fun SettingsMain(model: MainViewModel, snackbar: SnackbarHostState, onOf
             }
         }
     }
+
+    if (webConsole) WebConsoleDialog(hint = null, onDismiss = { webConsole = false })
 
     if (confirmLogout) {
         ConfirmDialog(

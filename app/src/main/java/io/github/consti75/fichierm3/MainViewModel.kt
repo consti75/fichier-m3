@@ -114,14 +114,40 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Demo-Modus (Beispieldaten für Screenshots) an/aus. */
+    val demo = session.demo
+    var developer by mutableStateOf(session.developer)
+        private set
+
+    fun enableDeveloper() {
+        session.developer = true
+        developer = true
+    }
+
+    fun setDemo(on: Boolean) {
+        loadJob?.cancel()
+        session.setDemo(on)
+        cache.clear()
+        account = null
+        accountError = null
+        accountLoadedAt = 0
+        remoteUploads = null
+        browser = BrowserState()
+        if (loggedIn) {
+            load()
+            loadAccount(force = true)
+        }
+    }
+
     fun logout() {
         loadJob?.cancel()
-        TransferKind.entries.forEach { transfers.pauseAll(it) }
+        if (!session.demo.value) TransferKind.entries.forEach { transfers.pauseAll(it) }
         session.logout()
         cache.clear()
         account = null
         remoteUploads = null
         browser = BrowserState()
+        if (loggedIn) load() // z. B. nach Ende des Demo-Modus wieder das eigene Konto
     }
 
     // ---------- Navigation ----------

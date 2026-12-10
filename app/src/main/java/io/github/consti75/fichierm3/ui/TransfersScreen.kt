@@ -73,7 +73,9 @@ import io.github.consti75.fichierm3.tr
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TransfersScreen(model: MainViewModel, snackbar: SnackbarHostState) {
-    val all by model.transfers.store.items.collectAsState()
+    val real by model.transfers.store.items.collectAsState()
+    val demo by model.demo.collectAsState()
+    val all = if (demo) io.github.consti75.fichierm3.Demo.transfers else real
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val kind = if (tab == 1) TransferKind.UPLOAD else TransferKind.DOWNLOAD
     val items = all.filter { it.kind == kind }.sortedWith(

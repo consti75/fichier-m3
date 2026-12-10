@@ -310,4 +310,15 @@
     <string name="send_to_jd_sub">MyJD uygulamasıyla bilgisayardaki JDownloader’a</string>
     <string name="send_to_jd_folder_sub">Alt klasörler dahil tüm dosyalar, MyJD uygulamasıyla</string>
     <string name="msg_jd_no_files">Dosya bulunamadı</string>
+    <string name="developer_enabled">Geliştirici seçenekleri açıldı</string>
+    <string name="developer">Geliştirici seçenekleri</string>
+    <string name="demo_mode">Demo modu</string>
+    <string name="demo_mode_sub">Hesabın yerine örnek veriler – kişisel veri içermeyen ekran görüntüleri için</string>
+    <string name="demo_blocked">Demo modunda mümkün değil</string>
+    <string name="web_console">1fichier web sitesi</string>
+    <string name="web_console_sub">İndirme istatistikleri ve uygulamanın yapamadığı her şey (ayrı web girişi)</string>
+    <string name="web_console_hint">Burada 1fichier web sitesine giriş yap (uygulamadan ayrı). İstatistik: dosya yöneticisinde dosyayı veya klasörü seç.</string>
+    <string name="web_logout">Web sitesinden çıkış yap</string>
+    <string name="download_stats">İndirme istatistikleri</string>
+    <string name="download_stats_sub">Kaç kez ve hangi ülkelerden (1fichier web sitesi)</string>
 </resources>

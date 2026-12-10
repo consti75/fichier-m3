@@ -311,4 +311,15 @@
     <string name="send_to_jd_sub">Via the MyJD app to JDownloader on your PC</string>
     <string name="send_to_jd_folder_sub">All files, including subfolders, via the MyJD app</string>
     <string name="msg_jd_no_files">No files found</string>
+    <string name="developer_enabled">Developer options enabled</string>
+    <string name="developer">Developer options</string>
+    <string name="demo_mode">Demo mode</string>
+    <string name="demo_mode_sub">Sample data instead of your account – for screenshots without personal data</string>
+    <string name="demo_blocked">Not possible in demo mode</string>
+    <string name="web_console">1fichier website</string>
+    <string name="web_console_sub">Download statistics and everything the app can’t do (separate website login)</string>
+    <string name="web_console_hint">Log in to the 1fichier website here (separate from the app). Statistics: select the file or folder in the file manager.</string>
+    <string name="web_logout">Log out of website</string>
+    <string name="download_stats">Download statistics</string>
+    <string name="download_stats_sub">How often and from which countries (1fichier website)</string>
 </resources>

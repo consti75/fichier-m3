@@ -1,5 +1,9 @@
 package io.github.consti75.fichierm3.ui
 
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.material.icons.outlined.Science
+import androidx.compose.material.icons.outlined.QueryStats
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.runtime.SideEffect
@@ -161,6 +165,7 @@ private sealed interface BrowserDialog {
     data class Password(val files: List<RemoteFile>) : BrowserDialog
     data class Description(val file: RemoteFile, val text: String) : BrowserDialog
     data class ShareFolder(val folder: RemoteFolder) : BrowserDialog
+    data class WebStats(val hint: String) : BrowserDialog
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
@@ -483,6 +488,7 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
             onDismiss = { dialog = null },
             onDownload = { dialog = null; model.download(listOf(d.file)) },
             onJd = { dialog = null; sendToJDownloader(context, listOf(d.file.url)) },
+            onStats = { dialog = BrowserDialog.WebStats(d.file.name) },
             onPlay = { dialog = null; model.play(d.file, ::startIntent) },
             onShare = { dialog = null; shareText(context, d.file.name, d.file.url) },
             onCopyLink = { dialog = null; copyLink(d.file.url) },
@@ -500,6 +506,7 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
             onDismiss = { dialog = null },
             onOpen = { dialog = null; model.open(d.folder) },
             onJd = { dialog = null; model.collectLinks(listOf(Entry.Folder(d.folder))) { sendToJDownloader(context, it) } },
+            onStats = { dialog = BrowserDialog.WebStats(d.folder.name) },
             onShare = {
                 dialog = null
                 model.shareFolder(d.folder) { link -> shareText(context, d.folder.name, link) }
@@ -509,6 +516,7 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
             onMove = { dialog = BrowserDialog.Move(listOf(Entry.Folder(d.folder))) },
             onDelete = { dialog = BrowserDialog.Delete(listOf(Entry.Folder(d.folder))) },
         )
+        is BrowserDialog.WebStats -> WebConsoleDialog(hint = d.hint, onDismiss = { dialog = null })
         is BrowserDialog.Details -> DetailsDialog(d.info, onDismiss = { dialog = null }, onCopy = { copyLink(it) })
         is BrowserDialog.Password -> PasswordDialog(
             name = if (d.files.size == 1) d.files[0].name else tr(R.string.n_files, d.files.size),
@@ -796,6 +804,7 @@ private fun FileSheet(
     onDismiss: () -> Unit,
     onDownload: () -> Unit,
     onJd: () -> Unit,
+    onStats: () -> Unit,
     onPlay: () -> Unit,
     onShare: () -> Unit,
     onCopyLink: () -> Unit,
@@ -824,6 +833,7 @@ private fun FileSheet(
             SheetAction(Icons.Outlined.Share, tr(R.string.share_link), null, onShare)
             SheetAction(Icons.Outlined.Link, tr(R.string.copy_link), null, onCopyLink)
             SheetAction(Icons.Outlined.Info, tr(R.string.details), null, onDetails)
+            SheetAction(Icons.Outlined.QueryStats, tr(R.string.download_stats), tr(R.string.download_stats_sub), onStats)
             if (!readOnly) {
                 SheetAction(Icons.Outlined.DriveFileRenameOutline, tr(R.string.rename), null, onRename)
                 SheetAction(Icons.AutoMirrored.Outlined.DriveFileMove, tr(R.string.move), null, onMove)
@@ -848,6 +858,7 @@ private fun FolderSheet(
     onDismiss: () -> Unit,
     onOpen: () -> Unit,
     onJd: () -> Unit,
+    onStats: () -> Unit,
     onShare: () -> Unit,
     onShareSettings: () -> Unit,
     onRename: () -> Unit,
@@ -864,6 +875,7 @@ private fun FolderSheet(
             HorizontalDivider(Modifier.padding(vertical = 4.dp))
             SheetAction(Icons.Outlined.Folder, tr(R.string.open), null, onOpen)
             SheetAction(Icons.AutoMirrored.Outlined.Send, tr(R.string.send_to_jd), tr(R.string.send_to_jd_folder_sub), onJd)
+            SheetAction(Icons.Outlined.QueryStats, tr(R.string.download_stats), tr(R.string.download_stats_sub), onStats)
             if (!readOnly) {
                 SheetAction(Icons.Outlined.Share, tr(R.string.share_folder_quick), tr(R.string.share_folder_quick_sub), onShare)
                 SheetAction(Icons.Outlined.ManageAccounts, tr(R.string.share_settings), tr(R.string.share_settings_sub), onShareSettings)

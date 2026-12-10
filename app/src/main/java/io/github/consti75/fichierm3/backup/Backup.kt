@@ -130,7 +130,7 @@ class Backup private constructor(private val context: Context) {
     /** Eine Prüfung: neue Dateien finden und als Uploads einreihen. Gibt die Anzahl zurück. */
     suspend fun check(): Int = withContext(Dispatchers.IO) {
         val c = _config.value
-        if (!c.enabled || Session.get(context).api.value == null) return@withContext 0
+        if (!c.enabled || Session.get(context).api.value == null || Session.get(context).demo.value) return@withContext 0
         val seen = loadSeen()
         val manager = TransferManager.get(context)
         var found = 0

@@ -310,4 +310,15 @@
     <string name="send_to_jd_sub">Via de MyJD-app naar JDownloader op je pc</string>
     <string name="send_to_jd_folder_sub">Alle bestanden inclusief submappen via de MyJD-app</string>
     <string name="msg_jd_no_files">Geen bestanden gevonden</string>
+    <string name="developer_enabled">Ontwikkelaarsopties ingeschakeld</string>
+    <string name="developer">Ontwikkelaarsopties</string>
+    <string name="demo_mode">Demomodus</string>
+    <string name="demo_mode_sub">Voorbeeldgegevens in plaats van je account – voor screenshots zonder persoonlijke gegevens</string>
+    <string name="demo_blocked">Niet mogelijk in demomodus</string>
+    <string name="web_console">1fichier-website</string>
+    <string name="web_console_sub">Downloadstatistieken en alles wat de app niet kan (aparte webaanmelding)</string>
+    <string name="web_console_hint">Meld je hier aan op de 1fichier-website (los van de app). Statistieken: selecteer het bestand of de map in het bestandsbeheer.</string>
+    <string name="web_logout">Afmelden van website</string>
+    <string name="download_stats">Downloadstatistieken</string>
+    <string name="download_stats_sub">Hoe vaak en uit welke landen (1fichier-website)</string>
 </resources>

@@ -310,4 +310,15 @@
     <string name="send_to_jd_sub">MyJDアプリ経由でPCのJDownloaderへ</string>
     <string name="send_to_jd_folder_sub">サブフォルダを含むすべてのファイルをMyJDアプリ経由で</string>
     <string name="msg_jd_no_files">ファイルが見つかりません</string>
+    <string name="developer_enabled">開発者向けオプションを有効にしました</string>
+    <string name="developer">開発者向けオプション</string>
+    <string name="demo_mode">デモモード</string>
+    <string name="demo_mode_sub">アカウントの代わりにサンプルデータを表示（個人情報なしのスクリーンショット用）</string>
+    <string name="demo_blocked">デモモードではできません</string>
+    <string name="web_console">1fichier ウェブサイト</string>
+    <string name="web_console_sub">ダウンロード統計やアプリでできないこと（ウェブは別ログイン）</string>
+    <string name="web_console_hint">ここで 1fichier のウェブサイトにログインします（アプリとは別）。統計：ファイルマネージャーでファイルまたはフォルダを選択。</string>
+    <string name="web_logout">ウェブサイトからログアウト</string>
+    <string name="download_stats">ダウンロード統計</string>
+    <string name="download_stats_sub">回数と国別（1fichier ウェブサイト）</string>
 </resources>

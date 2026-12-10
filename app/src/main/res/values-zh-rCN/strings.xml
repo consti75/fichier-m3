@@ -310,4 +310,15 @@
     <string name="send_to_jd_sub">通过 MyJD 应用发送到电脑上的 JDownloader</string>
     <string name="send_to_jd_folder_sub">通过 MyJD 应用发送所有文件（含子文件夹）</string>
     <string name="msg_jd_no_files">未找到文件</string>
+    <string name="developer_enabled">已启用开发者选项</string>
+    <string name="developer">开发者选项</string>
+    <string name="demo_mode">演示模式</string>
+    <string name="demo_mode_sub">用示例数据代替你的账户——用于不含个人数据的截图</string>
+    <string name="demo_blocked">演示模式下无法执行</string>
+    <string name="web_console">1fichier 网站</string>
+    <string name="web_console_sub">下载统计以及应用无法完成的功能（网站需单独登录）</string>
+    <string name="web_console_hint">在此登录 1fichier 网站（与应用分开）。统计：在文件管理器中选择文件或文件夹。</string>
+    <string name="web_logout">退出网站登录</string>
+    <string name="download_stats">下载统计</string>
+    <string name="download_stats_sub">下载次数及来源国家（1fichier 网站）</string>
 </resources>
