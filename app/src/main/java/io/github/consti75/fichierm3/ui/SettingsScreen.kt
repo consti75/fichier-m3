@@ -3,7 +3,6 @@ package io.github.consti75.fichierm3.ui
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.material.icons.outlined.Science
-import androidx.compose.material.icons.outlined.QueryStats
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -111,7 +110,6 @@ private fun SettingsMain(model: MainViewModel, snackbar: SnackbarHostState, onOf
     var confirmLogout by remember { mutableStateOf(false) }
     var voucher by remember { mutableStateOf(false) }
     var language by remember { mutableStateOf(false) }
-    var webConsole by remember { mutableStateOf(false) }
     var versionTaps by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
     val demo by model.demo.collectAsState()
@@ -140,7 +138,6 @@ private fun SettingsMain(model: MainViewModel, snackbar: SnackbarHostState, onOf
                     ) { model.setUseCdn(it) }
                 }
                 ClickSetting(Icons.Outlined.Redeem, tr(R.string.voucher), tr(R.string.voucher_sub)) { voucher = true }
-                ClickSetting(Icons.Outlined.QueryStats, tr(R.string.web_console), tr(R.string.web_console_sub)) { webConsole = true }
 
                 Section(tr(R.string.backup))
                 ClickSetting(
@@ -223,8 +220,6 @@ private fun SettingsMain(model: MainViewModel, snackbar: SnackbarHostState, onOf
             }
         }
     }
-
-    if (webConsole) WebConsoleDialog(hint = null, onDismiss = { webConsole = false })
 
     if (confirmLogout) {
         ConfirmDialog(

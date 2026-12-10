@@ -8,7 +8,7 @@ Die Datei `fichier-m3-….apk` unten herunterladen und auf dem Handy öffnen (ab
 ### Highlights
 - Browse, upload, download (pause/resume), move, copy, rename, delete · Durchsuchen, Hoch-/Herunterladen, Verwalten
 - File passwords, descriptions, folder sharing · Datei-Passwörter, Beschreibungen, Ordnerfreigaben
-- Download statistics via the 1fichier website in the app · Download-Statistik über die 1fichier-Webseite in der App
+- Download statistics per country for files and folders (native view) · Download-Statistik pro Land für Dateien und Ordner (eigene Ansicht)
 - 1fichier files in Android's file picker · 1fichier-Dateien im Android-Dateiauswahl-Dialog
 - Send files and folders to JDownloader (MyJD app) · Dateien und Ordner an JDownloader senden
 - Automatic backup of chosen folders · Automatisches Sichern gewählter Ordner

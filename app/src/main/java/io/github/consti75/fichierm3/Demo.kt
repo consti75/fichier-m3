@@ -122,6 +122,16 @@ object Demo {
         15L to Listing(15, "Team share", emptyList(), listOf(file("Team video.mp4", 1_200 * MB, "2026-11-11 11:11:00", "video/mp4"))),
     )
 
+    val stats = listOf(
+        io.github.consti75.fichierm3.stats.CountryCount("FR", 812),
+        io.github.consti75.fichierm3.stats.CountryCount("DE", 240),
+        io.github.consti75.fichierm3.stats.CountryCount("US", 133),
+        io.github.consti75.fichierm3.stats.CountryCount("BE", 77),
+        io.github.consti75.fichierm3.stats.CountryCount("CA", 41),
+        io.github.consti75.fichierm3.stats.CountryCount("CH", 22),
+        io.github.consti75.fichierm3.stats.CountryCount("ES", 9),
+    )
+
     val transfers: List<Transfer> = listOf(
         Transfer("d1", TransferKind.DOWNLOAD, "Mountains 4K.mkv", 21 * GB, done = 13 * GB, status = TransferStatus.RUNNING, speed = 38 * MB),
         Transfer("d2", TransferKind.DOWNLOAD, "Birthday party.mp4", 2_400 * MB, status = TransferStatus.QUEUED),

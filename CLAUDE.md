@@ -31,7 +31,11 @@ ein Redmi-Smartphone (Android 16, HyperOS 3) und ein Xiaomi Pad 6.
 - `FichierDocumentsProvider.kt` – Dateien im Android-Dateiauswahl-Dialog anderer Apps (nur lesen,
   Proxy-Dateinummer mit Range-Anfragen, kein Vorab-Download)
 - `Demo.kt` – Demo-Modus (`DemoApi` mit Beispieldaten, Entwickler-Optionen: 7× auf Version tippen)
-- `ui/WebConsole.kt` – 1fichier-Webseite in der App (Download-Statistik; API hat dafür keinen Endpunkt)
+- `stats/WebStats.kt` – Download-Statistik: lädt die Web-Konsole (`console/index.pl`) unsichtbar in einem
+  WebView, meldet per JavaScript an (Passwort wird nicht gespeichert, nur Cookies), liest Länder/Zahlen
+  (Tabellen oder Diagramm-Skripte); API hat dafür keinen Endpunkt. `diagnostics()` liefert anonymisierten
+  Seitenaufbau, falls das Auslesen scheitert (Menü „Diagnose senden“)
+- `ui/StatsScreen.kt` – native Statistik-Ansicht (Gesamt, meiste/wenigste, Balken pro Land)
 - `L.kt` – App-Sprache (LocaleManager) und `tr()` für Texte außerhalb von Compose
 
 ## Regeln
@@ -60,6 +64,9 @@ sonst Zwischenablage + Teilen-Auswahl.
 1.0: Download-Statistik über die Web-Konsole (`console/index.pl`, eigene Web-Anmeldung im WebView),
 Demo-Modus für Screenshots, neues Logo auch beim Anmelden, README Englisch (`README.md`) und
 Deutsch (`README.de.md`) mit Screenshots aus dem Demo-Modus (`docs/screenshots`), erster Release.
+1.1: sichtbare Web-Konsole entfernt (Besitzer will keine Webseite in der App), Statistik jetzt nativ
+(`StatsScreen.kt`) für Dateien und Ordner (max. 25 Dateien, nacheinander). Aufbau der echten
+Statistik-Seite unbekannt: bei Fehlern Diagnose-Text vom Besitzer auswerten.
 0.4.2: Menüs von unten als eigenes `AppSheet` statt ModalBottomSheet (Tipps gingen weiter verloren).
 Hinweis: 1fichier.com ist aus der Claude-Umgebung nicht erreichbar, der Aufbau der Preisseite
 ist daher unbekannt; ein Zerlegen der Seite (Scraping) wäre erst mit ihrem HTML möglich.

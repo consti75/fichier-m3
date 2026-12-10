@@ -43,8 +43,9 @@ Android 8.0 or newer.
 - Share folders: public link (optionally with password), sharing with other 1fichier users
   (read only, write access, hide links)
 - Stream videos and music in an external player (e.g. VLC)
-- **Download statistics** (how often, from which countries) via the 1fichier website inside the app –
-  the API itself offers no statistics
+- **Download statistics** for files and whole folders: total downloads and a bar chart per country
+  (most/fewest). The app reads them invisibly from the 1fichier website (the API offers no
+  statistics); you only see a native screen and, the first time, a small sign-in form
 - **Android file picker**: choose 1fichier files directly in other apps' “Attach file” dialogs,
   streamed on demand without downloading the whole file first
 - **Send to JDownloader**: files, whole folders (including subfolders) or a selection go to
@@ -76,6 +77,7 @@ Android 8.0 or newer.
 <img src="docs/screenshots/folder.png" width="200">
 <img src="docs/screenshots/offers.png" width="200">
 <img src="docs/screenshots/backup.png" width="200">
+<img src="docs/screenshots/stats.png" width="200">
 </p>
 <img src="docs/screenshots/tablet.png" width="820">
 

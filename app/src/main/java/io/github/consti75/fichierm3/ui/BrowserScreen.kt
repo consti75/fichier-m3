@@ -165,7 +165,7 @@ private sealed interface BrowserDialog {
     data class Password(val files: List<RemoteFile>) : BrowserDialog
     data class Description(val file: RemoteFile, val text: String) : BrowserDialog
     data class ShareFolder(val folder: RemoteFolder) : BrowserDialog
-    data class WebStats(val hint: String) : BrowserDialog
+    data class Stats(val title: String, val files: List<RemoteFile>) : BrowserDialog
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
@@ -488,7 +488,7 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
             onDismiss = { dialog = null },
             onDownload = { dialog = null; model.download(listOf(d.file)) },
             onJd = { dialog = null; sendToJDownloader(context, listOf(d.file.url)) },
-            onStats = { dialog = BrowserDialog.WebStats(d.file.name) },
+            onStats = { dialog = BrowserDialog.Stats(d.file.name, listOf(d.file)) },
             onPlay = { dialog = null; model.play(d.file, ::startIntent) },
             onShare = { dialog = null; shareText(context, d.file.name, d.file.url) },
             onCopyLink = { dialog = null; copyLink(d.file.url) },
@@ -506,7 +506,7 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
             onDismiss = { dialog = null },
             onOpen = { dialog = null; model.open(d.folder) },
             onJd = { dialog = null; model.collectLinks(listOf(Entry.Folder(d.folder))) { sendToJDownloader(context, it) } },
-            onStats = { dialog = BrowserDialog.WebStats(d.folder.name) },
+            onStats = { dialog = null; model.collectFiles(listOf(Entry.Folder(d.folder))) { dialog = BrowserDialog.Stats(d.folder.name, it) } },
             onShare = {
                 dialog = null
                 model.shareFolder(d.folder) { link -> shareText(context, d.folder.name, link) }
@@ -516,7 +516,7 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
             onMove = { dialog = BrowserDialog.Move(listOf(Entry.Folder(d.folder))) },
             onDelete = { dialog = BrowserDialog.Delete(listOf(Entry.Folder(d.folder))) },
         )
-        is BrowserDialog.WebStats -> WebConsoleDialog(hint = d.hint, onDismiss = { dialog = null })
+        is BrowserDialog.Stats -> StatsDialog(d.title, d.files, onDismiss = { dialog = null })
         is BrowserDialog.Details -> DetailsDialog(d.info, onDismiss = { dialog = null }, onCopy = { copyLink(it) })
         is BrowserDialog.Password -> PasswordDialog(
             name = if (d.files.size == 1) d.files[0].name else tr(R.string.n_files, d.files.size),

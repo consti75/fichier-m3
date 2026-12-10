@@ -42,8 +42,9 @@ Version installieren (alle Versionen haben denselben Signaturschlüssel). Ab And
 - Ordner freigeben: öffentlicher Link (optional mit Passwort), Freigabe für andere 1fichier-Nutzer
   (nur lesen, darf ändern, Links verbergen)
 - Videos und Musik direkt im externen Player streamen (z. B. VLC)
-- **Download-Statistik** (wie oft, aus welchen Ländern) über die 1fichier-Webseite in der App –
-  die API selbst bietet keine Statistik
+- **Download-Statistik** für Dateien und ganze Ordner: Downloads gesamt und Balken pro Land
+  (meiste/wenigste). Die App liest sie unsichtbar von der 1fichier-Webseite (die API bietet keine
+  Statistik); zu sehen ist nur eine eigene Ansicht und beim ersten Mal ein kleines Anmeldeformular
 - **Android-Dateiauswahl**: 1fichier-Dateien direkt im „Datei anhängen“-Dialog anderer Apps wählen,
   gelesen wird nur, was gebraucht wird, ohne Vorab-Download
 - **An JDownloader senden**: Dateien, ganze Ordner (samt Unterordnern) oder eine Auswahl gehen über
@@ -75,6 +76,7 @@ Version installieren (alle Versionen haben denselben Signaturschlüssel). Ab And
 <img src="docs/screenshots/folder.png" width="200">
 <img src="docs/screenshots/offers.png" width="200">
 <img src="docs/screenshots/backup.png" width="200">
+<img src="docs/screenshots/stats.png" width="200">
 </p>
 <img src="docs/screenshots/tablet.png" width="820">
 
