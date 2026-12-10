@@ -70,10 +70,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         private set
 
     var browser by mutableStateOf(BrowserState())
+        private set
 
     /** Zählt hoch, wenn „Dateien“ nochmal angetippt wird (Suche schließen usw.). */
     var homeTick by mutableIntStateOf(0)
-        private set
         private set
     var busy by mutableStateOf(false)
         private set

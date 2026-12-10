@@ -280,16 +280,18 @@ fun GlassBackdrop(modifier: Modifier = Modifier, content: @Composable BoxScope.(
             .background(MaterialTheme.colorScheme.background)
             .drawWithContent {
                 val r = size.maxDimension * 0.65f
-                drawCircle(
-                    Brush.radialGradient(listOf(primary, Color.Transparent), center = Offset(0f, 0f), radius = r),
-                    radius = r,
-                    center = Offset(0f, 0f),
-                )
-                drawCircle(
-                    Brush.radialGradient(listOf(tertiary, Color.Transparent), center = Offset(size.width, size.height), radius = r),
-                    radius = r,
-                    center = Offset(size.width, size.height),
-                )
+                if (r > 1f) {
+                    drawCircle(
+                        Brush.radialGradient(listOf(primary, Color.Transparent), center = Offset(0f, 0f), radius = r),
+                        radius = r,
+                        center = Offset(0f, 0f),
+                    )
+                    drawCircle(
+                        Brush.radialGradient(listOf(tertiary, Color.Transparent), center = Offset(size.width, size.height), radius = r),
+                        radius = r,
+                        center = Offset(size.width, size.height),
+                    )
+                }
                 drawContent()
             },
         content = content,
