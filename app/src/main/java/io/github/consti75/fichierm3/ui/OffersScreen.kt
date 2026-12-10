@@ -127,8 +127,7 @@ fun OffersScreen(model: MainViewModel, snackbar: SnackbarHostState, onBack: () -
                                     menu = false
                                     val e = engine ?: return@DropdownMenuItem
                                     scope.launch {
-                                        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, e.diagnostics())
-                                        runCatching { context.startActivity(Intent.createChooser(send, tr(R.string.stats_diag))) }
+                                        shareDiagnostics(context, "fichier-m3-prices", e.diagnostics())
                                     }
                                 },
                             )

@@ -1,6 +1,5 @@
 package io.github.consti75.fichierm3.ui
 
-import android.content.Intent
 import android.webkit.WebView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -125,9 +124,7 @@ fun StatsDialog(title: String, files: List<StatsFile>, onDismiss: () -> Unit) {
     fun shareDiagnostics() {
         val e = engine ?: return
         scope.launch {
-            val text = e.diagnostics()
-            val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
-            runCatching { context.startActivity(Intent.createChooser(send, tr(R.string.stats_diag))) }
+            shareDiagnostics(context, "fichier-m3-stats", e.diagnostics())
         }
     }
 
@@ -196,7 +193,7 @@ fun StatsDialog(title: String, files: List<StatsFile>, onDismiss: () -> Unit) {
                                 }
                             }
                             is StatsUi.Result -> ResultView(s)
-                            is StatsUi.Failed -> FailedView(onRetry = { attempt++ }, onDiagnostics = ::shareDiagnostics)
+                            is StatsUi.Failed -> FailedView(s.reason, onRetry = { attempt++ }, onDiagnostics = ::shareDiagnostics)
                         }
                     }
                 }
@@ -266,9 +263,10 @@ private fun CodeView(error: String?, onCode: (String) -> Unit) {
 }
 
 @Composable
-private fun FailedView(onRetry: () -> Unit, onDiagnostics: () -> Unit) {
+private fun FailedView(reason: String, onRetry: () -> Unit, onDiagnostics: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text(tr(R.string.stats_failed), style = MaterialTheme.typography.bodyLarge)
+        if (reason.isNotBlank()) Text("($reason)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(tr(R.string.stats_diag_text), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Button(onClick = onDiagnostics, modifier = Modifier.fillMaxWidth()) {
             Icon(Icons.Outlined.BugReport, null, Modifier.size(18.dp))

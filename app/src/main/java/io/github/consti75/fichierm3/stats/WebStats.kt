@@ -1,6 +1,7 @@
 package io.github.consti75.fichierm3.stats
 
 import android.annotation.SuppressLint
+import io.github.consti75.fichierm3.BuildConfig
 import android.webkit.CookieManager
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -38,6 +39,8 @@ class WebStats(private val web: WebView) {
 
     private var pageLoaded: CompletableDeferred<String>? = null
     private var infoOutline = ""
+    private var filesRaw = ""
+    private var infoRaw = ""
     private val log = StringBuilder()
 
     init {
@@ -65,6 +68,7 @@ class WebStats(private val web: WebView) {
      */
     suspend fun stats(files: List<StatsFile>, progress: (done: Int, of: Int) -> Unit = { _, _ -> }): Outcome {
         val wanted = files.mapNotNull { f -> codeOf(f.url)?.let { it to f.dirId } }.toMap()
+        val names = files.mapNotNull { f -> codeOf(f.url)?.let { it to f.name } }.toMap()
         if (wanted.isEmpty()) return Outcome.Failed("no code")
         note("files ${wanted.size} in ${wanted.values.toSet().size} folders")
 
@@ -76,25 +80,43 @@ class WebStats(private val web: WebView) {
         val dirs = wanted.values.toSet().toList()
         val steps = dirs.size + (wanted.size + INFO_CHUNK - 1) / INFO_CHUNK
         var step = 0
-        for (dir in dirs) {
-            progress(step++, steps)
+
+        /** Eine Dateiliste holen und die gesuchten Dateien (Code im Element oder gleicher Name) merken. */
+        suspend fun list(dir: Long, search: String, codes: Collection<String>): Boolean {
             delay(PAUSE)
-            val o = runCatching { JSONObject(js(LIST_JS.replace("@DIR@", dir.toString()))) }.getOrNull()
-            if (o == null) { note("files.pl $dir: no result"); continue }
-            if (o.optBoolean("login")) return Outcome.NeedLogin
+            val script = LIST_JS.replace("@DIR@", dir.toString()).replace("@SEARCH@", JSONObject.quote(search))
+                .replace("@CODES@", JSONArray(codes.toList()).toString())
+            val o = runCatching { JSONObject(js(script)) }.getOrNull()
+            if (o == null) { note("files.pl: no result"); return true }
+            if (o.optBoolean("login")) return false
+            if (filesRaw.isEmpty()) filesRaw = o.optString("raw")
             val items = o.optJSONArray("items") ?: JSONArray()
-            note("files.pl dir=${if (dir == 0L) "0" else "n"} status ${o.optInt("status")} len ${o.optInt("len")} items ${items.length()}")
-            val codes = wanted.filterValues { it == dir }.keys
+            note("files.pl dir=${if (dir == 0L) "0" else "n"} search=${search.isNotEmpty()} status ${o.optInt("status")} len ${o.optInt("len")} items ${items.length()}")
+            val byName = codes.associateBy { names[it]?.trim().orEmpty() }
             for (i in 0 until items.length()) {
                 val it = items.optJSONArray(i) ?: continue
                 val rel = it.optString(0)
-                val code = codes.firstOrNull { c -> rel == c || rel.endsWith("_$c") } ?: continue
+                val code = it.optString(3).takeIf { c -> c.isNotEmpty() && c in codes }
+                    ?: codes.firstOrNull { c -> rel == c || rel.endsWith("_$c") }
+                    ?: byName[it.optString(2).trim()]?.takeIf { _ -> it.optString(2).isNotBlank() }
+                    ?: continue
+                if (rel.isEmpty() || code in rels) continue
                 rels[code] = rel
                 if (rels.size == 1) note("rel shape ${rel.replace(code, "<code>").replace(Regex("\\d"), "9")} class ${it.optString(1)}")
             }
+            return true
+        }
+
+        for (dir in dirs) {
+            progress(step++, steps)
+            if (!list(dir, "", wanted.filterValues { it == dir }.keys)) return Outcome.NeedLogin
+        }
+        // Nicht gefunden (z. B. andere Ordner-Nummer in der Konsole): nach dem Namen suchen.
+        wanted.keys.filter { it !in rels && !names[it].isNullOrBlank() }.take(3).forEach { code ->
+            if (!list(0, names[code].orEmpty(), listOf(code))) return Outcome.NeedLogin
         }
         val missing = wanted.size - rels.size
-        if (rels.isEmpty()) return Outcome.Failed("files not found in console")
+        if (rels.isEmpty()) return Outcome.Failed("files not found in console list")
 
         // 2. Downloads der Dateien (info.pl, mehrere Dateien pro Anfrage)
         val result = HashMap<String, FileInfo>()
@@ -107,10 +129,11 @@ class WebStats(private val web: WebView) {
             val rows = o.optJSONArray("rows") ?: JSONArray()
             note("info.pl status ${o.optInt("status")} len ${o.optInt("len")} rows ${rows.length()}")
             if (infoOutline.isEmpty()) infoOutline = outline(rows, chunk.map { it.key })
+            if (infoRaw.isEmpty()) infoRaw = o.optString("raw")
             result.putAll(parseInfo(rows, chunk.map { it.key }.toSet()))
         }
         progress(steps, steps)
-        if (result.isEmpty()) return Outcome.Failed("no statistics found")
+        if (result.isEmpty()) return Outcome.Failed("no statistics in info.pl")
 
         val countries = HashMap<String, Long>()
         result.values.forEach { f -> f.countries.forEach { (c, n) -> countries.merge(c, n, Long::plus) } }
@@ -231,11 +254,12 @@ class WebStats(private val web: WebView) {
     /** Seitenaufbau für die Fehlersuche, ohne Eingabewerte; E-Mails und IPs werden entfernt. */
     suspend fun diagnostics(): String {
         val raw = runCatching { js(DIAG_JS) }.getOrDefault("")
-        val text = "Fichier M3 stats diagnostics\n--- log ---\n$log--- info.pl ---\n$infoOutline--- page ---\n$raw"
+        val text = "Fichier M3 ${BuildConfig.VERSION_NAME} stats diagnostics\n--- log ---\n$log--- info.pl outline ---\n$infoOutline" +
+            "--- files.pl raw ---\n$filesRaw\n--- info.pl raw ---\n$infoRaw\n--- page ---\n$raw"
         return text
             .replace(Regex("""[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"""), "<email>")
             .replace(Regex("""\b\d{1,3}(\.\d{1,3}){3}\b"""), "<ip>")
-            .take(60_000)
+            .take(200_000)
     }
 
     private fun note(s: String) {
@@ -281,18 +305,22 @@ class WebStats(private val web: WebView) {
         private const val INFO_CHUNK = 100
 
         private val LIST_JS = """
-            (function(dir){
+            (function(dir, search, codes){
               var x = new XMLHttpRequest();
-              x.open('GET', '/console/files.pl?dir_id=' + dir + '&oby=0&search=', false);
+              x.open('GET', '/console/files.pl?dir_id=' + dir + '&oby=0&search=' + encodeURIComponent(search), false);
               x.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
               x.send();
               var html = x.responseText || '';
               var d = new DOMParser().parseFromString(html, 'text/html');
-              var items = Array.prototype.slice.call(d.querySelectorAll('li[rel]')).map(function(li){
-                return [li.getAttribute('rel'), li.className];
+              var items = Array.prototype.slice.call(d.querySelectorAll('li[rel],tr[rel],div[rel],[data-id],[data-rel]')).map(function(li){
+                var outer = li.outerHTML, found = '';
+                codes.forEach(function(c){ if (!found && outer.indexOf(c) >= 0) found = c; });
+                var n = li.querySelector('.dF') || li;
+                return [li.getAttribute('rel') || li.getAttribute('data-rel') || li.getAttribute('data-id') || '', li.className, (n.textContent || '').trim(), found];
               });
-              return JSON.stringify({status: x.status, len: html.length, items: items, login: !!d.querySelector('input[type="password"]')});
-            })(@DIR@)
+              return JSON.stringify({status: x.status, len: html.length, items: items, raw: html.replace(/\s+/g, ' ').slice(0, 15000),
+                login: !!d.querySelector('input[type="password"]')});
+            })(@DIR@, @SEARCH@, @CODES@)
         """
 
         private val INFO_JS = """
@@ -316,7 +344,7 @@ class WebStats(private val web: WebView) {
               var rows = Array.prototype.slice.call(d.querySelectorAll('tr')).map(function(tr){
                 return {c: tr.className || '', cells: Array.prototype.slice.call(tr.cells).map(cell)};
               });
-              return JSON.stringify({status: x.status, len: html.length, rows: rows});
+              return JSON.stringify({status: x.status, len: html.length, rows: rows, raw: html.replace(/\s+/g, ' ').slice(0, 40000)});
             })(@RELS@)
         """
 
@@ -409,7 +437,7 @@ private fun number(text: String): Long? {
 }
 
 /** Datei für die Statistik: Link und Ordner-Nummer (0 = Hauptordner), wie in der API. */
-data class StatsFile(val url: String, val dirId: Long)
+data class StatsFile(val url: String, val dirId: Long, val name: String = "")
 
 internal fun codeOf(url: String): String? =
     url.substringAfter('?', "").substringBefore('&').trim().takeIf { it.isNotEmpty() }

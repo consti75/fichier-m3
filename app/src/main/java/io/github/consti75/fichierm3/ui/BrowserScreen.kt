@@ -489,7 +489,7 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
             onDismiss = { dialog = null },
             onDownload = { dialog = null; model.download(listOf(d.file)) },
             onJd = { dialog = null; sendToJDownloader(context, listOf(d.file.url)) },
-            onStats = { dialog = BrowserDialog.Stats(d.file.name, listOf(StatsFile(d.file.url, state.current.id))) },
+            onStats = { dialog = BrowserDialog.Stats(d.file.name, listOf(StatsFile(d.file.url, state.current.id, d.file.name))) },
             onPlay = { dialog = null; model.play(d.file, ::startIntent) },
             onShare = { dialog = null; shareText(context, d.file.name, d.file.url) },
             onCopyLink = { dialog = null; copyLink(d.file.url) },

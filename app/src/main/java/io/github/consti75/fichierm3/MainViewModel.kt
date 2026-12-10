@@ -349,7 +349,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         suspend fun walk(id: Long, owner: String?, depth: Int) {
             if (files.size >= JD_MAX_LINKS || depth > 20) return
             val listing = api.list(id, owner)
-            listing.files.forEach { if (files.size < JD_MAX_LINKS) files += StatsFile(it.url, id) }
+            listing.files.forEach { if (files.size < JD_MAX_LINKS) files += StatsFile(it.url, id, it.name) }
             listing.folders.forEach { walk(it.id, it.owner ?: owner, depth + 1) }
         }
         walk(folder.id, folder.owner, 0)

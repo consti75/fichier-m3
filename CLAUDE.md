@@ -76,6 +76,12 @@ Zeilen `tr.t`/`tr.t1` = Downloads, Summenzeile Zelle 3). Quelle: Userscript „1
 (greasyfork 6728) und Plowshare-Modul. Spalte mit dem Land noch unbestätigt (Diagnose enthält
 info.pl-Aufbau). Angebote ohne WebView-Reiter (nativ, `WebPrices`), Ko-fi-Link
 (https://ko-fi.com/consti75, wie bei MEGA Untis) in Einstellungen, README und `.github/FUNDING.yml`.
+1.2.1: Test des Besitzers: Statistik scheiterte schon an files.pl (Datei nicht gefunden), Preisseite
+lieferte viel doppeltes (Reiter für Laufzeiten, Karten ohne erkannte Überschrift). Diagnose wird jetzt
+als Textdatei geteilt (`ui/ShareDiagnostics.kt`, FileProvider `${applicationId}.files`) und enthält die
+rohen Antworten von files.pl/info.pl bzw. das bereinigte HTML von tarifs.html (`data-fm-hidden` =
+unsichtbar). Zusätzlich: Suche per Name (`files.pl?dir_id=0&search=…`), Code irgendwo im Element.
+Nächster Schritt: mit diesen Dateien Parser für Statistik und Preise fest auf den echten Aufbau bauen.
 0.4.2: Menüs von unten als eigenes `AppSheet` statt ModalBottomSheet (Tipps gingen weiter verloren).
 Hinweis: 1fichier.com ist aus der Claude-Umgebung nicht erreichbar, der Aufbau der Preisseite
 ist daher unbekannt; ein Zerlegen der Seite (Scraping) wäre erst mit ihrem HTML möglich.

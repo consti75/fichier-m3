@@ -52,11 +52,11 @@ class WebPrices(private val web: WebView) {
     }
 
     suspend fun diagnostics(): String {
-        val page = runCatching { js(WebStats.DIAG_JS) }.getOrDefault("")
-        return "Fichier M3 prices diagnostics\n--- prices ---\n$lastRaw\n--- page ---\n$page"
+        val page = runCatching { js(PAGE_HTML_JS) }.getOrDefault("")
+        return "Fichier M3 ${io.github.consti75.fichierm3.BuildConfig.VERSION_NAME} prices diagnostics\n--- prices ---\n$lastRaw\n--- page html ---\n$page"
             .replace(Regex("""[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"""), "<email>")
             .replace(Regex("""\b\d{1,3}(\.\d{1,3}){3}\b"""), "<ip>")
-            .take(60_000)
+            .take(250_000)
     }
 
     private suspend fun js(script: String): String = suspendCancellableCoroutine { cont ->
@@ -68,6 +68,31 @@ class WebPrices(private val web: WebView) {
 
     companion object {
         const val URL = "https://1fichier.com/tarifs.html"
+
+        /**
+         * Seiten-HTML für die Diagnose: ohne Skripte/Stile/Bilddaten, nur aussagekräftige Attribute;
+         * unsichtbare Elemente bekommen `data-fm-hidden`, damit man Reiter/Umschalter erkennt.
+         */
+        private val PAGE_HTML_JS = """
+            (function(){
+              var all = document.body.querySelectorAll('*');
+              all.forEach(function(e){
+                var hidden = !e.getClientRects().length || (e.checkVisibility && !e.checkVisibility({opacityProperty: true, visibilityProperty: true}));
+                if (hidden) e.setAttribute('data-fm-hidden', '1');
+              });
+              var c = document.body.cloneNode(true);
+              all.forEach(function(e){ e.removeAttribute('data-fm-hidden'); });
+              c.querySelectorAll('script,style,svg,noscript,iframe,link,meta,img').forEach(function(e){ e.remove(); });
+              c.querySelectorAll('*').forEach(function(e){
+                for (var i = e.attributes.length - 1; i >= 0; i--) {
+                  var n = e.attributes[i].name, v = e.attributes[i].value;
+                  if (!/^(class|id|hidden|aria-hidden|style|href|role|for|name|value|type|checked|selected|data-[\w-]+)$/.test(n)) e.removeAttribute(n);
+                  else if (v.length > 120) e.setAttribute(n, v.slice(0, 120));
+                }
+              });
+              return c.innerHTML.replace(/\s+/g, ' ').slice(0, 200000);
+            })()
+        """
 
         internal val PRICES_JS = """
             (function(){
@@ -91,6 +116,7 @@ class WebPrices(private val web: WebView) {
                 if (!re.test(v)) continue;
                 var el = n.parentElement;
                 if (!el || el.closest('script,style,noscript,select,option') || !el.getClientRects().length) continue;
+                if (el.checkVisibility && !el.checkVisibility({opacityProperty: true, visibilityProperty: true})) continue;
                 var matches = [], m, last = 0;
                 reAll.lastIndex = 0;
                 while ((m = reAll.exec(v))) { matches.push({p: m[0], old: matches.length > 0 && instead.test(v.slice(last, m.index))}); last = m.index + m[0].length; }
