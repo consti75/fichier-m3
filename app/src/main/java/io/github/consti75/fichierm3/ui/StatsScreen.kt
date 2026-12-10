@@ -109,9 +109,15 @@ fun StatsDialog(title: String, files: List<StatsFile>, onDismiss: () -> Unit) {
         val e = engine ?: return@LaunchedEffect
         ui = StatsUi.Loading(tr(R.string.stats_connecting))
         val todo = files.take(FOLDER_LIMIT)
-        val o = runCatching {
+        suspend fun run() = runCatching {
             e.stats(todo) { done, of -> ui = StatsUi.Loading(if (of > 1) tr(R.string.stats_reading_n, done, of) else tr(R.string.stats_reading)) }
         }.getOrElse { WebStats.Outcome.Failed(it.javaClass.simpleName) }
+        var o = run()
+        // Einmal neu versuchen (z. B. wenn der unsichtbare Browser beim ersten Mal noch langsam war).
+        if (o is WebStats.Outcome.Failed) {
+            delay(2000)
+            o = run()
+        }
         ui = when (o) {
             is WebStats.Outcome.Stats -> StatsUi.Result(o.countries, o.total, o.files, o.missing, files.size > FOLDER_LIMIT)
             WebStats.Outcome.NeedLogin -> StatsUi.Login(null)

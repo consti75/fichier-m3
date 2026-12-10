@@ -1,15 +1,9 @@
 package io.github.consti75.fichierm3.stats
 
-import android.annotation.SuppressLint
 import android.webkit.WebView
-import android.webkit.WebViewClient
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.withTimeout
 import org.json.JSONArray
 import org.json.JSONObject
-import kotlin.coroutines.resume
 
 /** Eine Laufzeit mit Preis, z. B. „1 year“ – „€30“ (statt „€60“), „-50 % · €30/year“. */
 data class PlanPrice(
@@ -46,45 +40,35 @@ data class PricePage(val promo: String, val promoUrl: String, val plans: List<Pl
  * Durchgestrichene Preise gelten als alter Preis.
  */
 class WebPrices(private val web: WebView) {
-    private var pageLoaded: CompletableDeferred<String>? = null
+    private val pages = PageLoader(web)
     var lastRaw: String = ""
         private set
 
-    init {
-        @SuppressLint("SetJavaScriptEnabled")
-        web.settings.javaScriptEnabled = true
-        web.settings.domStorageEnabled = true
-        web.webViewClient = object : WebViewClient() {
-            override fun onPageFinished(view: WebView, url: String?) {
-                if (url.isNullOrEmpty() || url.startsWith("about:")) return
-                pageLoaded?.complete(url)
-            }
-        }
-    }
+    /** Warum nichts gelesen wurde (für die Anzeige), leer wenn alles klappte. */
+    var lastError: String = ""
+        private set
 
     suspend fun read(): PricePage? {
-        val done = CompletableDeferred<String>()
-        pageLoaded = done
-        web.loadUrl(URL)
-        withTimeout(30_000) { done.await() }
-        delay(1000) // Preise werden evtl. per Skript eingesetzt
-        lastRaw = js(PRICES_JS)
-        return runCatching { parsePricePage(JSONObject(lastRaw)) }.getOrNull()
+        lastError = ""
+        if (!pages.load(URL)) { lastError = "page not loaded"; return null }
+        // Preise stehen im HTML; kurz warten, falls die Seite noch etwas nachlädt.
+        var page: PricePage? = null
+        repeat(3) { i ->
+            if (page != null) return@repeat
+            if (i > 0) delay(1000)
+            lastRaw = pages.js(PRICES_JS)
+            page = runCatching { parsePricePage(JSONObject(lastRaw)) }.getOrNull()
+        }
+        if (page == null) lastError = if (lastRaw.isEmpty()) "script failed" else "no plans on page"
+        return page
     }
 
     suspend fun diagnostics(): String {
-        val page = runCatching { js(PAGE_HTML_JS) }.getOrDefault("")
+        val page = runCatching { pages.js(PAGE_HTML_JS) }.getOrDefault("")
         return "Fichier M3 ${io.github.consti75.fichierm3.BuildConfig.VERSION_NAME} prices diagnostics\n--- prices ---\n$lastRaw\n--- page html ---\n$page"
             .replace(Regex("""[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"""), "<email>")
             .replace(Regex("""\b\d{1,3}(\.\d{1,3}){3}\b"""), "<ip>")
             .take(250_000)
-    }
-
-    private suspend fun js(script: String): String = suspendCancellableCoroutine { cont ->
-        web.evaluateJavascript(script.trimIndent()) { result ->
-            val value = runCatching { JSONArray("[$result]").opt(0) }.getOrNull()
-            cont.resume(if (value == null || value == JSONObject.NULL) "" else value.toString())
-        }
     }
 
     companion object {

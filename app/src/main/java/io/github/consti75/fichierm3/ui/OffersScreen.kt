@@ -75,7 +75,7 @@ private const val PRICES_URL = WebPrices.URL
 private sealed interface PricesUi {
     data object Loading : PricesUi
     data class Live(val page: PricePage) : PricesUi
-    data object Unavailable : PricesUi
+    data class Unavailable(val reason: String) : PricesUi
 }
 
 /**
@@ -105,8 +105,12 @@ fun OffersScreen(model: MainViewModel, snackbar: SnackbarHostState, onBack: () -
         }
         val e = engine ?: return@LaunchedEffect
         prices = PricesUi.Loading
-        val page = runCatching { e.read() }.getOrNull()
-        prices = if (page == null) PricesUi.Unavailable else PricesUi.Live(page)
+        var page = runCatching { e.read() }.getOrNull()
+        if (page == null) { // einmal neu versuchen
+            kotlinx.coroutines.delay(2000)
+            page = runCatching { e.read() }.getOrNull()
+        }
+        prices = if (page == null) PricesUi.Unavailable(e.lastError) else PricesUi.Live(page)
     }
 
     Scaffold(
@@ -178,8 +182,11 @@ fun OffersScreen(model: MainViewModel, snackbar: SnackbarHostState, onBack: () -
                             Text(n, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
-                    PricesUi.Unavailable -> {
+                    is PricesUi.Unavailable -> {
                         Text(tr(R.string.offers_fallback), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (p.reason.isNotBlank()) {
+                            Text("(${p.reason})", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                         ReferenceOffers(onBuy = ::openShop)
                     }
                 }

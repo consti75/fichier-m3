@@ -36,8 +36,8 @@ ein Redmi-Smartphone (Android 16, HyperOS 3) und ein Xiaomi Pad 6.
   `files.pl`/`info.pl` (siehe 1.2); API hat dafür keinen Endpunkt. `diagnostics()` liefert anonymisierten
   Seitenaufbau, falls das Auslesen scheitert (Menü „Diagnose senden“)
 - `ui/StatsScreen.kt` – native Statistik-Ansicht (Gesamt, meiste/wenigste, Balken pro Land)
-- `stats/WebPrices.kt` – liest `tarifs.html` unsichtbar (alle €-Preise samt Tabellenkopf/Überschrift,
-  durchgestrichen = alter Preis) für die Angebote-Ansicht (`ui/OffersScreen.kt`), sonst Richtpreise
+- `stats/WebPrices.kt` – liest `tarifs.html` unsichtbar (Aufbau siehe 1.3) für die Angebote-Ansicht
+  (`ui/OffersScreen.kt`), sonst Richtpreise; `stats/PageLoader.kt` lädt Seiten im unsichtbaren WebView
 - `L.kt` – App-Sprache (LocaleManager) und `tr()` für Texte außerhalb von Compose
 
 ## Regeln
@@ -95,6 +95,10 @@ unsichtbar). Zusätzlich: Suche per Name (`files.pl?dir_id=0&search=…`), Code 
   `a.plan` (`.promo-tag`, `.plan-dur`, `.plan-now`, `s.plan-was`, `.plan-meta`, Klasse `best`, href
   `console/abo.pl?abo=N` bzw. `cdn.pl?ddl=N`), Hinweise `.tier-notes p`, Aktion `#promobar a`.
   Seite ist Englisch/Französisch (`?lg=`). Echte Antworten liegen nicht im Repo.
+1.3.1: Beim ersten Öffnen scheiterten Statistik und Preise (zweiter Versuch ging): vollständiges Laden
+der Seiten (Bilder, Karte) dauerte im frischen WebView zu lange. `stats/PageLoader.kt`: keine Bilder
+(`blockNetworkImage`), wartet nur auf das neue Dokument (Markierung `window.__fm_old`, `readyState`),
+45 s; Statistik und Preise versuchen es bei Fehler einmal automatisch erneut; Grund wird klein angezeigt.
 0.4.2: Menüs von unten als eigenes `AppSheet` statt ModalBottomSheet (Tipps gingen weiter verloren).
 Hinweis: 1fichier.com ist aus der Claude-Umgebung nicht erreichbar, der Aufbau der Preisseite
 ist daher unbekannt; ein Zerlegen der Seite (Scraping) wäre erst mit ihrem HTML möglich.

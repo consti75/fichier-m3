@@ -1,19 +1,13 @@
 package io.github.consti75.fichierm3.stats
 
-import android.annotation.SuppressLint
 import io.github.consti75.fichierm3.BuildConfig
 import android.webkit.CookieManager
 import android.webkit.WebView
-import android.webkit.WebViewClient
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.withTimeout
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.Normalizer
 import java.util.Locale
-import kotlin.coroutines.resume
 
 /**
  * Download-Statistik von der 1fichier-Webseite, unsichtbar im Hintergrund gelesen.
@@ -37,26 +31,12 @@ class WebStats(private val web: WebView) {
         data class Failed(val reason: String) : Outcome
     }
 
-    private var pageLoaded: CompletableDeferred<String>? = null
     private var infoOutline = ""
     private var filesRaw = ""
     private var infoRaw = ""
     private val log = StringBuilder()
 
-    init {
-        @SuppressLint("SetJavaScriptEnabled")
-        web.settings.javaScriptEnabled = true
-        web.settings.domStorageEnabled = true
-        CookieManager.getInstance().setAcceptCookie(true)
-        web.webViewClient = object : WebViewClient() {
-            override fun onPageFinished(view: WebView, url: String?) {
-                // Ein neuer WebView meldet zuerst „about:blank“ fertig: das ist noch nicht die Seite.
-                if (url.isNullOrEmpty() || url.startsWith("about:")) return
-                CookieManager.getInstance().flush()
-                pageLoaded?.complete(url)
-            }
-        }
-    }
+    private val pages = PageLoader(web)
 
     // ---------- Ablauf ----------
 
@@ -267,32 +247,17 @@ class WebStats(private val web: WebView) {
 
     private suspend fun load(url: String) {
         note("load ${url.substringBefore('?')}")
-        val done = CompletableDeferred<String>()
-        pageLoaded = done
-        web.loadUrl(url)
-        withTimeout(30_000) { done.await() }
-        delay(300)
+        if (!pages.load(url)) note("load: not ready in time")
     }
 
     /** JavaScript ausführen, das ein Formular abschickt, und auf die nächste Seite warten. */
     private suspend fun submit(script: String): String {
-        val done = CompletableDeferred<String>()
-        pageLoaded = done
-        val r = js(script)
-        if (r == "ok") {
-            runCatching { withTimeout(30_000) { done.await() } }
-            delay(600)
-        }
+        val (r, ok) = pages.navigate { js(script) }
+        if (r == "ok" && !ok) note("submit: no new page")
         return r
     }
 
-    private suspend fun js(script: String): String = suspendCancellableCoroutine { cont ->
-        web.evaluateJavascript(script.trimIndent()) { result ->
-            // Ergebnis ist JSON-kodiert (String in Anführungszeichen).
-            val value = runCatching { JSONArray("[$result]").opt(0) }.getOrNull()
-            cont.resume(if (value == null || value == JSONObject.NULL) "" else value.toString())
-        }
-    }
+    private suspend fun js(script: String): String = pages.js(script)
 
     companion object {
         const val CONSOLE_URL = "https://1fichier.com/console/index.pl"
