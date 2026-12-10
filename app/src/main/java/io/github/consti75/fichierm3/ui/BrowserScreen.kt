@@ -25,6 +25,8 @@ import androidx.compose.foundation.layout.ColumnScope
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Intent
+import android.os.Build
+import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -33,6 +35,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -119,6 +122,8 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -129,8 +134,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -141,6 +148,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.chrisbanes.haze.HazeState
 import io.github.consti75.fichierm3.Entry
 import io.github.consti75.fichierm3.FileInfo
 import io.github.consti75.fichierm3.MainViewModel
@@ -180,6 +188,12 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
     var dialog by remember { mutableStateOf<BrowserDialog?>(null) }
     var searching by rememberSaveable { mutableStateOf(false) }
     val selecting = state.selection.isNotEmpty()
+    val screenHaze = rememberGlassHaze()
+
+    // Erneutes Tippen auf „Dateien“ in der Leiste schließt auch eine offene Suche.
+    LaunchedEffect(model.homeTick) {
+        if (model.homeTick > 0) searching = false
+    }
 
     BackHandler(enabled = selecting || searching || state.path.size > 1) {
         when {
@@ -244,95 +258,98 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        containerColor = Color.Transparent,
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
-            if (selecting) {
-                SelectionBar(
-                    count = state.selection.size,
-                    allowCopy = model.selectedEntries().all { it is Entry.File },
-                    readOnly = state.inForeignShare,
-                    onClose = model::clearSelection,
-                    onSelectAll = { model.selectAll(entries) },
-                    onDownload = { model.download(model.selectedEntries().filterIsInstance<Entry.File>().map { it.file }) },
-                    onMove = { dialog = BrowserDialog.Move(model.selectedEntries()) },
-                    onCopy = { dialog = BrowserDialog.Copy(model.selectedEntries()) },
-                    onDelete = { dialog = BrowserDialog.Delete(model.selectedEntries()) },
-                    onPassword = { dialog = BrowserDialog.Password(model.selectedEntries().filterIsInstance<Entry.File>().map { it.file }) },
-                    onJd = { model.collectLinks(model.selectedEntries()) { sendToJDownloader(context, it) } },
-                )
-            } else {
-                TopAppBar(
-                    scrollBehavior = scrollBehavior,
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    ),
-                    navigationIcon = {
-                        if (searching) {
-                            IconButton(onClick = { searching = false; model.setQuery("") }) {
-                                Icon(Icons.AutoMirrored.Outlined.ArrowBack, tr(R.string.search_close))
+            Column(Modifier.fillMaxWidth().glassTopBar(screenHaze)) {
+                if (selecting) {
+                    SelectionBar(
+                        count = state.selection.size,
+                        allowCopy = model.selectedEntries().all { it is Entry.File },
+                        readOnly = state.inForeignShare,
+                        onClose = model::clearSelection,
+                        onSelectAll = { model.selectAll(entries) },
+                        onDownload = { model.download(model.selectedEntries().filterIsInstance<Entry.File>().map { it.file }) },
+                        onMove = { dialog = BrowserDialog.Move(model.selectedEntries()) },
+                        onCopy = { dialog = BrowserDialog.Copy(model.selectedEntries()) },
+                        onDelete = { dialog = BrowserDialog.Delete(model.selectedEntries()) },
+                        onPassword = { dialog = BrowserDialog.Password(model.selectedEntries().filterIsInstance<Entry.File>().map { it.file }) },
+                        onJd = { model.collectLinks(model.selectedEntries()) { sendToJDownloader(context, it) } },
+                    )
+                } else {
+                    TopAppBar(
+                        scrollBehavior = scrollBehavior,
+                        colors = glassTopBarColors(),
+                        navigationIcon = {
+                            if (searching) {
+                                IconButton(onClick = { searching = false; model.setQuery("") }) {
+                                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, tr(R.string.search_close))
+                                }
+                            } else if (state.path.size > 1) {
+                                IconButton(onClick = { model.back() }) {
+                                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, tr(R.string.back))
+                                }
                             }
-                        } else if (state.path.size > 1) {
-                            IconButton(onClick = { model.back() }) {
-                                Icon(Icons.AutoMirrored.Outlined.ArrowBack, tr(R.string.back))
-                            }
-                        }
-                    },
-                    title = {
-                        if (searching) {
-                            val focus = remember { FocusRequester() }
-                            LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
-                            TextField(
-                                value = state.query,
-                                onValueChange = model::setQuery,
-                                placeholder = { Text(tr(R.string.search_hint)) },
-                                singleLine = true,
-                                colors = TextFieldDefaults.colors(
-                                    focusedContainerColor = Color.Transparent,
-                                    unfocusedContainerColor = Color.Transparent,
-                                    focusedIndicatorColor = Color.Transparent,
-                                    unfocusedIndicatorColor = Color.Transparent,
-                                ),
-                                modifier = Modifier.fillMaxWidth().focusRequester(focus),
-                            )
-                        } else {
-                            Column {
-                                Text(
-                                    state.current.name.ifEmpty { tr(R.string.my_files) },
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
+                        },
+                        title = {
+                            if (searching) {
+                                val focus = remember { FocusRequester() }
+                                LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+                                TextField(
+                                    value = state.query,
+                                    onValueChange = model::setQuery,
+                                    placeholder = { Text(tr(R.string.search_hint)) },
+                                    singleLine = true,
+                                    colors = TextFieldDefaults.colors(
+                                        focusedContainerColor = Color.Transparent,
+                                        unfocusedContainerColor = Color.Transparent,
+                                        focusedIndicatorColor = Color.Transparent,
+                                        unfocusedIndicatorColor = Color.Transparent,
+                                    ),
+                                    modifier = Modifier.fillMaxWidth().focusRequester(focus),
                                 )
-                                if (listing != null) {
+                            } else {
+                                Column {
                                     Text(
-                                        tr(R.string.folder_counts, listing.folders.size, listing.files.size),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        state.current.name.ifEmpty { tr(R.string.my_files) },
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    if (listing != null) {
+                                        Text(
+                                            tr(R.string.folder_counts, listing.folders.size, listing.files.size),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            }
+                        },
+                        actions = {
+                            if (searching) {
+                                if (state.query.isNotEmpty()) {
+                                    IconButton(onClick = { model.setQuery("") }) { Icon(Icons.Outlined.Close, tr(R.string.clear)) }
+                                }
+                            } else {
+                                IconButton(onClick = { searching = true }) { Icon(Icons.Outlined.Search, tr(R.string.search)) }
+                                SortMenu(
+                                    sort = settings.sort,
+                                    descending = settings.sortDescending,
+                                    onSort = { s -> model.settings.update { it.copy(sort = s) } },
+                                    onDescending = { d -> model.settings.update { it.copy(sortDescending = d) } },
+                                )
+                                IconButton(onClick = { model.settings.update { it.copy(grid = !it.grid) } }) {
+                                    Icon(
+                                        if (settings.grid) Icons.AutoMirrored.Outlined.ViewList else Icons.Outlined.GridView,
+                                        if (settings.grid) tr(R.string.list_view) else tr(R.string.grid_view),
                                     )
                                 }
                             }
-                        }
-                    },
-                    actions = {
-                        if (searching) {
-                            if (state.query.isNotEmpty()) {
-                                IconButton(onClick = { model.setQuery("") }) { Icon(Icons.Outlined.Close, tr(R.string.clear)) }
-                            }
-                        } else {
-                            IconButton(onClick = { searching = true }) { Icon(Icons.Outlined.Search, tr(R.string.search)) }
-                            SortMenu(
-                                sort = settings.sort,
-                                descending = settings.sortDescending,
-                                onSort = { s -> model.settings.update { it.copy(sort = s) } },
-                                onDescending = { d -> model.settings.update { it.copy(sortDescending = d) } },
-                            )
-                            IconButton(onClick = { model.settings.update { it.copy(grid = !it.grid) } }) {
-                                Icon(
-                                    if (settings.grid) Icons.AutoMirrored.Outlined.ViewList else Icons.Outlined.GridView,
-                                    if (settings.grid) tr(R.string.list_view) else tr(R.string.grid_view),
-                                )
-                            }
-                        }
-                    },
-                )
+                        },
+                    )
+                }
+                if (state.path.size > 1 && !searching) Breadcrumbs(state.path.map { it.name }, onClick = model::goTo)
+                if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             }
         },
         floatingActionButton = {
@@ -341,10 +358,11 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
                 enter = fadeIn(),
                 exit = fadeOut(),
             ) {
-                ExtendedFloatingActionButton(
+                GlassFab(
+                    icon = Icons.Outlined.Add,
+                    text = tr(R.string.new_item),
+                    haze = screenHaze,
                     onClick = { dialog = BrowserDialog.NewMenu },
-                    icon = { Icon(Icons.Outlined.Add, null) },
-                    text = { Text(tr(R.string.new_item)) },
                 )
             }
         },
@@ -354,71 +372,85 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
                     count = model.pendingShare.size,
                     folder = state.current.name.ifEmpty { tr(R.string.my_files) },
                     enabled = !state.inForeignShare,
+                    haze = screenHaze,
                     onUpload = model::uploadPendingShareHere,
                     onCancel = { model.shareIntoApp(emptyList()) },
                 )
+            } else {
+                val barSpace = LocalBottomBarSpace.current
+                if (barSpace > 0.dp) Spacer(Modifier.navigationBarsPadding().height(barSpace))
             }
         },
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
-            if (state.path.size > 1 && !searching) Breadcrumbs(state.path.map { it.name }, onClick = model::goTo)
-            if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth()) else Spacer(Modifier.height(4.dp))
+        val topPad = padding.calculateTopPadding()
+        val bottomPad = padding.calculateBottomPadding() + 96.dp
+        val pullState = rememberPullToRefreshState()
 
-            PullToRefreshBox(
-                isRefreshing = state.loading,
-                onRefresh = model::refresh,
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                val onClick: (Entry) -> Unit = { e ->
-                    if (selecting) model.toggle(e)
-                    else when (e) {
-                        is Entry.Folder -> model.open(e.folder)
-                        is Entry.File -> dialog = BrowserDialog.FileActions(e.file)
-                    }
+        PullToRefreshBox(
+            isRefreshing = state.loading,
+            onRefresh = model::refresh,
+            state = pullState,
+            indicator = {
+                PullToRefreshDefaults.Indicator(
+                    state = pullState,
+                    isRefreshing = state.loading,
+                    modifier = Modifier.align(Alignment.TopCenter).padding(top = topPad),
+                )
+            },
+            modifier = Modifier.fillMaxSize().glassSource(screenHaze),
+        ) {
+            val onClick: (Entry) -> Unit = { e ->
+                if (selecting) model.toggle(e)
+                else when (e) {
+                    is Entry.Folder -> model.open(e.folder)
+                    is Entry.File -> dialog = BrowserDialog.FileActions(e.file)
                 }
-                val onLongClick: (Entry) -> Unit = { e -> model.toggle(e) }
-                val onMore: (Entry) -> Unit = { e ->
-                    dialog = when (e) {
-                        is Entry.Folder -> BrowserDialog.FolderActions(e.folder)
-                        is Entry.File -> BrowserDialog.FileActions(e.file)
-                    }
+            }
+            val onLongClick: (Entry) -> Unit = { e -> model.toggle(e) }
+            val onMore: (Entry) -> Unit = { e ->
+                dialog = when (e) {
+                    is Entry.Folder -> BrowserDialog.FolderActions(e.folder)
+                    is Entry.File -> BrowserDialog.FileActions(e.file)
                 }
-                val header: @Composable () -> Unit = {
-                    state.error?.let { ErrorCard(it, onRetry = model::refresh) }
-                    if (state.inForeignShare) {
-                        InfoCard(Icons.Outlined.FolderShared, tr(R.string.foreign_share_info, state.current.owner ?: ""))
-                    }
-                    if (listing != null && entries.isEmpty()) {
-                        EmptyState(if (state.query.isNotBlank()) tr(R.string.nothing_found) else tr(R.string.folder_empty))
-                    }
+            }
+            val header: @Composable () -> Unit = {
+                state.error?.let { ErrorCard(it, onRetry = model::refresh) }
+                if (state.inForeignShare) {
+                    InfoCard(Icons.Outlined.FolderShared, tr(R.string.foreign_share_info, state.current.owner ?: ""))
                 }
+                if (listing != null && entries.isEmpty()) {
+                    EmptyState(if (state.query.isNotBlank()) tr(R.string.nothing_found) else tr(R.string.folder_empty))
+                }
+            }
 
-                if (settings.grid) {
-                    LazyVerticalGrid(
-                        columns = GridCells.Adaptive(140.dp),
-                        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 96.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.fillMaxSize(),
-                    ) {
-                        item(span = { GridItemSpan(maxLineSpan) }) { Column { header() } }
-                        items(entries, key = { it.key }, contentType = { if (it is Entry.Folder) 0 else 1 }) { e ->
-                            GridTile(e, e.key in state.selection, { onClick(e) }, { onLongClick(e) })
-                        }
+            if (settings.grid) {
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(140.dp),
+                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = topPad + 8.dp, bottom = bottomPad),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    item(span = { GridItemSpan(maxLineSpan) }) { Column { header() } }
+                    items(entries, key = { it.key }, contentType = { if (it is Entry.Folder) 0 else 1 }) { e ->
+                        GridTile(e, e.key in state.selection, { onClick(e) }, { onLongClick(e) })
                     }
-                } else {
-                    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
-                        item { header() }
-                        items(entries, key = { it.key }, contentType = { if (it is Entry.Folder) 0 else 1 }) { e ->
-                            EntryRow(
-                                entry = e,
-                                selected = e.key in state.selection,
-                                selecting = selecting,
-                                onClick = { onClick(e) },
-                                onLongClick = { onLongClick(e) },
-                                onMore = { onMore(e) },
-                            )
-                        }
+                }
+            } else {
+                LazyColumn(
+                    Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(top = topPad + 4.dp, bottom = bottomPad),
+                ) {
+                    item { header() }
+                    items(entries, key = { it.key }, contentType = { if (it is Entry.Folder) 0 else 1 }) { e ->
+                        EntryRow(
+                            entry = e,
+                            selected = e.key in state.selection,
+                            selecting = selecting,
+                            onClick = { onClick(e) },
+                            onLongClick = { onLongClick(e) },
+                            onMore = { onMore(e) },
+                        )
                     }
                 }
             }
@@ -559,7 +591,7 @@ private fun SelectionBar(
     onJd: () -> Unit,
 ) {
     TopAppBar(
-        colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+        colors = glassTopBarColors(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)),
         navigationIcon = { IconButton(onClick = onClose) { Icon(Icons.Outlined.Close, tr(R.string.selection_end)) } },
         title = { Text(tr(R.string.n_selected, count)) },
         actions = {
@@ -631,10 +663,15 @@ private fun EntryRow(
     onMore: () -> Unit,
 ) {
     val context = LocalContext.current
+    val dark = GlassBarDefaults.isDark()
     ListItem(
         modifier = Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick),
         colors = ListItemDefaults.colors(
-            containerColor = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
+            containerColor = if (selected) {
+                MaterialTheme.colorScheme.secondaryContainer.copy(alpha = if (dark) 0.48f else 0.68f)
+            } else {
+                Color.Transparent
+            },
         ),
         leadingContent = { EntryIcon(entry, selected) },
         headlineContent = { Text(entry.name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
@@ -678,7 +715,10 @@ private fun EntryIcon(entry: Entry, selected: Boolean, big: Boolean = false) {
         is Entry.File -> fileIcon(entry.file) to fileTint(entry.file)
     }
     Box(
-        Modifier.size(size).background(tint.copy(alpha = 0.14f), MaterialTheme.shapes.medium),
+        Modifier
+            .size(size)
+            .background(tint.copy(alpha = 0.16f), MaterialTheme.shapes.medium)
+            .border(GlassBarDefaults.EdgeWidth, tint.copy(alpha = 0.28f), MaterialTheme.shapes.medium),
         contentAlignment = Alignment.Center,
     ) { Icon(icon, null, Modifier.size(if (big) 32.dp else 24.dp), tint = tint) }
 }
@@ -688,10 +728,12 @@ private fun EntryIcon(entry: Entry, selected: Boolean, big: Boolean = false) {
 private fun GridTile(entry: Entry, selected: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
     val context = LocalContext.current
     Card(
-        colors = CardDefaults.cardColors(
-            containerColor = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
-        modifier = Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onLongClick),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+        shape = MaterialTheme.shapes.large,
+        modifier = Modifier
+            .fillMaxWidth()
+            .glassPanel(MaterialTheme.shapes.large, selected = selected)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
     ) {
         Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.fillMaxWidth().aspectRatio(1.6f), contentAlignment = Alignment.Center) {
@@ -721,10 +763,14 @@ private fun GridTile(entry: Entry, selected: Boolean, onClick: () -> Unit, onLon
 private fun ErrorCard(message: String, onRetry: () -> Unit) {
     Card(
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.errorContainer,
+            containerColor = Color.Transparent,
             contentColor = MaterialTheme.colorScheme.onErrorContainer,
         ),
-        modifier = Modifier.fillMaxWidth().padding(12.dp),
+        shape = MaterialTheme.shapes.large,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(12.dp)
+            .glassPanel(MaterialTheme.shapes.large, tint = MaterialTheme.colorScheme.errorContainer),
     ) {
         Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(message, Modifier.weight(1f))
@@ -736,8 +782,12 @@ private fun ErrorCard(message: String, onRetry: () -> Unit) {
 @Composable
 fun InfoCard(icon: ImageVector, text: String) {
     Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+        shape = MaterialTheme.shapes.large,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .glassPanel(MaterialTheme.shapes.large, tint = MaterialTheme.colorScheme.tertiaryContainer),
     ) {
         Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, null)
@@ -753,7 +803,7 @@ fun EmptyState(text: String) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(Modifier.size(88.dp).background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(88.dp).glassPanel(CircleShape), contentAlignment = Alignment.Center) {
             Icon(Icons.Outlined.Folder, null, Modifier.size(44.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Text(text, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -761,27 +811,44 @@ fun EmptyState(text: String) {
 }
 
 @Composable
-private fun PendingShareBar(count: Int, folder: String, enabled: Boolean, onUpload: () -> Unit, onCancel: () -> Unit) {
-    Surface(color = MaterialTheme.colorScheme.primaryContainer, tonalElevation = 3.dp) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                if (count == 1) tr(R.string.one_file_upload) else tr(R.string.n_files_upload, count),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Text(
-                if (enabled) tr(R.string.pending_share_hint, folder)
-                else tr(R.string.pending_share_foreign),
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onUpload, enabled = enabled) {
-                    Icon(Icons.Outlined.CloudUpload, null, Modifier.size(18.dp))
-                    Spacer(Modifier.size(8.dp))
-                    Text(tr(R.string.upload_here))
-                }
-                OutlinedButton(onClick = onCancel) { Text(tr(R.string.cancel)) }
+private fun PendingShareBar(
+    count: Int,
+    folder: String,
+    enabled: Boolean,
+    haze: HazeState?,
+    onUpload: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    val shape = RoundedCornerShape(28.dp)
+    val dark = GlassBarDefaults.isDark()
+    val tint = MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (dark) 0.58f else 0.76f)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(12.dp)
+            .glassFill(tint, shape, haze)
+            .border(GlassBarDefaults.EdgeWidth, GlassBarDefaults.borderColor(selected = true), shape)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            if (count == 1) tr(R.string.one_file_upload) else tr(R.string.n_files_upload, count),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Text(
+            if (enabled) tr(R.string.pending_share_hint, folder)
+            else tr(R.string.pending_share_foreign),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = onUpload, enabled = enabled) {
+                Icon(Icons.Outlined.CloudUpload, null, Modifier.size(18.dp))
+                Spacer(Modifier.size(8.dp))
+                Text(tr(R.string.upload_here))
             }
+            OutlinedButton(onClick = onCancel) { Text(tr(R.string.cancel)) }
         }
     }
 }
@@ -895,15 +962,37 @@ private fun FolderSheet(
  */
 @Composable
 private fun AppSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    val glassEnabled = LocalGlassEnabled.current
+    val context = LocalContext.current
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
         // Eigene Abdunklung statt der des Fensters (die würde die Statusleiste nicht einschließen).
+        // Ab Android 12 verschwimmt der Hintergrund hinter dem Menü echt, wenn Glas-Unschärfe aktiv ist.
         val window = (LocalView.current.parent as? DialogWindowProvider)?.window
-        SideEffect { window?.setDimAmount(0f) }
+        val crossWindowBlur = glassEnabled &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            context.getSystemService(WindowManager::class.java)?.isCrossWindowBlurEnabled == true
+        SideEffect {
+            window?.setDimAmount(0f)
+            if (window != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                if (glassEnabled) {
+                    window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                    window.attributes = window.attributes.apply { blurBehindRadius = 40 }
+                } else {
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                }
+            }
+        }
         val shown = remember { MutableTransitionState(false) }.apply { targetState = true }
-        val scrim by animateFloatAsState(if (shown.targetState) 0.32f else 0f, label = "scrim")
+        val scrim by animateFloatAsState(if (shown.targetState) 0.28f else 0f, label = "scrim")
+        val dark = GlassBarDefaults.isDark()
+        val sheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+        val sheetAlpha = if (crossWindowBlur) (if (dark) 0.74f else 0.84f) else (if (dark) 0.94f else 0.96f)
+        val shine = Brush.verticalGradient(
+            listOf(Color.White.copy(alpha = if (dark) 0.08f else 0.35f), Color.Transparent),
+        )
         Box(
             Modifier.fillMaxSize()
                 .background(Color.Black.copy(alpha = scrim))
@@ -916,16 +1005,26 @@ private fun AppSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() 
                 modifier = Modifier.statusBarsPadding().padding(top = 24.dp),
             ) {
                 Surface(
-                    modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth()
+                    modifier = Modifier
+                        .widthIn(max = 640.dp)
+                        .fillMaxWidth()
+                        .clip(sheetShape)
+                        .border(GlassBarDefaults.EdgeWidth, GlassBarDefaults.borderColor(), sheetShape)
                         // Tipps auf freie Flächen des Menüs schließen es nicht.
                         .clickable(interactionSource = null, indication = null) {},
-                    shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    shape = sheetShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = sheetAlpha),
                 ) {
-                    Column(Modifier.navigationBarsPadding().verticalScroll(rememberScrollState()).padding(top = 8.dp, bottom = 16.dp)) {
+                    Column(
+                        Modifier
+                            .background(shine)
+                            .navigationBarsPadding()
+                            .verticalScroll(rememberScrollState())
+                            .padding(top = 8.dp, bottom = 16.dp),
+                    ) {
                         Box(
-                            Modifier.align(Alignment.CenterHorizontally).padding(vertical = 8.dp).size(32.dp, 4.dp)
-                                .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f), RoundedCornerShape(2.dp)),
+                            Modifier.align(Alignment.CenterHorizontally).padding(vertical = 8.dp).size(36.dp, 4.dp)
+                                .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f), RoundedCornerShape(2.dp)),
                         )
                         content()
                     }

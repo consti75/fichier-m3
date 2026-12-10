@@ -98,36 +98,50 @@ fun BackupScreen(model: MainViewModel, snackbar: SnackbarHostState, onBack: () -
     val treePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) pendingTree = uri
     }
+    val screenHaze = rememberGlassHaze()
 
     Scaffold(
+        containerColor = Color.Transparent,
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
+                colors = glassTopBarColors(),
+                modifier = Modifier.glassTopBar(screenHaze),
                 title = { Text(tr(R.string.backup_auto)) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, tr(R.string.back)) } },
             )
         },
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
-            Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+        val topPad = padding.calculateTopPadding()
+        val bottomPad = padding.calculateBottomPadding()
+        Box(Modifier.fillMaxSize().glassSource(screenHaze), contentAlignment = Alignment.TopCenter) {
+            Column(
+                Modifier
+                    .widthIn(max = 720.dp)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(top = topPad + 8.dp, bottom = bottomPad + 24.dp),
+            ) {
                 Text(
                     tr(R.string.backup_intro),
                     style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
                 )
 
-                SwitchSetting(
-                    Icons.Outlined.Backup,
-                    tr(R.string.backup_enable),
-                    if (config.folders.isEmpty()) tr(R.string.backup_no_folders) else null,
-                    config.enabled,
-                ) { on ->
-                    if (on && config.folders.isEmpty()) {
-                        treePicker.launch(null)
-                    } else {
-                        backup.update { it.copy(enabled = on) }
-                        backup.schedule()
-                        if (on) backup.runNow()
+                GlassGroup {
+                    SwitchSetting(
+                        Icons.Outlined.Backup,
+                        tr(R.string.backup_enable),
+                        if (config.folders.isEmpty()) tr(R.string.backup_no_folders) else null,
+                        config.enabled,
+                    ) { on ->
+                        if (on && config.folders.isEmpty()) {
+                            treePicker.launch(null)
+                        } else {
+                            backup.update { it.copy(enabled = on) }
+                            backup.schedule()
+                            if (on) backup.runNow()
+                        }
                     }
                 }
 
@@ -138,48 +152,57 @@ fun BackupScreen(model: MainViewModel, snackbar: SnackbarHostState, onBack: () -
                 }
 
                 Section(tr(R.string.backup_folders))
-                config.folders.forEach { tree ->
-                    ListItem(
-                        leadingContent = { Icon(Icons.Outlined.Folder, null, tint = MaterialTheme.colorScheme.primary) },
-                        headlineContent = { Text(Backup.folderLabel(tree)) },
-                        trailingContent = {
-                            IconButton(onClick = { backup.removeFolder(tree) }) { Icon(Icons.Outlined.Close, tr(R.string.remove)) }
-                        },
-                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    )
-                }
-                ClickSetting(Icons.Outlined.CreateNewFolder, tr(R.string.backup_add_folder), tr(R.string.backup_add_folder_sub)) {
-                    treePicker.launch(null)
+                GlassGroup {
+                    config.folders.forEach { tree ->
+                        ListItem(
+                            leadingContent = { Icon(Icons.Outlined.Folder, null, tint = MaterialTheme.colorScheme.primary) },
+                            headlineContent = { Text(Backup.folderLabel(tree)) },
+                            trailingContent = {
+                                IconButton(onClick = { backup.removeFolder(tree) }) { Icon(Icons.Outlined.Close, tr(R.string.remove)) }
+                            },
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        )
+                        GlassDivider()
+                    }
+                    ClickSetting(Icons.Outlined.CreateNewFolder, tr(R.string.backup_add_folder), tr(R.string.backup_add_folder_sub)) {
+                        treePicker.launch(null)
+                    }
                 }
 
                 Section(tr(R.string.backup_target))
-                ClickSetting(Icons.Outlined.FolderOpen, config.targetName.ifEmpty { tr(R.string.my_files) }, tr(R.string.backup_target_sub)) {
-                    pickTarget = true
+                GlassGroup {
+                    ClickSetting(Icons.Outlined.FolderOpen, config.targetName.ifEmpty { tr(R.string.my_files) }, tr(R.string.backup_target_sub)) {
+                        pickTarget = true
+                    }
                 }
 
                 Section(tr(R.string.backup_when))
-                ListItem(
-                    leadingContent = { Icon(Icons.Outlined.Schedule, null) },
-                    headlineContent = { Text(tr(R.string.backup_interval)) },
-                    supportingContent = {
-                        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                            val options = listOf(1, 6, 24)
-                            options.forEachIndexed { i, h ->
-                                SegmentedButton(
-                                    selected = config.intervalHours == h,
-                                    onClick = { backup.update { it.copy(intervalHours = h) }; backup.schedule() },
-                                    shape = SegmentedButtonDefaults.itemShape(i, options.size),
-                                ) { Text(tr(R.string.n_hours, h)) }
+                GlassGroup {
+                    ListItem(
+                        leadingContent = { Icon(Icons.Outlined.Schedule, null) },
+                        headlineContent = { Text(tr(R.string.backup_interval)) },
+                        supportingContent = {
+                            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                                val options = listOf(1, 6, 24)
+                                options.forEachIndexed { i, h ->
+                                    SegmentedButton(
+                                        selected = config.intervalHours == h,
+                                        onClick = { backup.update { it.copy(intervalHours = h) }; backup.schedule() },
+                                        shape = SegmentedButtonDefaults.itemShape(i, options.size),
+                                    ) { Text(tr(R.string.n_hours, h)) }
+                                }
                             }
-                        }
-                    },
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                )
-                SwitchSetting(Icons.Outlined.Wifi, tr(R.string.wifi_only), tr(R.string.backup_wifi_sub), config.wifiOnly) { v ->
-                    backup.update { it.copy(wifiOnly = v) }; backup.schedule()
-                }
-                SwitchSetting(Icons.Outlined.BatteryChargingFull, tr(R.string.backup_charging), tr(R.string.backup_charging_sub), config.chargingOnly) { v ->
-                    backup.update { it.copy(chargingOnly = v) }; backup.schedule()
+                        },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    )
+                    GlassDivider()
+                    SwitchSetting(Icons.Outlined.Wifi, tr(R.string.wifi_only), tr(R.string.backup_wifi_sub), config.wifiOnly) { v ->
+                        backup.update { it.copy(wifiOnly = v) }; backup.schedule()
+                    }
+                    GlassDivider()
+                    SwitchSetting(Icons.Outlined.BatteryChargingFull, tr(R.string.backup_charging), tr(R.string.backup_charging_sub), config.chargingOnly) { v ->
+                        backup.update { it.copy(chargingOnly = v) }; backup.schedule()
+                    }
                 }
 
                 Button(
@@ -237,11 +260,14 @@ private fun StatusCard(enabled: Boolean, lastRun: Long, lastFound: Int, lastErro
     val overdue = enabled && lastRun > 0 &&
         System.currentTimeMillis() - lastRun > (intervalHours * 3L + 2) * 3_600_000L
     val error = lastError != null
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp)
     Card(
-        colors = CardDefaults.cardColors(
-            containerColor = if (overdue || error) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-        ),
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+        shape = shape,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .glassPanel(shape, tint = if (overdue || error) MaterialTheme.colorScheme.errorContainer else null),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
@@ -266,9 +292,14 @@ private fun StatusCard(enabled: Boolean, lastRun: Long, lastFound: Int, lastErro
 
 @Composable
 private fun BatteryCard(context: Context, onDone: () -> Unit) {
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp)
     Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+        shape = shape,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .glassPanel(shape, tint = MaterialTheme.colorScheme.tertiaryContainer),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(tr(R.string.backup_battery_title), style = MaterialTheme.typography.titleSmall)

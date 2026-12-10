@@ -346,4 +346,9 @@
     <string name="stats_no_countries">1fichier bu indirmeler için ülke göstermiyor. Yanlış görünüyorsa: ⋮ → “Tanılama gönder”.</string>
     <string name="stats_none">Henüz indirme yok</string>
     <string name="download_stats_sub">Kaç kez ve hangi ülkelerden</string>
+    <string name="glass_design">Cam tasarımı</string>
+    <string name="glass_blur">Cam bulanıklığı</string>
+    <string name="glass_blur_sub">Çubuklar ve menüler arkalarındaki içeriği bulanıklaştırır. Uygulama yavaş gelirse kapatın</string>
+    <string name="bar_labels">Gezinme çubuğu yazıları</string>
+    <string name="bar_labels_sub">Simgelerin altında adları göster. Kapalı: yazıyı gizle ve simgeleri büyüt</string>
 </resources>

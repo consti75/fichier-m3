@@ -346,4 +346,9 @@
     <string name="stats_no_countries">1fichier zeigt für diese Downloads keine Länder an. Falls das nicht stimmt: ⋮ → „Diagnose senden“.</string>
     <string name="stats_none">Noch keine Downloads</string>
     <string name="download_stats_sub">Wie oft und aus welchen Ländern</string>
+    <string name="glass_design">Glas-Design</string>
+    <string name="glass_blur">Glas-Unschärfe</string>
+    <string name="glass_blur_sub">Leisten und Menüs lassen den Inhalt dahinter verschwommen durchscheinen. Ausschalten, falls die App langsamer wirkt</string>
+    <string name="bar_labels">Text in der Navigationsleiste</string>
+    <string name="bar_labels_sub">Namen unter den Symbolen anzeigen. Aus: Text ausblenden und größere Symbole</string>
 </resources>

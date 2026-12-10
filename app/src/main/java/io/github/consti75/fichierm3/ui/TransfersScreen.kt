@@ -2,6 +2,7 @@ package io.github.consti75.fichierm3.ui
 
 import android.content.ActivityNotFoundException
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,10 +10,15 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ClearAll
@@ -37,6 +43,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
@@ -47,6 +54,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -57,10 +66,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.consti75.fichierm3.MainViewModel
 import io.github.consti75.fichierm3.transfer.Transfer
@@ -81,44 +92,63 @@ fun TransfersScreen(model: MainViewModel, snackbar: SnackbarHostState) {
     val items = all.filter { it.kind == kind }.sortedWith(
         compareBy<Transfer> { it.status.finished }.thenByDescending { it.created },
     )
+    val screenHaze = rememberGlassHaze()
 
     Scaffold(
+        containerColor = Color.Transparent,
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
-            TopAppBar(
-                title = { Text(tr(R.string.transfers)) },
-                actions = {
-                    if (tab < 2) {
-                        val anyActive = items.any { !it.status.finished && it.status != TransferStatus.PAUSED }
-                        val anyPaused = items.any { it.status == TransferStatus.PAUSED || it.status == TransferStatus.FAILED }
-                        if (anyActive) IconButton(onClick = { model.transfers.pauseAll(kind) }) { Icon(Icons.Outlined.Pause, tr(R.string.pause_all)) }
-                        if (anyPaused) IconButton(onClick = { model.transfers.resumeAll(kind) }) { Icon(Icons.Outlined.PlayArrow, tr(R.string.resume_all)) }
-                        if (items.any { it.status.finished }) {
-                            IconButton(onClick = { model.transfers.clearFinished(kind) }) { Icon(Icons.Outlined.ClearAll, tr(R.string.clear_finished)) }
+            Column(Modifier.fillMaxWidth().glassTopBar(screenHaze)) {
+                TopAppBar(
+                    colors = glassTopBarColors(),
+                    title = { Text(tr(R.string.transfers)) },
+                    actions = {
+                        if (tab < 2) {
+                            val anyActive = items.any { !it.status.finished && it.status != TransferStatus.PAUSED }
+                            val anyPaused = items.any { it.status == TransferStatus.PAUSED || it.status == TransferStatus.FAILED }
+                            if (anyActive) IconButton(onClick = { model.transfers.pauseAll(kind) }) { Icon(Icons.Outlined.Pause, tr(R.string.pause_all)) }
+                            if (anyPaused) IconButton(onClick = { model.transfers.resumeAll(kind) }) { Icon(Icons.Outlined.PlayArrow, tr(R.string.resume_all)) }
+                            if (items.any { it.status.finished }) {
+                                IconButton(onClick = { model.transfers.clearFinished(kind) }) { Icon(Icons.Outlined.ClearAll, tr(R.string.clear_finished)) }
+                            }
+                        } else {
+                            IconButton(onClick = model::loadRemoteUploads) { Icon(Icons.Outlined.Refresh, tr(R.string.refresh)) }
                         }
-                    } else {
-                        IconButton(onClick = model::loadRemoteUploads) { Icon(Icons.Outlined.Refresh, tr(R.string.refresh)) }
-                    }
-                },
-            )
+                    },
+                )
+                PrimaryTabRow(
+                    selectedTabIndex = tab,
+                    containerColor = Color.Transparent,
+                    divider = {},
+                ) {
+                    val activeDown = all.count { it.kind == TransferKind.DOWNLOAD && !it.status.finished }
+                    val activeUp = all.count { it.kind == TransferKind.UPLOAD && !it.status.finished }
+                    TabWithBadge(tab == 0, tr(R.string.downloads), Icons.Outlined.CloudDownload, activeDown) { tab = 0 }
+                    TabWithBadge(tab == 1, tr(R.string.uploads), Icons.Outlined.CloudUpload, activeUp) { tab = 1 }
+                    TabWithBadge(tab == 2, tr(R.string.remote), Icons.Outlined.Public, 0) { tab = 2 }
+                }
+            }
+        },
+        bottomBar = {
+            val barSpace = LocalBottomBarSpace.current
+            if (barSpace > 0.dp) Spacer(Modifier.navigationBarsPadding().height(barSpace))
         },
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
-            PrimaryTabRow(selectedTabIndex = tab) {
-                val activeDown = all.count { it.kind == TransferKind.DOWNLOAD && !it.status.finished }
-                val activeUp = all.count { it.kind == TransferKind.UPLOAD && !it.status.finished }
-                TabWithBadge(tab == 0, tr(R.string.downloads), Icons.Outlined.CloudDownload, activeDown) { tab = 0 }
-                TabWithBadge(tab == 1, tr(R.string.uploads), Icons.Outlined.CloudUpload, activeUp) { tab = 1 }
-                TabWithBadge(tab == 2, tr(R.string.remote), Icons.Outlined.Public, 0) { tab = 2 }
-            }
+        val topPad = padding.calculateTopPadding()
+        val bottomPad = padding.calculateBottomPadding()
+        Box(Modifier.fillMaxSize().glassSource(screenHaze)) {
             if (tab == 2) {
-                RemoteList(model)
+                RemoteList(model, topPad, bottomPad)
             } else if (items.isEmpty()) {
-                EmptyTransfers(if (kind == TransferKind.DOWNLOAD) tr(R.string.no_downloads) else tr(R.string.no_uploads))
+                EmptyTransfers(
+                    if (kind == TransferKind.DOWNLOAD) tr(R.string.no_downloads) else tr(R.string.no_uploads),
+                    topPad,
+                    bottomPad,
+                )
             } else {
                 LazyColumn(
-                    contentPadding = PaddingValues(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = topPad + 12.dp, bottom = bottomPad + 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     items(items, key = { it.id }) { TransferCard(it, model, snackbar) }
@@ -145,9 +175,11 @@ private fun TransferCard(t: Transfer, model: MainViewModel, snackbar: SnackbarHo
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val manager = model.transfers
+    val shape = RoundedCornerShape(24.dp)
     Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+        shape = shape,
+        modifier = Modifier.fillMaxWidth().glassPanel(shape),
     ) {
         Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -217,7 +249,13 @@ private fun StatusIcon(t: Transfer) {
         TransferStatus.RUNNING -> (if (t.kind == TransferKind.DOWNLOAD) Icons.Outlined.CloudDownload else Icons.Outlined.CloudUpload) to
             MaterialTheme.colorScheme.tertiary
     }
-    Box(Modifier.size(40.dp).background(color.copy(alpha = 0.14f), MaterialTheme.shapes.medium), contentAlignment = Alignment.Center) {
+    Box(
+        Modifier
+            .size(40.dp)
+            .background(color.copy(alpha = 0.16f), MaterialTheme.shapes.medium)
+            .border(GlassBarDefaults.EdgeWidth, color.copy(alpha = 0.28f), MaterialTheme.shapes.medium),
+        contentAlignment = Alignment.Center,
+    ) {
         Icon(icon, null, tint = color)
     }
 }
@@ -252,10 +290,12 @@ private fun duration(secs: Long): String = when {
 }
 
 @Composable
-private fun EmptyTransfers(text: String) {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+private fun EmptyTransfers(text: String, topPad: Dp, bottomPad: Dp) {
+    Box(Modifier.fillMaxSize().padding(top = topPad, bottom = bottomPad), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Icon(Icons.Outlined.CloudDownload, null, Modifier.size(56.dp), tint = MaterialTheme.colorScheme.outline)
+            Box(Modifier.size(88.dp).glassPanel(CircleShape), contentAlignment = Alignment.Center) {
+                Icon(Icons.Outlined.CloudDownload, null, Modifier.size(44.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             Text(text, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -263,11 +303,25 @@ private fun EmptyTransfers(text: String) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun RemoteList(model: MainViewModel) {
+private fun RemoteList(model: MainViewModel, topPad: Dp, bottomPad: Dp) {
     LaunchedEffect(Unit) { if (model.remoteUploads == null) model.loadRemoteUploads() }
     val list = model.remoteUploads
-    PullToRefreshBox(isRefreshing = model.busy && list == null, onRefresh = model::loadRemoteUploads, modifier = Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 8.dp)) {
+    val refreshing = model.busy && list == null
+    val pullState = rememberPullToRefreshState()
+    PullToRefreshBox(
+        isRefreshing = refreshing,
+        onRefresh = model::loadRemoteUploads,
+        state = pullState,
+        indicator = {
+            PullToRefreshDefaults.Indicator(
+                state = pullState,
+                isRefreshing = refreshing,
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = topPad),
+            )
+        },
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = topPad + 8.dp, bottom = bottomPad + 8.dp)) {
             item {
                 InfoCard(
                     Icons.Outlined.Public,
@@ -277,6 +331,8 @@ private fun RemoteList(model: MainViewModel) {
             if (list != null && list.isEmpty()) item { EmptyState(tr(R.string.no_remote)) }
             items(list.orEmpty(), key = { it.id }) { r ->
                 ListItem(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp).glassPanel(MaterialTheme.shapes.large),
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                     leadingContent = {
                         Icon(
                             if (r.executed.isNotBlank()) Icons.Outlined.CheckCircle else Icons.Outlined.Schedule,

@@ -135,71 +135,85 @@ fun StatsDialog(title: String, files: List<StatsFile>, onDismiss: () -> Unit) {
     }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        val screenHaze = rememberGlassHaze()
         Surface(Modifier.fillMaxSize()) {
-            Scaffold(
-                topBar = {
-                    TopAppBar(
-                        title = {
-                            Column {
-                                Text(tr(R.string.download_stats), maxLines = 1)
-                                Text(title, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                        },
-                        navigationIcon = { IconButton(onClick = onDismiss) { Icon(Icons.Outlined.Close, tr(R.string.close)) } },
-                        actions = {
-                            IconButton(onClick = { attempt++ }) { Icon(Icons.Outlined.Refresh, tr(R.string.retry)) }
-                            Box {
-                                IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, tr(R.string.more)) }
-                                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                                    DropdownMenuItem(
-                                        text = { Text(tr(R.string.stats_diag)) },
-                                        leadingIcon = { Icon(Icons.Outlined.BugReport, null) },
-                                        onClick = { menu = false; shareDiagnostics() },
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text(tr(R.string.stats_web_logout)) },
-                                        leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Logout, null) },
-                                        onClick = { menu = false; engine?.logout(); ui = StatsUi.Login(null) },
-                                    )
+            GlassBackdrop(Modifier.fillMaxSize()) {
+                Scaffold(
+                    containerColor = androidx.compose.ui.graphics.Color.Transparent,
+                    topBar = {
+                        TopAppBar(
+                            colors = glassTopBarColors(),
+                            modifier = Modifier.glassTopBar(screenHaze),
+                            title = {
+                                Column {
+                                    Text(tr(R.string.download_stats), maxLines = 1)
+                                    Text(title, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
-                            }
-                        },
-                    )
-                },
-            ) { padding ->
-                Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
-                    // Unsichtbarer Browser: lädt die 1fichier-Seiten im Hintergrund.
-                    AndroidView(
-                        modifier = Modifier.size(1.dp).alpha(0f),
-                        factory = { ctx -> WebView(ctx).also { engine = WebStats(it) } },
-                        onRelease = { it.destroy() },
-                    )
-                    Box(Modifier.widthIn(max = 720.dp).fillMaxSize()) {
-                        when (val s = ui) {
-                            is StatsUi.Loading -> LoadingView(s.message)
-                            is StatsUi.Login -> LoginView(s.error) { email, pass ->
-                                val e = engine ?: return@LoginView
-                                scope.launch {
-                                    ui = StatsUi.Loading(tr(R.string.stats_connecting))
-                                    ui = when (val o = runCatching { e.login(email, pass) }.getOrElse { WebStats.Outcome.Failed("") }) {
-                                        WebStats.Outcome.LoggedIn -> { attempt++; StatsUi.Loading(tr(R.string.stats_reading)) }
-                                        WebStats.Outcome.NeedCode -> StatsUi.Code(null)
-                                        else -> StatsUi.Login(tr(R.string.stats_login_failed))
+                            },
+                            navigationIcon = { IconButton(onClick = onDismiss) { Icon(Icons.Outlined.Close, tr(R.string.close)) } },
+                            actions = {
+                                IconButton(onClick = { attempt++ }) { Icon(Icons.Outlined.Refresh, tr(R.string.retry)) }
+                                Box {
+                                    IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, tr(R.string.more)) }
+                                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                        DropdownMenuItem(
+                                            text = { Text(tr(R.string.stats_diag)) },
+                                            leadingIcon = { Icon(Icons.Outlined.BugReport, null) },
+                                            onClick = { menu = false; shareDiagnostics() },
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text(tr(R.string.stats_web_logout)) },
+                                            leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Logout, null) },
+                                            onClick = { menu = false; engine?.logout(); ui = StatsUi.Login(null) },
+                                        )
                                     }
                                 }
-                            }
-                            is StatsUi.Code -> CodeView(s.error) { code ->
-                                val e = engine ?: return@CodeView
-                                scope.launch {
-                                    ui = StatsUi.Loading(tr(R.string.stats_connecting))
-                                    ui = when (runCatching { e.code(code) }.getOrElse { WebStats.Outcome.Failed("") }) {
-                                        WebStats.Outcome.LoggedIn -> { attempt++; StatsUi.Loading(tr(R.string.stats_reading)) }
-                                        else -> StatsUi.Code(tr(R.string.stats_login_failed))
+                            },
+                        )
+                    },
+                ) { padding ->
+                    val topPad = padding.calculateTopPadding()
+                    val bottomPad = padding.calculateBottomPadding()
+                    Box(Modifier.fillMaxSize().glassSource(screenHaze), contentAlignment = Alignment.TopCenter) {
+                        // Unsichtbarer Browser: lädt die 1fichier-Seiten im Hintergrund.
+                        AndroidView(
+                            modifier = Modifier.size(1.dp).alpha(0f),
+                            factory = { ctx -> WebView(ctx).also { engine = WebStats(it) } },
+                            onRelease = { it.destroy() },
+                        )
+                        Box(Modifier.widthIn(max = 720.dp).fillMaxSize()) {
+                            when (val s = ui) {
+                                is StatsUi.Loading -> Box(Modifier.fillMaxSize().padding(top = topPad, bottom = bottomPad)) { LoadingView(s.message) }
+                                is StatsUi.Login -> Box(Modifier.fillMaxSize().padding(top = topPad, bottom = bottomPad)) {
+                                    LoginView(s.error) { email, pass ->
+                                        val e = engine ?: return@LoginView
+                                        scope.launch {
+                                            ui = StatsUi.Loading(tr(R.string.stats_connecting))
+                                            ui = when (runCatching { e.login(email, pass) }.getOrElse { WebStats.Outcome.Failed("") }) {
+                                                WebStats.Outcome.LoggedIn -> { attempt++; StatsUi.Loading(tr(R.string.stats_reading)) }
+                                                WebStats.Outcome.NeedCode -> StatsUi.Code(null)
+                                                else -> StatsUi.Login(tr(R.string.stats_login_failed))
+                                            }
+                                        }
                                     }
                                 }
+                                is StatsUi.Code -> Box(Modifier.fillMaxSize().padding(top = topPad, bottom = bottomPad)) {
+                                    CodeView(s.error) { code ->
+                                        val e = engine ?: return@CodeView
+                                        scope.launch {
+                                            ui = StatsUi.Loading(tr(R.string.stats_connecting))
+                                            ui = when (runCatching { e.code(code) }.getOrElse { WebStats.Outcome.Failed("") }) {
+                                                WebStats.Outcome.LoggedIn -> { attempt++; StatsUi.Loading(tr(R.string.stats_reading)) }
+                                                else -> StatsUi.Code(tr(R.string.stats_login_failed))
+                                            }
+                                        }
+                                    }
+                                }
+                                is StatsUi.Result -> ResultView(s, topPad, bottomPad)
+                                is StatsUi.Failed -> Box(Modifier.fillMaxSize().padding(top = topPad, bottom = bottomPad)) {
+                                    FailedView(s.reason, onRetry = { attempt++ }, onDiagnostics = ::shareDiagnostics)
+                                }
                             }
-                            is StatsUi.Result -> ResultView(s)
-                            is StatsUi.Failed -> FailedView(s.reason, onRetry = { attempt++ }, onDiagnostics = ::shareDiagnostics)
                         }
                     }
                 }
@@ -290,16 +304,26 @@ private fun countryName(code: String): String =
     Locale.Builder().setRegion(code).build().getDisplayCountry(appLocale()).ifBlank { code }
 
 @Composable
-private fun ResultView(r: StatsUi.Result) {
+private fun ResultView(r: StatsUi.Result, topPad: androidx.compose.ui.unit.Dp, bottomPad: androidx.compose.ui.unit.Dp) {
     val max = r.countries.maxOfOrNull { it.count }?.coerceAtLeast(1) ?: 1
     val sum = r.countries.sumOf { it.count }.coerceAtLeast(1)
+    val cardShape = RoundedCornerShape(28.dp)
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(
+            start = 16.dp,
+            end = 16.dp,
+            top = topPad + 16.dp,
+            bottom = bottomPad + 24.dp,
+        ),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer), modifier = Modifier.fillMaxWidth()) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+                shape = cardShape,
+                modifier = Modifier.fillMaxWidth().glassPanel(cardShape, tint = MaterialTheme.colorScheme.primaryContainer),
+            ) {
                 Column(Modifier.padding(20.dp)) {
                     Text(tr(R.string.stats_total), style = MaterialTheme.typography.titleMedium)
                     Text(fmt(r.total), style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.SemiBold)
@@ -335,7 +359,12 @@ private fun ResultView(r: StatsUi.Result) {
 
 @Composable
 private fun HighlightCard(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, c: CountryCount, modifier: Modifier) {
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh), modifier = modifier) {
+    val shape = RoundedCornerShape(24.dp)
+    Card(
+        colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+        shape = shape,
+        modifier = modifier.glassPanel(shape),
+    ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(icon, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
