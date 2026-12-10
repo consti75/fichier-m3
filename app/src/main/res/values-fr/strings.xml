@@ -346,8 +346,9 @@
     <string name="stats_no_countries">1fichier n’indique aucun pays pour ces téléchargements. Si cela semble faux : ⋮ → « Envoyer un diagnostic ».</string>
     <string name="stats_none">Aucun téléchargement pour l’instant</string>
     <string name="download_stats_sub">Combien de fois et depuis quels pays</string>
+    <string name="glass_design">Design en verre</string>
     <string name="glass_blur">Flou de verre</string>
-    <string name="glass_blur_sub">La barre en bas floute le contenu derrière elle. Désactiver si l’application semble lente</string>
-    <string name="bar_labels">Libellés dans la barre</string>
-    <string name="bar_labels_sub">Afficher les noms sous les icônes. Désactivé : uniquement des icônes plus grandes</string>
+    <string name="glass_blur_sub">Les barres et menus floutent le contenu derrière eux. Désactiver si l’application semble lente</string>
+    <string name="bar_labels">Texte dans la barre de navigation</string>
+    <string name="bar_labels_sub">Afficher les noms sous les icônes. Désactivé : masquer le texte et agrandir les icônes</string>
 </resources>

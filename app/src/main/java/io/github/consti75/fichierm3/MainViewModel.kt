@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
@@ -69,6 +70,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         private set
 
     var browser by mutableStateOf(BrowserState())
+
+    /** Zählt hoch, wenn „Dateien“ nochmal angetippt wird (Suche schließen usw.). */
+    var homeTick by mutableIntStateOf(0)
+        private set
         private set
     var busy by mutableStateOf(false)
         private set
@@ -168,6 +173,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         browser = browser.copy(path = browser.path.dropLast(1), query = "", selection = emptySet())
         load()
         return true
+    }
+
+    /** Zurück ins Startverzeichnis (nochmal auf „Dateien“ getippt). */
+    fun goHome() {
+        homeTick++
+        val atRoot = browser.path.size == 1 && browser.query.isEmpty() && browser.selection.isEmpty()
+        browser = browser.copy(path = browser.path.take(1), query = "", selection = emptySet())
+        if (!atRoot) load()
     }
 
     fun goTo(index: Int) {

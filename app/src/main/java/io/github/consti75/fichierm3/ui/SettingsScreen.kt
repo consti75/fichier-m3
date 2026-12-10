@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Logout
@@ -127,127 +128,172 @@ private fun SettingsMain(model: MainViewModel, snackbar: SnackbarHostState, onOf
     val scope = rememberCoroutineScope()
     val demo by model.demo.collectAsState()
 
+    val screenHaze = rememberGlassHaze()
+
     LaunchedEffect(Unit) { model.loadAccount() }
 
     Scaffold(
+        containerColor = Color.Transparent,
         snackbarHost = { SnackbarHost(snackbar) },
-        topBar = { TopAppBar(title = { Text(tr(R.string.settings)) }) },
+        topBar = {
+            TopAppBar(
+                title = { Text(tr(R.string.settings)) },
+                colors = glassTopBarColors(),
+                modifier = Modifier.glassTopBar(screenHaze),
+            )
+        },
         bottomBar = {
             val barSpace = LocalBottomBarSpace.current
             if (barSpace > 0.dp) Spacer(Modifier.navigationBarsPadding().height(barSpace))
         },
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding()), contentAlignment = Alignment.TopCenter) {
+        val topPad = padding.calculateTopPadding()
+        val bottomPad = padding.calculateBottomPadding()
+        Box(Modifier.fillMaxSize().glassSource(screenHaze), contentAlignment = Alignment.TopCenter) {
             Column(
-                Modifier.widthIn(max = 720.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = padding.calculateBottomPadding() + 24.dp),
+                Modifier
+                    .widthIn(max = 720.dp)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(top = topPad + 4.dp, bottom = bottomPad + 24.dp),
             ) {
                 val account = model.account
                 AccountCard(account, model.accountError, onRefresh = { model.loadAccount(force = true) })
 
                 Section(tr(R.string.account))
-                ClickSetting(Icons.Outlined.LocalOffer, tr(R.string.offers), tr(R.string.offers_sub), onClick = onOffers)
-                if (account != null) {
+                GlassGroup {
+                    ClickSetting(Icons.Outlined.LocalOffer, tr(R.string.offers), tr(R.string.offers_sub), onClick = onOffers)
+                    if (account != null) {
+                        GlassDivider()
+                        SwitchSetting(
+                            Icons.Outlined.Speed,
+                            tr(R.string.use_cdn),
+                            tr(R.string.use_cdn_sub),
+                            account.useCdn,
+                        ) { model.setUseCdn(it) }
+                    }
+                    GlassDivider()
+                    ClickSetting(Icons.Outlined.Redeem, tr(R.string.voucher), tr(R.string.voucher_sub)) { voucher = true }
+                }
+
+                Section(tr(R.string.glass_design))
+                GlassGroup {
                     SwitchSetting(
-                        Icons.Outlined.Speed,
-                        tr(R.string.use_cdn),
-                        tr(R.string.use_cdn_sub),
-                        account.useCdn,
-                    ) { model.setUseCdn(it) }
-                }
-                ClickSetting(Icons.Outlined.Redeem, tr(R.string.voucher), tr(R.string.voucher_sub)) { voucher = true }
-
-                Section(tr(R.string.backup))
-                ClickSetting(
-                    Icons.Outlined.Backup,
-                    tr(R.string.backup_auto),
-                    if (backup.enabled) tr(R.string.backup_on_summary, backup.folders.size) else tr(R.string.backup_off_summary),
-                    onClick = onBackup,
-                )
-
-                Section(tr(R.string.transfers))
-                SliderSetting(Icons.Outlined.CloudDownload, tr(R.string.parallel_downloads), settings.parallelDownloads) { v ->
-                    model.settings.update { it.copy(parallelDownloads = v) }
-                }
-                SliderSetting(Icons.Outlined.CloudUpload, tr(R.string.parallel_uploads), settings.parallelUploads) { v ->
-                    model.settings.update { it.copy(parallelUploads = v) }
-                }
-                SwitchSetting(Icons.Outlined.Wifi, tr(R.string.wifi_only), tr(R.string.wifi_only_sub), settings.wifiOnly) { v ->
-                    model.settings.update { it.copy(wifiOnly = v) }
-                    model.transfers.reschedulePending()
+                        Icons.Outlined.BlurOn,
+                        tr(R.string.glass_blur),
+                        tr(R.string.glass_blur_sub),
+                        settings.glassBlur,
+                    ) { v -> model.settings.update { it.copy(glassBlur = v) } }
+                    GlassDivider()
+                    SwitchSetting(
+                        Icons.Outlined.Label,
+                        tr(R.string.bar_labels),
+                        tr(R.string.bar_labels_sub),
+                        settings.barLabels,
+                    ) { v -> model.settings.update { it.copy(barLabels = v) } }
                 }
 
                 Section(tr(R.string.appearance))
-                if (Build.VERSION.SDK_INT >= 33) {
-                    val tag = L.current(context)
-                    ClickSetting(
-                        Icons.Outlined.Language,
-                        tr(R.string.language),
-                        L.languages.firstOrNull { it.first == tag }?.second ?: tr(R.string.language_system),
-                    ) { language = true }
-                }
-                ListItem(
-                    leadingContent = { Icon(Icons.Outlined.Palette, null) },
-                    headlineContent = { Text(tr(R.string.theme)) },
-                    supportingContent = {
-                        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                            listOf(
-                                ThemeMode.SYSTEM to tr(R.string.theme_system),
-                                ThemeMode.LIGHT to tr(R.string.theme_light),
-                                ThemeMode.DARK to tr(R.string.theme_dark),
-                            ).forEachIndexed { i, (mode, label) ->
-                                SegmentedButton(
-                                    selected = settings.theme == mode,
-                                    onClick = { model.settings.update { it.copy(theme = mode) } },
-                                    shape = SegmentedButtonDefaults.itemShape(i, 3),
-                                ) { Text(label) }
+                GlassGroup {
+                    if (Build.VERSION.SDK_INT >= 33) {
+                        val tag = L.current(context)
+                        ClickSetting(
+                            Icons.Outlined.Language,
+                            tr(R.string.language),
+                            L.languages.firstOrNull { it.first == tag }?.second ?: tr(R.string.language_system),
+                        ) { language = true }
+                        GlassDivider()
+                    }
+                    ListItem(
+                        leadingContent = { Icon(Icons.Outlined.Palette, null) },
+                        headlineContent = { Text(tr(R.string.theme)) },
+                        supportingContent = {
+                            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                                listOf(
+                                    ThemeMode.SYSTEM to tr(R.string.theme_system),
+                                    ThemeMode.LIGHT to tr(R.string.theme_light),
+                                    ThemeMode.DARK to tr(R.string.theme_dark),
+                                ).forEachIndexed { i, (mode, label) ->
+                                    SegmentedButton(
+                                        selected = settings.theme == mode,
+                                        onClick = { model.settings.update { it.copy(theme = mode) } },
+                                        shape = SegmentedButtonDefaults.itemShape(i, 3),
+                                    ) { Text(label) }
+                                }
                             }
-                        }
-                    },
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                )
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    SwitchSetting(
-                        Icons.Outlined.Palette,
-                        tr(R.string.dynamic_color),
-                        tr(R.string.dynamic_color_sub),
-                        settings.dynamicColor,
-                    ) { v -> model.settings.update { it.copy(dynamicColor = v) } }
+                        },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    )
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        GlassDivider()
+                        SwitchSetting(
+                            Icons.Outlined.Palette,
+                            tr(R.string.dynamic_color),
+                            tr(R.string.dynamic_color_sub),
+                            settings.dynamicColor,
+                        ) { v -> model.settings.update { it.copy(dynamicColor = v) } }
+                    }
                 }
-                SwitchSetting(
-                    Icons.Outlined.BlurOn,
-                    tr(R.string.glass_blur),
-                    tr(R.string.glass_blur_sub),
-                    settings.glassBlur,
-                ) { v -> model.settings.update { it.copy(glassBlur = v) } }
-                SwitchSetting(
-                    Icons.Outlined.Label,
-                    tr(R.string.bar_labels),
-                    tr(R.string.bar_labels_sub),
-                    settings.barLabels,
-                ) { v -> model.settings.update { it.copy(barLabels = v) } }
+
+                Section(tr(R.string.backup))
+                GlassGroup {
+                    ClickSetting(
+                        Icons.Outlined.Backup,
+                        tr(R.string.backup_auto),
+                        if (backup.enabled) tr(R.string.backup_on_summary, backup.folders.size) else tr(R.string.backup_off_summary),
+                        onClick = onBackup,
+                    )
+                }
+
+                Section(tr(R.string.transfers))
+                GlassGroup {
+                    SliderSetting(Icons.Outlined.CloudDownload, tr(R.string.parallel_downloads), settings.parallelDownloads) { v ->
+                        model.settings.update { it.copy(parallelDownloads = v) }
+                    }
+                    GlassDivider()
+                    SliderSetting(Icons.Outlined.CloudUpload, tr(R.string.parallel_uploads), settings.parallelUploads) { v ->
+                        model.settings.update { it.copy(parallelUploads = v) }
+                    }
+                    GlassDivider()
+                    SwitchSetting(Icons.Outlined.Wifi, tr(R.string.wifi_only), tr(R.string.wifi_only_sub), settings.wifiOnly) { v ->
+                        model.settings.update { it.copy(wifiOnly = v) }
+                        model.transfers.reschedulePending()
+                    }
+                }
 
                 Section(tr(R.string.about))
-                ClickSetting(Icons.Outlined.Info, "Fichier M3 ${BuildConfig.VERSION_NAME}", tr(R.string.about_text)) {
-                    // Wie bei Android: 7× tippen schaltet die Entwickler-Optionen frei.
-                    if (!model.developer && ++versionTaps >= 7) {
-                        model.enableDeveloper()
-                        scope.launch { snackbar.showSnackbar(tr(R.string.developer_enabled)) }
+                GlassGroup {
+                    ClickSetting(Icons.Outlined.Info, "Fichier M3 ${BuildConfig.VERSION_NAME}", tr(R.string.about_text)) {
+                        // Wie bei Android: 7× tippen schaltet die Entwickler-Optionen frei.
+                        if (!model.developer && ++versionTaps >= 7) {
+                            model.enableDeveloper()
+                            scope.launch { snackbar.showSnackbar(tr(R.string.developer_enabled)) }
+                        }
+                    }
+                    GlassDivider()
+                    ClickSetting(Icons.Outlined.Code, tr(R.string.source_code), "github.com/consti75/fichier-m3") {
+                        runCatching {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/consti75/fichier-m3")))
+                        }
+                    }
+                    GlassDivider()
+                    ClickSetting(Icons.Outlined.Favorite, tr(R.string.donate), tr(R.string.donate_sub)) {
+                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://ko-fi.com/consti75"))) }
                     }
                 }
-                ClickSetting(Icons.Outlined.Code, tr(R.string.source_code), "github.com/consti75/fichier-m3") {
-                    runCatching {
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/consti75/fichier-m3")))
-                    }
-                }
-                ClickSetting(Icons.Outlined.Favorite, tr(R.string.donate), tr(R.string.donate_sub)) {
-                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://ko-fi.com/consti75"))) }
-                }
+
                 if (model.developer || demo) {
                     Section(tr(R.string.developer))
-                    SwitchSetting(Icons.Outlined.Science, tr(R.string.demo_mode), tr(R.string.demo_mode_sub), demo) { model.setDemo(it) }
+                    GlassGroup {
+                        SwitchSetting(Icons.Outlined.Science, tr(R.string.demo_mode), tr(R.string.demo_mode_sub), demo) { model.setDemo(it) }
+                    }
                 }
-                ClickSetting(Icons.AutoMirrored.Outlined.Logout, tr(R.string.logout), tr(R.string.logout_sub), destructive = true) {
-                    confirmLogout = true
+
+                Spacer(Modifier.height(12.dp))
+                GlassGroup {
+                    ClickSetting(Icons.AutoMirrored.Outlined.Logout, tr(R.string.logout), tr(R.string.logout_sub), destructive = true) {
+                        confirmLogout = true
+                    }
                 }
             }
         }
@@ -301,9 +347,14 @@ private fun LanguageDialog(onDismiss: () -> Unit) {
 @Composable
 private fun AccountCard(info: AccountInfo?, error: String?, onRefresh: () -> Unit) {
     val context = LocalContext.current
+    val shape = RoundedCornerShape(28.dp)
     Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-        modifier = Modifier.fillMaxWidth().padding(16.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+        shape = shape,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .glassPanel(shape, tint = MaterialTheme.colorScheme.primaryContainer),
     ) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -397,7 +448,7 @@ fun Section(title: String) {
         title,
         style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 4.dp),
+        modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 18.dp, bottom = 4.dp),
     )
 }
 

@@ -2,6 +2,7 @@ package io.github.consti75.fichierm3.ui
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.spring
@@ -12,8 +13,9 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
@@ -30,13 +32,18 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarColors
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -48,7 +55,11 @@ import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
@@ -62,9 +73,8 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -72,10 +82,20 @@ import dev.chrisbanes.haze.HazeInputScale
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import kotlin.math.roundToInt
+
+/*
+ * Glas-Design (wie in MEGA Untis): durchscheinende, leicht getönte Flächen mit feinem Rand.
+ * Ist „Glas-Unschärfe“ an, verschwimmt der Inhalt unter Leisten (unten und oben) wirklich.
+ */
 
 /** Der Inhalt, den die schwebende Glas-Leiste verschwimmen lässt. Null = keine Unschärfe, nur getönte Fläche. */
 val LocalGlassHaze = staticCompositionLocalOf<HazeState?> { null }
+
+/** Einstellung „Glas-Unschärfe“: an = echte Unschärfe unter Leisten und Menüs. */
+val LocalGlassEnabled = staticCompositionLocalOf { true }
 
 /** Platz über der System-Navigationsleiste, den die schwebende Glas-Leiste belegt. */
 val LocalBottomBarSpace = staticCompositionLocalOf { 0.dp }
@@ -85,7 +105,7 @@ object GlassBarDefaults {
     val BarBottomMargin = 12.dp
     val ActionHeight = 52.dp
     val BarInset = 6.dp
-    val SlotMaxWidth = 96.dp
+    val SlotWidth = 104.dp
     val LabelPadding = 4.dp
     val EdgeWidth = 1.dp
 
@@ -117,6 +137,18 @@ object GlassBarDefaults {
     }
 }
 
+// ---------- Unschärfe-Quellen ----------
+
+/** Eigene Unschärfe-Quelle für eine Seite (z. B. für die Leiste oben). Null, wenn „Glas-Unschärfe“ aus ist. */
+@Composable
+fun rememberGlassHaze(): HazeState? {
+    val state = rememberHazeState()
+    return if (LocalGlassEnabled.current) state else null
+}
+
+/** Markiert den Inhalt, der unter Glasflächen verschwimmen soll. */
+fun Modifier.glassSource(haze: HazeState?): Modifier = if (haze != null) this.hazeSource(haze) else this
+
 /**
  * Füllt eine Fläche wie Glas: Ist [haze] da, verschwimmt der Inhalt darunter unter der Tönung [glass],
  * sonst wird die Tönung deckend auf den Hintergrund gelegt.
@@ -142,6 +174,128 @@ fun Modifier.glassFill(
         }
 }
 
+// ---------- Glasflächen ----------
+
+/** Leiste oben aus Glas: der Inhalt scrollt darunter durch und verschwimmt, unten ein feiner Rand. */
+@Composable
+fun Modifier.glassTopBar(haze: HazeState?): Modifier {
+    val edge = GlassBarDefaults.borderColor().copy(alpha = 0.35f)
+    val tint = MaterialTheme.colorScheme.surface.copy(alpha = if (GlassBarDefaults.isDark()) 0.45f else 0.6f)
+    return this
+        .glassFill(tint, RectangleShape, haze)
+        .drawWithContent {
+            drawContent()
+            val y = size.height - 0.5.dp.toPx()
+            drawLine(edge, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx())
+        }
+}
+
+/** Farben für TopAppBars auf einer Glas-Leiste: durchsichtig, die Glasfläche liefert [glassTopBar]. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun glassTopBarColors(container: Color = Color.Transparent): TopAppBarColors =
+    TopAppBarDefaults.topAppBarColors(containerColor = container, scrolledContainerColor = container)
+
+/**
+ * Glas-Karte (ohne Unschärfe, darunter liegt nur der Hintergrund): leicht getönt, oben ein Lichtschimmer,
+ * feiner Rand. [tint] färbt die Fläche (z. B. primaryContainer), sonst neutral.
+ */
+@Composable
+fun Modifier.glassPanel(shape: Shape = MaterialTheme.shapes.large, tint: Color? = null, selected: Boolean = false): Modifier {
+    val dark = GlassBarDefaults.isDark()
+    val base = when {
+        selected -> MaterialTheme.colorScheme.secondaryContainer
+        tint != null -> tint
+        else -> MaterialTheme.colorScheme.surfaceVariant
+    }
+    val fill = base.copy(alpha = if (dark) 0.34f else 0.55f)
+    val shine = Brush.verticalGradient(
+        listOf(Color.White.copy(alpha = if (dark) 0.07f else 0.35f), Color.Transparent),
+    )
+    val edge = if (selected) GlassBarDefaults.borderColor(selected = true)
+    else GlassBarDefaults.borderColor().copy(alpha = if (dark) 0.35f else 0.45f)
+    return this
+        .clip(shape)
+        .background(fill)
+        .background(shine)
+        .border(GlassBarDefaults.EdgeWidth, edge, shape)
+}
+
+/** Gruppe von Einstellungen/Einträgen auf einer gemeinsamen Glas-Karte (wie in MEGA Untis). */
+@Composable
+fun GlassGroup(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .glassPanel(RoundedCornerShape(24.dp))
+            .padding(vertical = 4.dp),
+        content = content,
+    )
+}
+
+/** Feine Trennlinie innerhalb einer [GlassGroup]. */
+@Composable
+fun GlassDivider() {
+    HorizontalDivider(
+        color = GlassBarDefaults.borderColor().copy(alpha = 0.25f),
+        modifier = Modifier.padding(start = 56.dp, end = 16.dp),
+    )
+}
+
+/** Runder Glas-Knopf (statt des normalen „Neu“-Knopfs), verschwimmt den Inhalt dahinter. */
+@Composable
+fun GlassFab(icon: ImageVector, text: String, haze: HazeState?, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val shape = CircleShape
+    val content = MaterialTheme.colorScheme.onPrimaryContainer
+    Row(
+        modifier
+            .pressScale(interaction)
+            .height(56.dp)
+            .glassFill(GlassBarDefaults.containerColor(selected = true), shape, haze)
+            .border(GlassBarDefaults.EdgeWidth, GlassBarDefaults.borderColor(selected = true), shape)
+            .clip(shape)
+            .clickable(interactionSource = interaction, indication = ripple(), role = Role.Button, onClick = onClick)
+            .padding(horizontal = 20.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(icon, null, tint = content)
+        Text(text, style = MaterialTheme.typography.labelLarge, color = content)
+    }
+}
+
+/**
+ * Hintergrund der App: sanfte Farbflecken in den Theme-Farben, damit die Glasflächen
+ * davor sichtbar durchscheinen.
+ */
+@Composable
+fun GlassBackdrop(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
+    val dark = GlassBarDefaults.isDark()
+    val primary = MaterialTheme.colorScheme.primary.copy(alpha = if (dark) 0.16f else 0.12f)
+    val tertiary = MaterialTheme.colorScheme.tertiary.copy(alpha = if (dark) 0.12f else 0.09f)
+    Box(
+        modifier
+            .background(MaterialTheme.colorScheme.background)
+            .drawWithContent {
+                val r = size.maxDimension * 0.65f
+                drawCircle(
+                    Brush.radialGradient(listOf(primary, Color.Transparent), center = Offset(0f, 0f), radius = r),
+                    radius = r,
+                    center = Offset(0f, 0f),
+                )
+                drawCircle(
+                    Brush.radialGradient(listOf(tertiary, Color.Transparent), center = Offset(size.width, size.height), radius = r),
+                    radius = r,
+                    center = Offset(size.width, size.height),
+                )
+                drawContent()
+            },
+        content = content,
+    )
+}
+
 /** Knöpfe geben beim Drücken leicht nach. */
 @Composable
 fun Modifier.pressScale(interactionSource: MutableInteractionSource, pressedScale: Float = 0.94f): Modifier {
@@ -157,6 +311,8 @@ fun Modifier.pressScale(interactionSource: MutableInteractionSource, pressedScal
     }
 }
 
+// ---------- Schwebende Navigationsleiste ----------
+
 @Immutable
 class GlassPillItem(
     val icon: ImageVector,
@@ -169,6 +325,7 @@ class GlassPillItem(
 /**
  * Schwebende Glas-Navigationsleiste unten (wie in MEGA Untis): eine runde Pille über dem Inhalt,
  * darunter verschwimmt der Inhalt, die Auswahl gleitet von Knopf zu Knopf.
+ * Alle Knöpfe sind gleich breit, Symbol und Text stehen genau in ihrer Mitte.
  */
 @Composable
 fun GlassPillBar(
@@ -186,41 +343,35 @@ fun GlassPillBar(
         val shape = CircleShape
         Box(
             modifier = Modifier
-                .widthIn(max = GlassBarDefaults.BarInset * 2 + GlassBarDefaults.SlotMaxWidth * items.size)
+                .widthIn(max = GlassBarDefaults.BarInset * 2 + GlassBarDefaults.SlotWidth * items.size)
                 .fillMaxWidth()
                 .height(GlassBarDefaults.BarHeight)
                 .glassFill(GlassBarDefaults.containerColor(), shape)
-                .border(GlassBarDefaults.EdgeWidth, GlassBarDefaults.borderColor(), shape),
+                .border(GlassBarDefaults.EdgeWidth, GlassBarDefaults.borderColor(), shape)
+                .padding(horizontal = GlassBarDefaults.BarInset),
+            contentAlignment = Alignment.CenterStart,
         ) {
-            BoxWithConstraints(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = GlassBarDefaults.BarInset),
+            // Wo jeder Knopf liegt, damit die Auswahl dorthin gleiten kann
+            val slots = remember { mutableStateMapOf<Int, IntRange>() }
+
+            SelectionIndicator(
+                span = slots[items.indexOfFirst { it.selected }],
+                modifier = Modifier.align(AbsoluteAlignment.CenterLeft),
+            )
+
+            Row(
+                modifier = Modifier.fillMaxSize(),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                // Wo jeder Knopf liegt, damit die Auswahl dorthin gleiten kann
-                val slots = remember { mutableStateMapOf<Int, IntRange>() }
-                val weights = if (showLabels) pillLabelWeights(items.map { it.label }, maxWidth) else items.map { 1f }
-
-                SelectionIndicator(
-                    span = slots[items.indexOfFirst { it.selected }],
-                    modifier = Modifier.align(AbsoluteAlignment.CenterLeft),
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    items.forEachIndexed { index, item ->
-                        PillAction(
-                            item = item,
-                            weight = weights[index],
-                            showLabel = showLabels,
-                            modifier = Modifier.onPlaced { coordinates ->
-                                val left = coordinates.positionInParent().x.roundToInt()
-                                slots[index] = left until left + coordinates.size.width
-                            },
-                        )
-                    }
+                items.forEachIndexed { index, item ->
+                    PillAction(
+                        item = item,
+                        showLabel = showLabels,
+                        modifier = Modifier.onPlaced { coordinates ->
+                            val left = coordinates.positionInParent().x.roundToInt()
+                            slots[index] = left until left + coordinates.size.width
+                        },
+                    )
                 }
             }
         }
@@ -248,17 +399,18 @@ private fun SelectionIndicator(span: IntRange?, modifier: Modifier = Modifier) {
 @Composable
 private fun RowScope.PillAction(
     item: GlassPillItem,
-    weight: Float,
     showLabel: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val contentColor by animateColorAsState(GlassBarDefaults.contentColor(item.selected), label = "pillContent")
+    // Ohne Beschriftung werden die Symbole deutlich größer (22 dp → 30 dp)
+    val iconSize by animateDpAsState(if (showLabel) 22.dp else 30.dp, label = "pillIconSize")
     val interactionSource = remember { MutableInteractionSource() }
     val haptics = LocalHapticFeedback.current
 
     Column(
         modifier = modifier
-            .weight(weight)
+            .weight(1f)
             .height(GlassBarDefaults.ActionHeight)
             .pressScale(interactionSource)
             .clip(CircleShape)
@@ -273,9 +425,8 @@ private fun RowScope.PillAction(
             )
             .semantics { selected = item.selected },
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
+        verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
     ) {
-        val iconSize = if (showLabel) 22.dp else 28.dp
         val iconContent: @Composable () -> Unit = {
             Icon(
                 imageVector = item.icon,
@@ -292,9 +443,10 @@ private fun RowScope.PillAction(
         }
         if (showLabel) {
             val style = MaterialTheme.typography.labelSmall
+            // Lange Namen (z. B. „Übertragungen“) werden etwas kleiner statt abgeschnitten
             BasicText(
                 text = item.label,
-                style = style.copy(color = contentColor),
+                style = style.copy(color = contentColor, textAlign = TextAlign.Center),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 autoSize = TextAutoSize.StepBased(
@@ -302,35 +454,8 @@ private fun RowScope.PillAction(
                     maxFontSize = style.fontSize,
                     stepSize = 0.5.sp,
                 ),
-                modifier = Modifier.padding(horizontal = GlassBarDefaults.LabelPadding),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = GlassBarDefaults.LabelPadding),
             )
-        }
-    }
-}
-
-/**
- * Breitenanteile der Knöpfe: gleich breit, solange jede Beschriftung in ihren Anteil passt,
- * sonst nach Länge der Beschriftung (der übrige Platz wird gleichmäßig verteilt), damit lange
- * Wörter wie „Übertragungen“ nicht abgeschnitten werden.
- */
-@Composable
-private fun pillLabelWeights(labels: List<String>, width: Dp): List<Float> {
-    val measurer = rememberTextMeasurer()
-    val style = MaterialTheme.typography.labelSmall
-    val density = LocalDensity.current
-    val labelWidths = remember(labels, style, density) {
-        labels.map { label ->
-            with(density) { measurer.measure(label, style, maxLines = 1).size.width.toDp() }
-        }
-    }
-    return remember(labelWidths, width) {
-        if (labels.isEmpty()) return@remember emptyList()
-        val needed = labelWidths.map { it + GlassBarDefaults.LabelPadding * 2 + 4.dp }
-        val total = needed.fold(0.dp) { sum, w -> sum + w }
-        when {
-            needed.all { it <= width / labels.size } -> labels.map { 1f }
-            total <= width -> needed.map { (it + (width - total) / labels.size).value }
-            else -> needed.map { it.value }
         }
     }
 }

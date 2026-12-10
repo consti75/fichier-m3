@@ -50,10 +50,12 @@ import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import io.github.consti75.fichierm3.ui.BrowserScreen
 import io.github.consti75.fichierm3.ui.FichierTheme
+import io.github.consti75.fichierm3.ui.GlassBackdrop
 import io.github.consti75.fichierm3.ui.GlassBarDefaults
 import io.github.consti75.fichierm3.ui.GlassPillBar
 import io.github.consti75.fichierm3.ui.GlassPillItem
 import io.github.consti75.fichierm3.ui.LocalBottomBarSpace
+import io.github.consti75.fichierm3.ui.LocalGlassEnabled
 import io.github.consti75.fichierm3.ui.LocalGlassHaze
 import io.github.consti75.fichierm3.ui.LoginScreen
 import io.github.consti75.fichierm3.ui.SettingsScreen
@@ -74,7 +76,9 @@ class MainActivity : ComponentActivity() {
         setContent {
             val settings by model.settings.state.collectAsState()
             FichierTheme(settings) {
-                Surface(Modifier.fillMaxSize()) { App(model, requestedTab) }
+                CompositionLocalProvider(LocalGlassEnabled provides settings.glassBlur) {
+                    Surface(Modifier.fillMaxSize()) { App(model, requestedTab) }
+                }
             }
         }
     }
@@ -165,12 +169,15 @@ private fun App(model: MainViewModel, requestedTab: MutableStateFlow<Int?>) {
         CompositionLocalProvider(
             LocalBottomBarSpace provides if (showBar) GlassBarDefaults.BottomBarSpace else 0.dp,
         ) {
+            GlassBackdrop(
+                Modifier
+                    .fillMaxSize()
+                    .then(if (blur) Modifier.hazeSource(hazeState) else Modifier),
+            ) {
             Crossfade(
                 targetState = tab,
                 animationSpec = tween(180),
-                modifier = Modifier
-                    .fillMaxSize()
-                    .then(if (blur) Modifier.hazeSource(hazeState) else Modifier),
+                modifier = Modifier.fillMaxSize(),
                 label = "mainTab",
             ) { currentTab ->
                 when (currentTab) {
@@ -178,6 +185,7 @@ private fun App(model: MainViewModel, requestedTab: MutableStateFlow<Int?>) {
                     1 -> TransfersScreen(model, snackbar)
                     else -> SettingsScreen(model, snackbar, onSubPageChange = { settingsSubPage = it })
                 }
+            }
             }
         }
 
@@ -195,7 +203,8 @@ private fun App(model: MainViewModel, requestedTab: MutableStateFlow<Int?>) {
                             label = tr(d.label),
                             selected = tab == i,
                             badgeCount = if (i == 1) active else 0,
-                            onClick = { tab = i },
+                            // Nochmal auf „Dateien“ tippen: zurück ins Startverzeichnis
+                            onClick = { if (i == 0 && tab == 0) model.goHome() else tab = i },
                         )
                     },
                     showLabels = settings.barLabels,

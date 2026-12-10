@@ -24,7 +24,8 @@ ein Redmi-Smartphone (Android 16, HyperOS 3) und ein Xiaomi Pad 6.
 - `KeyVault.kt` – API-Schlüssel verschlüsselt im Android Keystore
 - `AppSettings.kt` – Einstellungen (Parallelität, WLAN, Design, Sortierung)
 - `MainViewModel.kt` – Zustand, Ordner-Cache, alle Aktionen
-- `MainActivity.kt` – Navigation (NavigationSuiteScaffold), Teilen-Menü
+- `MainActivity.kt` – Navigation (schwebende Glas-Leiste `GlassPillBar`), `GlassBackdrop`, Teilen-Menü
+- `ui/GlassBar.kt` – Glas-Bausteine (`GlassPillBar`, `glassTopBar`, `glassPanel`, `GlassGroup`, `GlassFab`, `GlassBackdrop`, Haze-Unschärfe)
 - `transfer/` – Downloads/Uploads: Liste (JSON-Datei), WorkManager-Worker, Benachrichtigungen
 - `ui/` – Bildschirme (Login, Dateien, Übertragungen, Einstellungen, Angebote, Sichern), Dialoge, Theme
 - `backup/` – automatisches Sichern (WorkManager-Job, gemerkte Dateien in `backup_seen.json`)
@@ -99,6 +100,12 @@ unsichtbar). Zusätzlich: Suche per Name (`files.pl?dir_id=0&search=…`), Code 
 der Seiten (Bilder, Karte) dauerte im frischen WebView zu lange. `stats/PageLoader.kt`: keine Bilder
 (`blockNetworkImage`), wartet nur auf das neue Dokument (Markierung `window.__fm_old`, `readyState`),
 45 s; Statistik und Preise versuchen es bei Fehler einmal automatisch erneut; Grund wird klein angezeigt.
+1.5.0: Durchgehendes Glas-Design wie in MEGA Untis (`ui/GlassBar.kt`, Haze 1.6.10): schwebende
+Glas-Navigationsleiste mit gleich breiten, exakt zentrierten Knöpfen, Option zum Ausblenden des Textes
+mit größeren Symbolen (22 dp → 30 dp, Bereich „Glas-Design“ in den Einstellungen), verschwimmende
+Kopfzeilen (`glassTopBar`), Glas-„Neu“-Knopf (`GlassFab`), Glas-Karten (`glassPanel`/`GlassGroup`),
+`GlassBackdrop`, Fenster-Unschärfe hinter `AppSheet` (Android 12+) sowie Sprung zurück ins
+Startverzeichnis bei erneutem Tippen auf „Dateien“ (`MainViewModel.goHome()`).
 0.4.2: Menüs von unten als eigenes `AppSheet` statt ModalBottomSheet (Tipps gingen weiter verloren).
 Hinweis: 1fichier.com ist aus der Claude-Umgebung nicht erreichbar, der Aufbau der Preisseite
 ist daher unbekannt; ein Zerlegen der Seite (Scraping) wäre erst mit ihrem HTML möglich.

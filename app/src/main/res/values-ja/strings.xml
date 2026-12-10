@@ -346,8 +346,9 @@
     <string name="stats_no_countries">1fichier はこれらのダウンロードの国を表示していません。おかしい場合は ⋮ →「診断を送信」。</string>
     <string name="stats_none">まだダウンロードはありません</string>
     <string name="download_stats_sub">回数と国別</string>
+    <string name="glass_design">ガラスデザイン</string>
     <string name="glass_blur">ガラスぼかし</string>
-    <string name="glass_blur_sub">下部のバーが背後のコンテンツをぼかします。動作が重い場合はオフにしてください</string>
-    <string name="bar_labels">バーのラベル</string>
-    <string name="bar_labels_sub">アイコンの下に名前を表示します。オフ：大きいアイコンのみ</string>
+    <string name="glass_blur_sub">バーやメニューが背後のコンテンツをぼかします。動作が重い場合はオフにしてください</string>
+    <string name="bar_labels">ナビゲーションバーのラベル</string>
+    <string name="bar_labels_sub">アイコンの下に文字を表示します。オフ：文字を隠してアイコンを大きく表示</string>
 </resources>

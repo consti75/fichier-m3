@@ -113,10 +113,15 @@ fun OffersScreen(model: MainViewModel, snackbar: SnackbarHostState, onBack: () -
         prices = if (page == null) PricesUi.Unavailable(e.lastError) else PricesUi.Live(page)
     }
 
+    val screenHaze = rememberGlassHaze()
+
     Scaffold(
+        containerColor = Color.Transparent,
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
+                colors = glassTopBarColors(),
+                modifier = Modifier.glassTopBar(screenHaze),
                 title = { Text(tr(R.string.offers)) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, tr(R.string.back)) } },
                 actions = {
@@ -146,7 +151,9 @@ fun OffersScreen(model: MainViewModel, snackbar: SnackbarHostState, onBack: () -
             )
         },
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
+        val topPad = padding.calculateTopPadding()
+        val bottomPad = padding.calculateBottomPadding()
+        Box(Modifier.fillMaxSize().glassSource(screenHaze), contentAlignment = Alignment.TopCenter) {
             // Unsichtbarer Browser: lädt die Preisseite im Hintergrund.
             AndroidView(
                 modifier = Modifier.size(1.dp).alpha(0f),
@@ -154,7 +161,11 @@ fun OffersScreen(model: MainViewModel, snackbar: SnackbarHostState, onBack: () -
                 onRelease = { it.destroy() },
             )
             Column(
-                Modifier.widthIn(max = 720.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
+                Modifier
+                    .widthIn(max = 720.dp)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = 16.dp, end = 16.dp, top = topPad + 16.dp, bottom = bottomPad + 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 model.account?.let { info ->
@@ -210,10 +221,12 @@ fun OffersScreen(model: MainViewModel, snackbar: SnackbarHostState, onBack: () -
 /** Aktions-Banner der Preisseite (z. B. Weihnachtsangebot). */
 @Composable
 private fun PromoCard(text: String, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(24.dp)
     Card(
         onClick = onClick,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
-        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+        shape = shape,
+        modifier = Modifier.fillMaxWidth().glassPanel(shape, tint = MaterialTheme.colorScheme.tertiaryContainer),
     ) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.LocalOffer, null, tint = MaterialTheme.colorScheme.onTertiaryContainer)
@@ -232,15 +245,16 @@ private fun PromoCard(text: String, onClick: () -> Unit) {
 @Composable
 private fun PlanCardView(card: PlanCard, onOpen: (String) -> Unit) {
     val gold = card.name.contains("gold", ignoreCase = true)
+    val shape = RoundedCornerShape(28.dp)
+    val tint = when {
+        card.current -> MaterialTheme.colorScheme.primaryContainer
+        gold -> MaterialTheme.colorScheme.tertiaryContainer
+        else -> null
+    }
     Card(
-        colors = CardDefaults.cardColors(
-            containerColor = when {
-                card.current -> MaterialTheme.colorScheme.primaryContainer
-                gold -> MaterialTheme.colorScheme.tertiaryContainer
-                else -> MaterialTheme.colorScheme.surfaceContainerHigh
-            },
-        ),
-        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+        shape = shape,
+        modifier = Modifier.fillMaxWidth().glassPanel(shape, tint = tint),
     ) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -289,11 +303,16 @@ private fun PlanCardView(card: PlanCard, onOpen: (String) -> Unit) {
 
 @Composable
 private fun PriceRowView(p: PlanPrice, onClick: () -> Unit) {
+    val dark = GlassBarDefaults.isDark()
     Surface(
         onClick = onClick,
-        color = MaterialTheme.colorScheme.surface,
+        color = MaterialTheme.colorScheme.surface.copy(alpha = if (dark) 0.45f else 0.72f),
         shape = RoundedCornerShape(16.dp),
-        border = if (p.best) androidx.compose.foundation.BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
+        border = if (p.best) {
+            androidx.compose.foundation.BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+        } else {
+            androidx.compose.foundation.BorderStroke(GlassBarDefaults.EdgeWidth, GlassBarDefaults.borderColor().copy(alpha = 0.35f))
+        },
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -362,11 +381,11 @@ private fun ReferenceOffers(onBuy: () -> Unit) {
 
 @Composable
 private fun OfferCard(name: String, price: String, features: List<String>, highlight: Boolean, onBuy: () -> Unit) {
+    val shape = RoundedCornerShape(28.dp)
     Card(
-        colors = CardDefaults.cardColors(
-            containerColor = if (highlight) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-        ),
-        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+        shape = shape,
+        modifier = Modifier.fillMaxWidth().glassPanel(shape, tint = if (highlight) MaterialTheme.colorScheme.tertiaryContainer else null),
     ) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

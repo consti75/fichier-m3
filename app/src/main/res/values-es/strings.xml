@@ -346,8 +346,9 @@
     <string name="stats_no_countries">1fichier no muestra países para estas descargas. Si parece incorrecto: ⋮ → «Enviar diagnóstico».</string>
     <string name="stats_none">Aún no hay descargas</string>
     <string name="download_stats_sub">Cuántas veces y desde qué países</string>
+    <string name="glass_design">Diseño de cristal</string>
     <string name="glass_blur">Desenfoque de cristal</string>
-    <string name="glass_blur_sub">La barra inferior desenfoca el contenido detrás de ella. Desactívalo si la app va lenta</string>
-    <string name="bar_labels">Etiquetas en la barra</string>
-    <string name="bar_labels_sub">Mostrar nombres debajo de los iconos. Desactivado: solo iconos más grandes</string>
+    <string name="glass_blur_sub">Las barras y los menús desenfocan el contenido detrás de ellos. Desactívalo si la app va lenta</string>
+    <string name="bar_labels">Texto en la barra de navegación</string>
+    <string name="bar_labels_sub">Mostrar nombres debajo de los iconos. Desactivado: ocultar texto e iconos más grandes</string>
 </resources>
