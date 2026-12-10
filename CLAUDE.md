@@ -12,6 +12,9 @@ ein Redmi-Smartphone (Android 16, HyperOS 3) und ein Xiaomi Pad 6.
   `SIGNING_PASSWORD` (Alias `fichierm3`, PKCS12). Artifact `fichier-m3-apk`.
 - Lokal: `./gradlew assembleRelease` bzw. `assembleDebug` (Android SDK 37.2, JDK 17+). Ohne die
   Umgebungsvariablen `SIGNING_KEYSTORE`/`SIGNING_PASSWORD` wird mit dem Debug-Schlüssel signiert.
+- Release: Workflow `.github/workflows/release.yml` (von Hand starten, „Run workflow“) baut die
+  signierte APK und legt Release `v<versionName>` an (Text: `.github/release-notes.md`). Claude darf in
+  dieser Umgebung keine Releases anlegen (GitHub-API 403) – der Besitzer startet den Workflow.
 - Debug-Builds ruckeln bei Compose deutlich: Leistung immer mit Release-Build beurteilen.
 
 ## Code
