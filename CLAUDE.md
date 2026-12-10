@@ -81,7 +81,20 @@ lieferte viel doppeltes (Reiter für Laufzeiten, Karten ohne erkannte Überschri
 als Textdatei geteilt (`ui/ShareDiagnostics.kt`, FileProvider `${applicationId}.files`) und enthält die
 rohen Antworten von files.pl/info.pl bzw. das bereinigte HTML von tarifs.html (`data-fm-hidden` =
 unsichtbar). Zusätzlich: Suche per Name (`files.pl?dir_id=0&search=…`), Code irgendwo im Element.
-Nächster Schritt: mit diesen Dateien Parser für Statistik und Preise fest auf den echten Aufbau bauen.
+1.3: echter Aufbau (Diagnose des Besitzers, Dezember 2026):
+- Fehler „files.pl: no result“: neuer WebView meldete zuerst about:blank als geladen, XHR lief dort ins
+  Leere. `onPageFinished` ignoriert jetzt about:-Seiten.
+- files.pl: `<li class="file ext_gif" rel="C_<dir>_<code>"><div class="dF"><a …>Name</a></div><div class="dD">…`
+  (Suche: Parameter `search`).
+- info.pl ist eine ganze Seite „File statistics“: Tabelle Datei/Größe/Prüfsumme, `h2` „Downloads by date“
+  mit Tabelle Date | Downloads (`td.dt-num`), lädt jVectorMap (Weltkarte). Länderwerte vermutet im
+  Karten-Skript (`"FR": 12`) oder in einer Tabelle – noch mit einer Datei MIT Downloads zu bestätigen
+  (die getestete hatte keine). „Statistiken werden alle 24 Stunden aktualisiert.“
+- tarifs.html: `.tier` (`.tier-name`, `.tier-from`, `.tier-badge`, `.tier-feat` mit „ · “, `.tier-price`,
+  Klasse `current` = eigener Tarif), danach je Tarif `h2.plans-title` + `.notice` + `.plans` mit
+  `a.plan` (`.promo-tag`, `.plan-dur`, `.plan-now`, `s.plan-was`, `.plan-meta`, Klasse `best`, href
+  `console/abo.pl?abo=N` bzw. `cdn.pl?ddl=N`), Hinweise `.tier-notes p`, Aktion `#promobar a`.
+  Seite ist Englisch/Französisch (`?lg=`). Echte Antworten liegen nicht im Repo.
 0.4.2: Menüs von unten als eigenes `AppSheet` statt ModalBottomSheet (Tipps gingen weiter verloren).
 Hinweis: 1fichier.com ist aus der Claude-Umgebung nicht erreichbar, der Aufbau der Preisseite
 ist daher unbekannt; ein Zerlegen der Seite (Scraping) wäre erst mit ihrem HTML möglich.

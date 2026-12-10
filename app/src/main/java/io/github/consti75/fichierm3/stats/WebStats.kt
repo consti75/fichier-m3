@@ -50,8 +50,10 @@ class WebStats(private val web: WebView) {
         CookieManager.getInstance().setAcceptCookie(true)
         web.webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView, url: String?) {
+                // Ein neuer WebView meldet zuerst „about:blank“ fertig: das ist noch nicht die Seite.
+                if (url.isNullOrEmpty() || url.startsWith("about:")) return
                 CookieManager.getInstance().flush()
-                pageLoaded?.complete(url.orEmpty())
+                pageLoaded?.complete(url)
             }
         }
     }
@@ -118,50 +120,45 @@ class WebStats(private val web: WebView) {
         val missing = wanted.size - rels.size
         if (rels.isEmpty()) return Outcome.Failed("files not found in console list")
 
-        // 2. Downloads der Dateien (info.pl, mehrere Dateien pro Anfrage)
-        val result = HashMap<String, FileInfo>()
+        // 2. Statistik der Dateien (info.pl, mehrere Dateien pro Anfrage, Seite fasst sie zusammen)
+        val countries = HashMap<String, Long>()
+        var total = 0L
+        var pages = 0
         for (chunk in rels.entries.chunked(INFO_CHUNK)) {
             progress(step++, steps)
             delay(PAUSE)
             val arg = JSONArray(chunk.map { it.value }).toString()
             val o = runCatching { JSONObject(js(INFO_JS.replace("@RELS@", arg))) }.getOrNull()
             if (o == null) { note("info.pl: no result"); continue }
-            val rows = o.optJSONArray("rows") ?: JSONArray()
-            note("info.pl status ${o.optInt("status")} len ${o.optInt("len")} rows ${rows.length()}")
-            if (infoOutline.isEmpty()) infoOutline = outline(rows, chunk.map { it.key })
             if (infoRaw.isEmpty()) infoRaw = o.optString("raw")
-            result.putAll(parseInfo(rows, chunk.map { it.key }.toSet()))
+            if (infoOutline.isEmpty()) infoOutline = outline(o)
+            val page = parseInfoPage(o)
+            note("info.pl status ${o.optInt("status")} len ${o.optInt("len")} tables ${o.optJSONArray("tables")?.length()} -> $page")
+            if (page == null) continue
+            pages++
+            total += page.total
+            page.countries.forEach { (c, n) -> countries.merge(c, n, Long::plus) }
         }
         progress(steps, steps)
-        if (result.isEmpty()) return Outcome.Failed("no statistics in info.pl")
-
-        val countries = HashMap<String, Long>()
-        result.values.forEach { f -> f.countries.forEach { (c, n) -> countries.merge(c, n, Long::plus) } }
-        val total = result.values.sumOf { it.total }
-        note("parsed ${result.size} files, total $total, countries ${countries.size}")
+        if (pages == 0) return Outcome.Failed("no statistics in info.pl")
         return Outcome.Stats(
             countries = countries.map { CountryCount(it.key, it.value) }.sortedByDescending { it.count },
             total = total,
-            files = result.size,
+            files = rels.size,
             missing = missing,
         )
     }
 
-    /** Aufbau der info.pl-Antwort für die Diagnose: Klassen, kurze Zelltexte, Bilder, Link-Form. */
-    private fun outline(rows: JSONArray, codes: List<String>): String = buildString {
-        for (i in 0 until minOf(rows.length(), 40)) {
-            val r = rows.optJSONObject(i) ?: continue
-            append("tr.").append(r.optString("c")).append(": ")
-            val cells = r.optJSONArray("cells") ?: JSONArray()
-            for (j in 0 until cells.length()) {
-                val c = cells.optJSONArray(j) ?: continue
-                var t = c.optString(0).take(40) + (c.optString(1).takeIf { it.isNotBlank() }?.let { " [img ${it.take(80)}]" } ?: "") +
-                    (c.optString(2).takeIf { it.isNotBlank() }?.let { " [a ${it.substringBefore('?').takeLast(40)}${if ('?' in it) "?…" else ""}]" } ?: "")
-                codes.forEach { t = t.replace(it, "<code>") }
-                append(t).append(" ; ")
-            }
-            append('\n')
+    /** Aufbau der info.pl-Antwort für die Diagnose: Tabellen mit Überschrift, Kopf und Zeilen. */
+    private fun outline(o: JSONObject): String = buildString {
+        val tables = o.optJSONArray("tables") ?: JSONArray()
+        for (i in 0 until tables.length()) {
+            val t = tables.optJSONObject(i) ?: continue
+            append("table \"").append(t.optString("title")).append("\" head ").append(t.optJSONArray("head")).append('\n')
+            val rows = t.optJSONArray("rows") ?: JSONArray()
+            for (r in 0 until minOf(rows.length(), 12)) append("  ").append(rows.optJSONArray(r).toString().take(300)).append('\n')
         }
+        append("scripts with map data: ").append(o.optString("scripts").contains("vectorMap")).append('\n')
     }
 
     /** Anmelden auf der Webseite. Danach erneut [fileStats] aufrufen. */
@@ -274,6 +271,7 @@ class WebStats(private val web: WebView) {
         pageLoaded = done
         web.loadUrl(url)
         withTimeout(30_000) { done.await() }
+        delay(300)
     }
 
     /** JavaScript ausführen, das ein Formular abschickt, und auf die nächste Seite warten. */
@@ -332,19 +330,26 @@ class WebStats(private val web: WebView) {
               x.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
               x.send(body);
               var html = x.responseText || '';
-              if (!/<table/i.test(html)) html = '<table>' + html + '</table>';
               var d = new DOMParser().parseFromString(html, 'text/html');
+              function t(e){ return e ? (e.textContent || '').replace(/\s+/g, ' ').trim() : ''; }
               function cell(c){
                 var imgs = Array.prototype.slice.call(c.querySelectorAll('img,[class*="flag"],[class*="fi-"]')).map(function(i){
                   return [i.getAttribute('alt'), i.getAttribute('title'), i.getAttribute('src'), i.className].filter(Boolean).join(' ');
                 }).join(' ');
-                var a = c.querySelector('a[href]');
-                return [(c.textContent || '').trim().slice(0, 120), imgs.slice(0, 200), a ? a.getAttribute('href') : '', c.getAttribute('title') || ''];
+                return [t(c).slice(0, 120), (imgs + ' ' + (c.getAttribute('title') || '')).trim().slice(0, 200)];
               }
-              var rows = Array.prototype.slice.call(d.querySelectorAll('tr')).map(function(tr){
-                return {c: tr.className || '', cells: Array.prototype.slice.call(tr.cells).map(cell)};
+              var tables = Array.prototype.slice.call(d.querySelectorAll('table')).map(function(tb){
+                var h = tb.previousElementSibling;
+                while (h && !/^H[1-4]$/.test(h.tagName)) h = h.previousElementSibling;
+                var head = Array.prototype.slice.call(tb.querySelectorAll('th')).map(t);
+                var rows = Array.prototype.slice.call(tb.rows).filter(function(r){ return r.querySelector('td'); })
+                  .map(function(r){ return Array.prototype.slice.call(r.cells).map(cell); });
+                return {title: t(h), head: head, rows: rows.slice(0, 400)};
               });
-              return JSON.stringify({status: x.status, len: html.length, rows: rows, raw: html.replace(/\s+/g, ' ').slice(0, 40000)});
+              var scripts = Array.prototype.slice.call(d.querySelectorAll('script:not([src])')).map(function(s){ return s.textContent || ''; })
+                .filter(function(s){ return /vectorMap|values|countr|pays/i.test(s); }).join('\n').slice(0, 100000);
+              return JSON.stringify({status: x.status, len: html.length, tables: tables, scripts: scripts,
+                login: !!d.querySelector('input[type="password"]'), raw: html.replace(/\s+/g, ' ').slice(0, 40000)});
             })(@RELS@)
         """
 
@@ -442,59 +447,64 @@ data class StatsFile(val url: String, val dirId: Long, val name: String = "")
 internal fun codeOf(url: String): String? =
     url.substringAfter('?', "").substringBefore('&').trim().takeIf { it.isNotEmpty() }
 
-internal data class FileInfo(val total: Long, val countries: Map<String, Long>)
+internal data class InfoPage(val total: Long, val countries: Map<String, Long>)
+
+private val DOWNLOADS_RE = Regex("""(?i)download|t[ée]l[ée]chargement""")
+private val COUNTRY_HEAD_RE = Regex("""(?i)countr|pays|land|pa[ií]s|paese""")
+private val MAP_PAIR_RE = Regex("""["']?\b([A-Z]{2})\b["']?\s*:\s*["']?(\d{1,12})\b""")
 
 /**
- * Antwort von info.pl auswerten. Aufbau laut Konsolen-Skript: je Datei eine Zeile, deren erste
- * Zelle einen Link `…?CODE` hat; danach Download-Zeilen (Klasse `t` bzw. `t1`) und eine
- * Summenzeile (Gesamtzahl in Zelle 3). Eine Zeile mit nur einer Zelle heißt „noch nie geladen“.
- * Das Land steht in einer der Download-Zellen (Name, Kürzel oder Flagge), die Anzahl – falls die
- * Zeilen zusammengefasst sind – in Zelle 3, sonst zählt jede Zeile als ein Download.
+ * Seite „File statistics“ von info.pl (Stand Dezember 2026): Tabelle mit Datei/Größe/Prüfsumme,
+ * Tabelle „Downloads by date“ (Spalten Date | Downloads), dazu eine Weltkarte (jVectorMap), deren
+ * Werte pro Land im Skript stehen, oder eine Tabelle mit Ländern.
+ * Liefert null, wenn die Seite keine Statistik enthält.
  */
-internal fun parseInfo(rows: JSONArray, codes: Set<String>): Map<String, FileInfo> {
-    val out = LinkedHashMap<String, FileInfo>()
-    var current: String? = null
+internal fun parseInfoPage(o: JSONObject): InfoPage? {
+    val tables = o.optJSONArray("tables") ?: return null
     var total: Long? = null
-    var counted = 0L
-    var countries = HashMap<String, Long>()
-
-    fun finish() {
-        val c = current ?: return
-        out[c] = FileInfo(total ?: counted, countries)
-    }
-
-    for (i in 0 until rows.length()) {
-        val r = rows.optJSONObject(i) ?: continue
-        val cells = r.optJSONArray("cells") ?: continue
-        fun text(j: Int) = cells.optJSONArray(j)?.optString(0).orEmpty()
-        fun img(j: Int) = cells.optJSONArray(j)?.let { it.optString(1) + " " + it.optString(3) }.orEmpty().trim()
-        fun href(j: Int) = cells.optJSONArray(j)?.optString(2).orEmpty()
-
-        val head = href(0).takeIf { '?' in it }?.substringAfterLast('?')?.substringBefore('&')
-        if (head != null && head in codes) {
-            finish()
-            current = head; total = null; counted = 0; countries = HashMap()
+    val fromTables = HashMap<String, Long>()
+    for (i in 0 until tables.length()) {
+        val t = tables.optJSONObject(i) ?: continue
+        val title = t.optString("title")
+        val head = t.optJSONArray("head")?.let { h -> (0 until h.length()).map { h.optString(it) } }.orEmpty()
+        val rows = t.optJSONArray("rows") ?: JSONArray()
+        val isCountry = COUNTRY_HEAD_RE.containsMatchIn(title) || head.any { COUNTRY_HEAD_RE.containsMatchIn(it) }
+        val col = head.indexOfLast { DOWNLOADS_RE.containsMatchIn(it) }
+        if (!isCountry && (col >= 0 || DOWNLOADS_RE.containsMatchIn(title))) {
+            // Downloads nach Datum: Spalte „Downloads“ aufsummieren (leere Zeile = keine Downloads)
+            var sum = 0L
+            for (r in 0 until rows.length()) {
+                val cells = rows.optJSONArray(r) ?: continue
+                val j = if (col >= 0 && col < cells.length()) col else cells.length() - 1
+                sum += number(cells.optJSONArray(j)?.optString(0).orEmpty()) ?: 0
+            }
+            total = (total ?: 0) + sum
             continue
         }
-        if (current == null) continue
-        val classes = r.optString("c").split(Regex("\\s+")).toSet()
-        when {
-            cells.length() <= 1 -> if (counted == 0L) total = total ?: 0
-            "t" in classes || "t1" in classes -> {
-                val n = number(text(2)) ?: 1
-                counted += n
-                for (j in 0 until cells.length()) {
-                    val c = countryOf(text(j), img(j)) ?: continue
-                    countries.merge(c, n, Long::plus)
-                    break
-                }
+        for (r in 0 until rows.length()) {
+            val cells = rows.optJSONArray(r) ?: continue
+            var country: String? = null
+            var count: Long? = null
+            for (j in 0 until cells.length()) {
+                val c = cells.optJSONArray(j) ?: continue
+                if (country == null) countryOf(c.optString(0), c.optString(1))?.let { country = it; continue }
+                number(c.optString(0))?.let { count = it }
             }
-            else -> {
-                val t = number(text(2)) ?: (0 until cells.length()).mapNotNull { number(text(it)) }.lastOrNull()
-                if (t != null) { total = t; finish(); current = null }
-            }
+            val cc = country
+            val n = count
+            if (cc != null && n != null && (isCountry || rows.length() > 0)) fromTables.merge(cc, n, Long::plus)
         }
     }
-    finish()
-    return out
+    val fromMap = HashMap<String, Long>()
+    val scripts = o.optString("scripts")
+    if (scripts.isNotBlank()) {
+        val iso = java.util.Locale.getISOCountries().toSet()
+        MAP_PAIR_RE.findAll(scripts).forEach { m ->
+            val c = m.groupValues[1]
+            if (c in iso) fromMap.merge(c, m.groupValues[2].toLong(), ::maxOf)
+        }
+    }
+    val countries = (if (fromMap.size > fromTables.size) fromMap else fromTables).filterValues { it > 0 }
+    if (total == null && countries.isEmpty()) return null
+    return InfoPage(total ?: countries.values.sum(), countries)
 }

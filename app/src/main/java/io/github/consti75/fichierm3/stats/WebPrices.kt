@@ -11,11 +11,31 @@ import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.coroutines.resume
 
-/** Ein Preis aus der Preisseite, z. B. „1 an“ – „30 €“ (alt „60 €“). */
-data class PriceRow(val label: String, val price: String, val old: String? = null)
+/** Eine Laufzeit mit Preis, z. B. „1 year“ – „€30“ (statt „€60“), „-50 % · €30/year“. */
+data class PlanPrice(
+    val duration: String,
+    val price: String,
+    val old: String? = null,
+    val meta: String = "",
+    val tag: String = "",
+    val url: String = "",
+    val best: Boolean = false,
+)
 
-/** Ein Angebot (Premium, GOLD, Cold Storage …) mit seinen Preisen. */
-data class LiveOffer(val name: String, val rows: List<PriceRow>)
+/** Ein Tarif (Premium Light, Premium, GOLD, CDN …) mit Leistungen und Laufzeiten. */
+data class PlanCard(
+    val name: String,
+    val subtitle: String = "",
+    val badge: String = "",
+    val current: Boolean = false,
+    val features: List<String> = emptyList(),
+    val fromPrice: String = "",
+    val notice: String = "",
+    val prices: List<PlanPrice> = emptyList(),
+)
+
+/** Die ausgelesene Preisseite. */
+data class PricePage(val promo: String, val promoUrl: String, val plans: List<PlanCard>, val notes: List<String>)
 
 /**
  * Liest die Preisseite von 1fichier (tarifs.html) unsichtbar im Hintergrund und macht daraus
@@ -36,19 +56,20 @@ class WebPrices(private val web: WebView) {
         web.settings.domStorageEnabled = true
         web.webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView, url: String?) {
-                pageLoaded?.complete(url.orEmpty())
+                if (url.isNullOrEmpty() || url.startsWith("about:")) return
+                pageLoaded?.complete(url)
             }
         }
     }
 
-    suspend fun read(): List<LiveOffer> {
+    suspend fun read(): PricePage? {
         val done = CompletableDeferred<String>()
         pageLoaded = done
         web.loadUrl(URL)
         withTimeout(30_000) { done.await() }
         delay(1000) // Preise werden evtl. per Skript eingesetzt
         lastRaw = js(PRICES_JS)
-        return runCatching { parsePrices(JSONObject(lastRaw)) }.getOrDefault(emptyList())
+        return runCatching { parsePricePage(JSONObject(lastRaw)) }.getOrNull()
     }
 
     suspend fun diagnostics(): String {
@@ -94,96 +115,101 @@ class WebPrices(private val web: WebView) {
             })()
         """
 
+        /** Aufbau von tarifs.html (Stand Dezember 2026): `.tier` (Stufen) und `.plans` mit `a.plan`. */
         internal val PRICES_JS = """
             (function(){
-              var re = /(\d{1,5}(?:[.,]\d{1,2})?)\s*(?:€|EUR)|€\s*(\d{1,5}(?:[.,]\d{1,2})?)/;
-              var reAll = new RegExp(re.source, 'g');
-              var instead = /(au lieu|instead|statt|invece|en vez|em vez|in plaats|zamiast|umjesto|вместо|yerine|代わり|原价)/i;
-              function txt(e){ return (e ? (e.innerText || e.textContent || '') : '').replace(/\s+/g, ' ').trim(); }
-              function struck(e){
-                for (var n = e; n && n !== document.body; n = n.parentElement) {
-                  if (/^(S|DEL|STRIKE)$/.test(n.tagName)) return true;
-                  var d = getComputedStyle(n).textDecorationLine || getComputedStyle(n).textDecoration || '';
-                  if (d.indexOf('line-through') >= 0) return true;
+              function t(e){ return e ? (e.textContent || '').replace(/\s+/g, ' ').trim() : ''; }
+              var promoA = document.querySelector('#promobar a');
+              var promoBar = document.querySelector('#promobar');
+              var promoVisible = promoBar && promoBar.getClientRects().length;
+              var tiers = Array.prototype.slice.call(document.querySelectorAll('.tier')).map(function(e){
+                return {name: t(e.querySelector('.tier-name')), from: t(e.querySelector('.tier-from')), badge: t(e.querySelector('.tier-badge')),
+                  feat: t(e.querySelector('.tier-feat')), price: t(e.querySelector('.tier-price')), current: e.classList.contains('current')};
+              });
+              var sections = Array.prototype.slice.call(document.querySelectorAll('.plans')).map(function(p){
+                var h = p.previousElementSibling, notice = '', desc = '', after = '';
+                while (h && !/^H[1-4]$/.test(h.tagName)) {
+                  if (h.classList.contains('notice')) notice = t(h);
+                  if (h.classList.contains('tier-notes')) desc = t(h);
+                  h = h.previousElementSibling;
                 }
-                return false;
-              }
-              var out = [];
-              var w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-              var n;
-              while ((n = w.nextNode()) && out.length < 300) {
-                var v = n.nodeValue || '';
-                if (!re.test(v)) continue;
-                var el = n.parentElement;
-                if (!el || el.closest('script,style,noscript,select,option') || !el.getClientRects().length) continue;
-                if (el.checkVisibility && !el.checkVisibility({opacityProperty: true, visibilityProperty: true})) continue;
-                var matches = [], m, last = 0;
-                reAll.lastIndex = 0;
-                while ((m = reAll.exec(v))) { matches.push({p: m[0], old: matches.length > 0 && instead.test(v.slice(last, m.index))}); last = m.index + m[0].length; }
-                var base = {old: struck(el), row: '', col: '', card: '', line: txt(el.closest('li,p,dd,dt,tr,div,section,article') || el).slice(0, 160)};
-                var td = el.closest('td,th');
-                if (td) {
-                  var tr = td.parentElement, table = td.closest('table'), idx = Array.prototype.indexOf.call(tr.cells, td);
-                  if (idx > 0) base.row = txt(tr.cells[0]).slice(0, 80);
-                  var head = table.rows[0];
-                  if (head && head !== tr && head.cells[idx]) base.col = txt(head.cells[idx]).slice(0, 80);
-                }
-                var c = el, h = null;
-                for (var k = 0; k < 8 && c && c !== document.body; k++) {
-                  c = c.parentElement;
-                  if (!c) break;
-                  h = c.querySelector('h1,h2,h3,h4,h5,h6,[class*="title"],[class*="name"],[class*="head"]');
-                  if (h && txt(h) && !re.test(txt(h))) break;
-                  h = null;
-                }
-                base.card = h ? txt(h).slice(0, 80) : '';
-                matches.forEach(function(x){
-                  out.push({price: x.p.replace(/\s+/g, ' ').trim(), old: base.old || x.old, row: base.row, col: base.col, card: base.card, line: base.line});
+                var n = p.nextElementSibling;
+                if (n && n.classList.contains('tier-notes')) after = t(n);
+                var plans = Array.prototype.slice.call(p.querySelectorAll('a.plan')).map(function(a){
+                  return {dur: t(a.querySelector('.plan-dur')), now: t(a.querySelector('.plan-now')), was: t(a.querySelector('.plan-was')),
+                    meta: t(a.querySelector('.plan-meta')), tag: t(a.querySelector('.promo-tag')), href: a.href, best: a.classList.contains('best')};
                 });
-              }
-              return JSON.stringify({title: document.title, lang: document.documentElement.lang || '', items: out});
+                return {title: t(h), notice: notice, desc: desc, after: after, plans: plans};
+              });
+              var notes = Array.prototype.slice.call(document.querySelectorAll('.tier-notes p')).map(t);
+              return JSON.stringify({title: document.title, lang: document.documentElement.lang || '',
+                promo: promoVisible ? t(promoA) : '', promoUrl: promoA ? promoA.href : '', tiers: tiers, sections: sections, notes: notes});
             })()
         """
     }
 }
 
-private val PRICE_RE = Regex("""(\d{1,5}(?:[.,]\d{1,2})?)\s*(?:€|EUR)|€\s*(\d{1,5}(?:[.,]\d{1,2})?)""")
+private fun JSONObject.str(k: String) = optString(k).trim()
 
-private val INSTEAD_RE = Regex("""(?i)\b(au lieu de|au lieu|instead of|anstatt|statt|invece di|en vez de|em vez de|in plaats van|zamiast|umjesto|вместо|yerine)\b.*""")
+/** Ergebnis von PRICES_JS in Tarif-Karten umwandeln: Stufe und gleichnamiger Preisblock gehören zusammen. */
+internal fun parsePricePage(o: JSONObject): PricePage? {
+    val tiers = o.optJSONArray("tiers") ?: JSONArray()
+    val sections = o.optJSONArray("sections") ?: JSONArray()
+    val bySection = LinkedHashMap<String, JSONObject>()
+    for (i in 0 until sections.length()) sections.optJSONObject(i)?.let { bySection[it.str("title")] = it }
 
-private fun clean(s: String) = s.replace(INSTEAD_RE, " ").replace(PRICE_RE, " ").replace(Regex("""\s*:\s*(?=/|$)"""), " ").replace(Regex("""\s+"""), " ").trim(' ', '-', '–', ':', '·', '/', '|')
-
-/** Ergebnis von PRICES_JS in Angebote umwandeln (gruppiert nach Angebot, alte Preise zugeordnet). */
-internal fun parsePrices(data: JSONObject): List<LiveOffer> {
-    val items = data.optJSONArray("items") ?: return emptyList()
-    data class Item(val plan: String, val label: String, val price: String, val old: Boolean)
-    val list = ArrayList<Item>()
-    for (i in 0 until items.length()) {
-        val o = items.optJSONObject(i) ?: continue
-        val price = o.optString("price").replace("EUR", "€").trim()
-        val inTable = o.optString("col").isNotBlank() || o.optString("row").isNotBlank()
-        val plan = clean(if (inTable && o.optString("col").isNotBlank()) o.optString("col") else o.optString("card"))
-        val label = clean(if (inTable && o.optString("row").isNotBlank()) o.optString("row") else o.optString("line")).take(60)
-        list += Item(plan.ifBlank { "1fichier" }.take(40), label, price, o.optBoolean("old"))
-    }
-    val offers = LinkedHashMap<String, MutableList<PriceRow>>()
-    var pendingOld: Item? = null
-    for (it in list) {
-        if (it.old) {
-            // alter Preis nach dem neuen (z. B. „30 € statt 60 €“): an die letzte Zeile hängen
-            val rows = offers[it.plan]
-            val lastRow = rows?.lastOrNull()
-            if (lastRow != null && lastRow.old == null && lastRow.label == it.label) {
-                rows[rows.size - 1] = lastRow.copy(old = it.price)
-            } else {
-                pendingOld = it
-            }
-            continue
+    fun prices(sec: JSONObject?): List<PlanPrice> {
+        val plans = sec?.optJSONArray("plans") ?: return emptyList()
+        return (0 until plans.length()).mapNotNull { plans.optJSONObject(it) }.filter { it.str("dur").isNotEmpty() }.map {
+            PlanPrice(
+                duration = it.str("dur"),
+                price = it.str("now"),
+                old = it.str("was").ifEmpty { null },
+                meta = it.str("meta"),
+                tag = it.str("tag"),
+                url = it.str("href").takeIf { u -> u.startsWith("https://1fichier.com/") }.orEmpty(),
+                best = it.optBoolean("best"),
+            )
         }
-        val rows = offers.getOrPut(it.plan) { ArrayList() }
-        val old = pendingOld?.takeIf { p -> p.plan == it.plan }?.price
-        pendingOld = null
-        if (rows.none { r -> r.label == it.label && r.price == it.price }) rows += PriceRow(it.label, it.price, old)
     }
-    return offers.filterValues { it.isNotEmpty() }.map { LiveOffer(it.key, it.value) }
+
+    val cards = ArrayList<PlanCard>()
+    val used = HashSet<String>()
+    for (i in 0 until tiers.length()) {
+        val t = tiers.optJSONObject(i) ?: continue
+        val name = t.str("name").ifEmpty { continue }
+        val sec = bySection[name]
+        val price = t.str("price")
+        // Kostenlose Stufen (Besucher, Registriert) ohne Preisblock weglassen
+        if (sec == null && !price.contains('€')) continue
+        if (sec != null) used += name
+        cards += PlanCard(
+            name = name,
+            subtitle = t.str("from"),
+            badge = t.str("badge"),
+            current = t.optBoolean("current"),
+            features = t.str("feat").split(" · ").map { it.trim() }.filter { it.isNotEmpty() },
+            fromPrice = price,
+            notice = sec?.str("notice").orEmpty(),
+            prices = prices(sec),
+        )
+    }
+    for ((title, sec) in bySection) {
+        if (title in used || title.isEmpty()) continue
+        val p = prices(sec)
+        if (p.isEmpty()) continue
+        cards += PlanCard(
+            name = title,
+            subtitle = sec.str("desc"),
+            notice = listOf(sec.str("notice"), sec.str("after")).filter { it.isNotEmpty() }.joinToString("\n"),
+            prices = p,
+        )
+    }
+    val inCards = (0 until sections.length()).mapNotNull { sections.optJSONObject(it) }.flatMap { listOf(it.str("desc"), it.str("after")) }.toSet()
+    if (cards.isEmpty()) return null
+    val notes = o.optJSONArray("notes")?.let { n -> (0 until n.length()).map { n.optString(it).trim() } }.orEmpty()
+        .filter { it.isNotEmpty() && !it.startsWith("*") && it !in inCards }
+    // eigener Tarif zuerst, sonst Reihenfolge der Seite
+    val sorted = cards.sortedByDescending { it.current }
+    return PricePage(o.str("promo"), o.str("promoUrl").takeIf { it.startsWith("https://1fichier.com/") }.orEmpty(), sorted, notes)
 }

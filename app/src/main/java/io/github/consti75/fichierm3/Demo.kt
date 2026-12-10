@@ -132,23 +132,33 @@ object Demo {
         io.github.consti75.fichierm3.stats.CountryCount("ES", 9),
     )
 
-    /** Beispielpreise für Screenshots (keine echten Live-Daten). */
-    val offers = listOf(
-        io.github.consti75.fichierm3.stats.LiveOffer(
-            "Premium",
-            listOf(
-                io.github.consti75.fichierm3.stats.PriceRow("1 month", "5 €"),
-                io.github.consti75.fichierm3.stats.PriceRow("1 year", "30 €", old = "60 €"),
-                io.github.consti75.fichierm3.stats.PriceRow("5 years", "142 €"),
+    /** Beispiel-Preisseite für Screenshots (Aufbau wie tarifs.html, keine Live-Daten). */
+    val prices = io.github.consti75.fichierm3.stats.PricePage(
+        promo = "🎄 Christmas & New Year deals — 1 year of Premium for €30",
+        promoUrl = "",
+        plans = listOf(
+            io.github.consti75.fichierm3.stats.PlanCard(
+                name = "Premium",
+                subtitle = "everything in Premium Light, plus",
+                badge = "Your plan, until 2027-12-31",
+                current = true,
+                features = listOf("Unlimited downloads, with no monthly allowance", "cold storage raised to 4 TB", "200 GB of CDN credits per month"),
+                fromPrice = "from €30/year",
+                prices = listOf(
+                    io.github.consti75.fichierm3.stats.PlanPrice("1 month", "€5", meta = "€60/year"),
+                    io.github.consti75.fichierm3.stats.PlanPrice("1 year", "€30", "€60", "-50 % · €30/year", "🎄 Christmas"),
+                    io.github.consti75.fichierm3.stats.PlanPrice("5 years", "€142", "€300", "-52 % · €28/year", "🎄 Christmas"),
+                ),
+            ),
+            io.github.consti75.fichierm3.stats.PlanCard(
+                name = "Premium GOLD",
+                subtitle = "everything in Premium, plus",
+                features = listOf("Support for common VPNs", "cold storage raised to 10 TB", "CDN credits raised to 500 GB per month"),
+                fromPrice = "from €50/year",
+                prices = listOf(io.github.consti75.fichierm3.stats.PlanPrice("Upgrade to Premium GOLD", "", meta = "Reduced rate, based on the time left on your subscription", best = true)),
             ),
         ),
-        io.github.consti75.fichierm3.stats.LiveOffer(
-            "Premium GOLD",
-            listOf(
-                io.github.consti75.fichierm3.stats.PriceRow("1 month", "10 €"),
-                io.github.consti75.fichierm3.stats.PriceRow("1 year", "50 €", old = "120 €"),
-            ),
-        ),
+        notes = listOf("Additional cold storage at €1/TB/month, from your management console."),
     )
 
     val transfers: List<Transfer> = listOf(

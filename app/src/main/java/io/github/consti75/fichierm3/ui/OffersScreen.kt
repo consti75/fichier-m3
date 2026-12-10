@@ -25,13 +25,15 @@ import androidx.compose.material.icons.outlined.Redeem
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.WorkspacePremium
 import androidx.compose.material3.Button
+import androidx.compose.material.icons.outlined.LocalOffer
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -60,7 +62,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import io.github.consti75.fichierm3.MainViewModel
 import io.github.consti75.fichierm3.R
-import io.github.consti75.fichierm3.stats.LiveOffer
+import io.github.consti75.fichierm3.stats.PlanCard
+import io.github.consti75.fichierm3.stats.PlanPrice
+import io.github.consti75.fichierm3.stats.PricePage
 import io.github.consti75.fichierm3.stats.WebPrices
 import io.github.consti75.fichierm3.tr
 import kotlinx.coroutines.launch
@@ -70,7 +74,7 @@ private const val PRICES_URL = WebPrices.URL
 
 private sealed interface PricesUi {
     data object Loading : PricesUi
-    data class Live(val offers: List<LiveOffer>) : PricesUi
+    data class Live(val page: PricePage) : PricesUi
     data object Unavailable : PricesUi
 }
 
@@ -89,19 +93,20 @@ fun OffersScreen(model: MainViewModel, snackbar: SnackbarHostState, onBack: () -
     var prices by remember { mutableStateOf<PricesUi>(PricesUi.Loading) }
     var attempt by remember { mutableIntStateOf(0) }
     var menu by remember { mutableStateOf(false) }
-    fun openShop() {
-        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PRICES_URL))) }
+    fun open(url: String) {
+        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
     }
+    fun openShop() = open(PRICES_URL)
 
     LaunchedEffect(engine, attempt) {
         if (io.github.consti75.fichierm3.Session.get(context).demo.value) {
-            prices = PricesUi.Live(io.github.consti75.fichierm3.Demo.offers)
+            prices = PricesUi.Live(io.github.consti75.fichierm3.Demo.prices)
             return@LaunchedEffect
         }
         val e = engine ?: return@LaunchedEffect
         prices = PricesUi.Loading
-        val offers = runCatching { e.read() }.getOrDefault(emptyList())
-        prices = if (offers.isEmpty()) PricesUi.Unavailable else PricesUi.Live(offers)
+        val page = runCatching { e.read() }.getOrNull()
+        prices = if (page == null) PricesUi.Unavailable else PricesUi.Live(page)
     }
 
     Scaffold(
@@ -166,8 +171,12 @@ fun OffersScreen(model: MainViewModel, snackbar: SnackbarHostState, onBack: () -
                         Text(tr(R.string.offers_loading), style = MaterialTheme.typography.bodyLarge)
                     }
                     is PricesUi.Live -> {
+                        if (p.page.promo.isNotBlank()) PromoCard(p.page.promo) { open(p.page.promoUrl.ifEmpty { PRICES_URL }) }
                         Text(tr(R.string.offers_live_title), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                        p.offers.forEach { o -> LiveOfferCard(o, onBuy = ::openShop) }
+                        p.page.plans.forEach { c -> PlanCardView(c, onOpen = { url -> open(url.ifEmpty { PRICES_URL }) }) }
+                        p.page.notes.forEach { n ->
+                            Text(n, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                     PricesUi.Unavailable -> {
                         Text(tr(R.string.offers_fallback), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -191,42 +200,118 @@ fun OffersScreen(model: MainViewModel, snackbar: SnackbarHostState, onBack: () -
     if (voucher) VoucherDialog(model, onDismiss = { voucher = false })
 }
 
-/** Ein Angebot mit den Preisen von der 1fichier-Seite (alte Preise durchgestrichen). */
+/** Aktions-Banner der Preisseite (z. B. Weihnachtsangebot). */
 @Composable
-private fun LiveOfferCard(offer: LiveOffer, onBuy: () -> Unit) {
-    val gold = offer.name.contains("gold", ignoreCase = true)
+private fun PromoCard(text: String, onClick: () -> Unit) {
+    Card(
+        onClick = onClick,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Outlined.LocalOffer, null, tint = MaterialTheme.colorScheme.onTertiaryContainer)
+            Text(
+                text.removeSuffix("— Get the deal").trim().trimEnd('—').trim(),
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.padding(start = 12.dp).weight(1f),
+            )
+            Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, Modifier.size(18.dp))
+        }
+    }
+}
+
+/** Ein Tarif von der Preisseite: Leistungen und Laufzeiten; ein Tipp öffnet den Kauf bei 1fichier. */
+@Composable
+private fun PlanCardView(card: PlanCard, onOpen: (String) -> Unit) {
+    val gold = card.name.contains("gold", ignoreCase = true)
     Card(
         colors = CardDefaults.cardColors(
-            containerColor = if (gold) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+            containerColor = when {
+                card.current -> MaterialTheme.colorScheme.primaryContainer
+                gold -> MaterialTheme.colorScheme.tertiaryContainer
+                else -> MaterialTheme.colorScheme.surfaceContainerHigh
+            },
         ),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Outlined.WorkspacePremium, null, tint = if (gold) Color(0xFFB8860B) else MaterialTheme.colorScheme.primary)
-                Text(offer.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp))
-            }
-            offer.rows.forEachIndexed { i, r ->
-                if (i > 0) HorizontalDivider()
-                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(r.label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                    if (r.old != null) {
-                        Text(
-                            r.old,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textDecoration = TextDecoration.LineThrough,
-                            modifier = Modifier.padding(end = 8.dp),
-                        )
+                Column(Modifier.padding(start = 8.dp).weight(1f)) {
+                    Text(card.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                    if (card.prices.isEmpty() && card.fromPrice.isNotBlank()) {
+                        Text(card.fromPrice, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
                     }
-                    Text(r.price, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
                 }
             }
-            Button(onClick = onBuy, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
-                Text(tr(R.string.buy_at_1fichier))
-                Spacer(Modifier.size(8.dp))
-                Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, Modifier.size(18.dp))
+            if (card.badge.isNotBlank()) {
+                Surface(color = MaterialTheme.colorScheme.primary, shape = RoundedCornerShape(8.dp)) {
+                    Text(
+                        card.badge,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    )
+                }
             }
+            if (card.subtitle.isNotBlank()) {
+                Text(card.subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            card.features.forEach { f ->
+                Row(verticalAlignment = Alignment.Top) {
+                    Icon(Icons.Outlined.Check, null, Modifier.size(18.dp).padding(top = 2.dp))
+                    Text(f, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 8.dp))
+                }
+            }
+            if (card.notice.isNotBlank()) {
+                Text(card.notice, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (card.prices.isNotEmpty()) Spacer(Modifier.size(4.dp))
+            card.prices.forEach { p -> PriceRowView(p, onClick = { onOpen(p.url) }) }
+            if (card.prices.isEmpty()) {
+                Button(onClick = { onOpen("") }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                    Text(tr(R.string.buy_at_1fichier))
+                    Spacer(Modifier.size(8.dp))
+                    Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, Modifier.size(18.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PriceRowView(p: PlanPrice, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        color = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(16.dp),
+        border = if (p.best) androidx.compose.foundation.BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                if (p.tag.isNotBlank()) {
+                    Text(p.tag, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.tertiary)
+                }
+                Text(p.duration, style = MaterialTheme.typography.titleMedium)
+                if (p.meta.isNotBlank()) {
+                    Text(p.meta, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            if (p.old != null) {
+                Text(
+                    p.old,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textDecoration = TextDecoration.LineThrough,
+                    modifier = Modifier.padding(horizontal = 8.dp),
+                )
+            }
+            if (p.price.isNotBlank()) {
+                Text(p.price, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+            }
+            Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, Modifier.padding(start = 8.dp).size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
