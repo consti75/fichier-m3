@@ -346,4 +346,8 @@
     <string name="stats_no_countries">1fichier nie pokazuje krajów dla tych pobrań. Jeśli to błąd: ⋮ → „Wyślij diagnostykę”.</string>
     <string name="stats_none">Brak pobrań</string>
     <string name="download_stats_sub">Ile razy i z jakich krajów</string>
+    <string name="glass_blur">Rozmycie szkła</string>
+    <string name="glass_blur_sub">Dolny pasek rozmywa treść pod spodem. Wyłącz, jeśli aplikacja działa wolniej</string>
+    <string name="bar_labels">Etykiety na pasku</string>
+    <string name="bar_labels_sub">Pokaż nazwy pod ikonami. Wyłączone: tylko większe ikony</string>
 </resources>

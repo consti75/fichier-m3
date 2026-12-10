@@ -344,3 +344,7 @@ stats_partial=%2$s indirmenin %1$s tanesi için ülke biliniyor
 stats_no_countries=1fichier bu indirmeler için ülke göstermiyor. Yanlış görünüyorsa: ⋮ → “Tanılama gönder”.
 stats_none=Henüz indirme yok
 download_stats_sub=Kaç kez ve hangi ülkelerden
+glass_blur=Cam bulanıklığı
+glass_blur_sub=Alttaki çubuk arkasındaki içeriği bulanıklaştırır. Uygulama yavaş gelirse kapatın
+bar_labels=Çubukta etiketler
+bar_labels_sub=Simgelerin altında adları göster. Kapalı: yalnızca daha büyük simgeler

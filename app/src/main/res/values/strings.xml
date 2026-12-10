@@ -347,4 +347,8 @@
     <string name="stats_no_countries">1fichier shows no countries for these downloads. If that seems wrong: ⋮ → “Send diagnostics”.</string>
     <string name="stats_none">No downloads yet</string>
     <string name="download_stats_sub">How often and from which countries</string>
+    <string name="glass_blur">Glass blur</string>
+    <string name="glass_blur_sub">The bar at the bottom blurs the content behind it. Turn off if the app feels slow</string>
+    <string name="bar_labels">Labels in the bar</string>
+    <string name="bar_labels_sub">Show names under the icons. Off: bigger icons only</string>
 </resources>

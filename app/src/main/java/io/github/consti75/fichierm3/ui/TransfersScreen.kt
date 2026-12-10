@@ -9,6 +9,9 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -61,6 +64,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.consti75.fichierm3.MainViewModel
 import io.github.consti75.fichierm3.transfer.Transfer
@@ -102,8 +106,13 @@ fun TransfersScreen(model: MainViewModel, snackbar: SnackbarHostState) {
                 },
             )
         },
+        bottomBar = {
+            val barSpace = LocalBottomBarSpace.current
+            if (barSpace > 0.dp) Spacer(Modifier.navigationBarsPadding().height(barSpace))
+        },
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
+        val bottomPad = padding.calculateBottomPadding()
+        Column(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())) {
             PrimaryTabRow(selectedTabIndex = tab) {
                 val activeDown = all.count { it.kind == TransferKind.DOWNLOAD && !it.status.finished }
                 val activeUp = all.count { it.kind == TransferKind.UPLOAD && !it.status.finished }
@@ -112,12 +121,12 @@ fun TransfersScreen(model: MainViewModel, snackbar: SnackbarHostState) {
                 TabWithBadge(tab == 2, tr(R.string.remote), Icons.Outlined.Public, 0) { tab = 2 }
             }
             if (tab == 2) {
-                RemoteList(model)
+                RemoteList(model, bottomPad)
             } else if (items.isEmpty()) {
                 EmptyTransfers(if (kind == TransferKind.DOWNLOAD) tr(R.string.no_downloads) else tr(R.string.no_uploads))
             } else {
                 LazyColumn(
-                    contentPadding = PaddingValues(12.dp),
+                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = bottomPad + 12.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxSize(),
                 ) {
@@ -263,11 +272,11 @@ private fun EmptyTransfers(text: String) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun RemoteList(model: MainViewModel) {
+private fun RemoteList(model: MainViewModel, bottomPad: Dp) {
     LaunchedEffect(Unit) { if (model.remoteUploads == null) model.loadRemoteUploads() }
     val list = model.remoteUploads
     PullToRefreshBox(isRefreshing = model.busy && list == null, onRefresh = model::loadRemoteUploads, modifier = Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 8.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 8.dp, bottom = bottomPad + 8.dp)) {
             item {
                 InfoCard(
                     Icons.Outlined.Public,

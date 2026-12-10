@@ -344,3 +344,7 @@ stats_partial=%2$s 件中 %1$s 件のダウンロードで国が判明
 stats_no_countries=1fichier はこれらのダウンロードの国を表示していません。おかしい場合は ⋮ →「診断を送信」。
 stats_none=まだダウンロードはありません
 download_stats_sub=回数と国別
+glass_blur=ガラスぼかし
+glass_blur_sub=下部のバーが背後のコンテンツをぼかします。動作が重い場合はオフにしてください
+bar_labels=バーのラベル
+bar_labels_sub=アイコンの下に名前を表示します。オフ：大きいアイコンのみ

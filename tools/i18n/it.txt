@@ -344,3 +344,7 @@ stats_partial=Paese noto per %1$s download su %2$s
 stats_no_countries=1fichier non mostra paesi per questi download. Se sembra sbagliato: ⋮ → «Invia diagnostica».
 stats_none=Ancora nessun download
 download_stats_sub=Quante volte e da quali paesi
+glass_blur=Sfocatura vetro
+glass_blur_sub=La barra in basso sfoca il contenuto dietro di essa. Disattiva se l’app sembra lenta
+bar_labels=Etichette nella barra
+bar_labels_sub=Mostra i nomi sotto le icone. Disattivato: solo icone più grandi

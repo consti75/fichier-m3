@@ -344,3 +344,7 @@ stats_partial=Kraj znany dla %1$s z %2$s pobrań
 stats_no_countries=1fichier nie pokazuje krajów dla tych pobrań. Jeśli to błąd: ⋮ → „Wyślij diagnostykę”.
 stats_none=Brak pobrań
 download_stats_sub=Ile razy i z jakich krajów
+glass_blur=Rozmycie szkła
+glass_blur_sub=Dolny pasek rozmywa treść pod spodem. Wyłącz, jeśli aplikacja działa wolniej
+bar_labels=Etykiety na pasku
+bar_labels_sub=Pokaż nazwy pod ikonami. Wyłączone: tylko większe ikony

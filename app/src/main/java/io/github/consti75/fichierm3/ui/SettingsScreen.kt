@@ -13,8 +13,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -25,11 +28,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.Backup
+import androidx.compose.material.icons.outlined.BlurOn
 import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Favorite
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Label
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.LocalOffer
 import androidx.compose.material.icons.outlined.Palette
@@ -62,6 +67,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -92,8 +98,14 @@ private const val PAGE_OFFERS = 1
 private const val PAGE_BACKUP = 2
 
 @Composable
-fun SettingsScreen(model: MainViewModel, snackbar: SnackbarHostState) {
+fun SettingsScreen(
+    model: MainViewModel,
+    snackbar: SnackbarHostState,
+    onSubPageChange: (Boolean) -> Unit = {},
+) {
     var page by rememberSaveable { mutableIntStateOf(PAGE_MAIN) }
+    LaunchedEffect(page) { onSubPageChange(page != PAGE_MAIN) }
+    DisposableEffect(Unit) { onDispose { onSubPageChange(false) } }
     BackHandler(enabled = page != PAGE_MAIN) { page = PAGE_MAIN }
     when (page) {
         PAGE_OFFERS -> OffersScreen(model, snackbar, onBack = { page = PAGE_MAIN })
@@ -120,10 +132,14 @@ private fun SettingsMain(model: MainViewModel, snackbar: SnackbarHostState, onOf
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = { TopAppBar(title = { Text(tr(R.string.settings)) }) },
+        bottomBar = {
+            val barSpace = LocalBottomBarSpace.current
+            if (barSpace > 0.dp) Spacer(Modifier.navigationBarsPadding().height(barSpace))
+        },
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
+        Box(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding()), contentAlignment = Alignment.TopCenter) {
             Column(
-                Modifier.widthIn(max = 720.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
+                Modifier.widthIn(max = 720.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = padding.calculateBottomPadding() + 24.dp),
             ) {
                 val account = model.account
                 AccountCard(account, model.accountError, onRefresh = { model.loadAccount(force = true) })
@@ -197,6 +213,18 @@ private fun SettingsMain(model: MainViewModel, snackbar: SnackbarHostState, onOf
                         settings.dynamicColor,
                     ) { v -> model.settings.update { it.copy(dynamicColor = v) } }
                 }
+                SwitchSetting(
+                    Icons.Outlined.BlurOn,
+                    tr(R.string.glass_blur),
+                    tr(R.string.glass_blur_sub),
+                    settings.glassBlur,
+                ) { v -> model.settings.update { it.copy(glassBlur = v) } }
+                SwitchSetting(
+                    Icons.Outlined.Label,
+                    tr(R.string.bar_labels),
+                    tr(R.string.bar_labels_sub),
+                    settings.barLabels,
+                ) { v -> model.settings.update { it.copy(barLabels = v) } }
 
                 Section(tr(R.string.about))
                 ClickSetting(Icons.Outlined.Info, "Fichier M3 ${BuildConfig.VERSION_NAME}", tr(R.string.about_text)) {

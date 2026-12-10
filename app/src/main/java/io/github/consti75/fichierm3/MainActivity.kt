@@ -12,6 +12,14 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Folder
@@ -20,27 +28,33 @@ import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.SwapVert
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.Icon
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.core.content.ContextCompat
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import io.github.consti75.fichierm3.ui.BrowserScreen
 import io.github.consti75.fichierm3.ui.FichierTheme
+import io.github.consti75.fichierm3.ui.GlassBarDefaults
+import io.github.consti75.fichierm3.ui.GlassPillBar
+import io.github.consti75.fichierm3.ui.GlassPillItem
+import io.github.consti75.fichierm3.ui.LocalBottomBarSpace
+import io.github.consti75.fichierm3.ui.LocalGlassHaze
 import io.github.consti75.fichierm3.ui.LoginScreen
 import io.github.consti75.fichierm3.ui.SettingsScreen
 import io.github.consti75.fichierm3.ui.TransfersScreen
@@ -120,8 +134,10 @@ private fun App(model: MainViewModel, requestedTab: MutableStateFlow<Int?>) {
         return
     }
 
+    val settings by model.settings.state.collectAsState()
     val snackbar = remember { SnackbarHostState() }
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    var settingsSubPage by rememberSaveable { mutableStateOf(false) }
     val requested by requestedTab.collectAsState()
     LaunchedEffect(requested) {
         requested?.let { tab = it; requestedTab.value = null }
@@ -141,30 +157,50 @@ private fun App(model: MainViewModel, requestedTab: MutableStateFlow<Int?>) {
 
     val transfers by model.transfers.store.items.collectAsState()
     val active = transfers.count { !it.status.finished }
+    val hazeState = rememberHazeState()
+    val blur = settings.glassBlur
+    val showBar = !(tab == 0 && model.pendingShare.isNotEmpty()) && !(tab == 2 && settingsSubPage)
 
-    NavigationSuiteScaffold(
-        navigationSuiteItems = {
-            destinations.forEachIndexed { i, d ->
-                item(
-                    selected = tab == i,
-                    onClick = { tab = i },
-                    icon = {
-                        val icon = if (tab == i) d.selectedIcon else d.icon
-                        if (i == 1 && active > 0) {
-                            BadgedBox(badge = { Badge { Text("$active") } }) { Icon(icon, tr(d.label)) }
-                        } else {
-                            Icon(icon, tr(d.label))
-                        }
+    Box(Modifier.fillMaxSize()) {
+        CompositionLocalProvider(
+            LocalBottomBarSpace provides if (showBar) GlassBarDefaults.BottomBarSpace else 0.dp,
+        ) {
+            Crossfade(
+                targetState = tab,
+                animationSpec = tween(180),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(if (blur) Modifier.hazeSource(hazeState) else Modifier),
+                label = "mainTab",
+            ) { currentTab ->
+                when (currentTab) {
+                    0 -> BrowserScreen(model, snackbar)
+                    1 -> TransfersScreen(model, snackbar)
+                    else -> SettingsScreen(model, snackbar, onSubPageChange = { settingsSubPage = it })
+                }
+            }
+        }
+
+        AnimatedVisibility(
+            visible = showBar,
+            enter = slideInVertically { it } + fadeIn(),
+            exit = slideOutVertically { it } + fadeOut(),
+            modifier = Modifier.align(Alignment.BottomCenter),
+        ) {
+            CompositionLocalProvider(LocalGlassHaze provides if (blur) hazeState else null) {
+                GlassPillBar(
+                    items = destinations.mapIndexed { i, d ->
+                        GlassPillItem(
+                            icon = if (tab == i) d.selectedIcon else d.icon,
+                            label = tr(d.label),
+                            selected = tab == i,
+                            badgeCount = if (i == 1) active else 0,
+                            onClick = { tab = i },
+                        )
                     },
-                    label = { Text(tr(d.label)) },
+                    showLabels = settings.barLabels,
                 )
             }
-        },
-    ) {
-        when (tab) {
-            0 -> BrowserScreen(model, snackbar)
-            1 -> TransfersScreen(model, snackbar)
-            else -> SettingsScreen(model, snackbar)
         }
     }
 }

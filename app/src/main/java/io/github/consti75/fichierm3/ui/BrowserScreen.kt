@@ -357,10 +357,13 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
                     onUpload = model::uploadPendingShareHere,
                     onCancel = { model.shareIntoApp(emptyList()) },
                 )
+            } else {
+                val barSpace = LocalBottomBarSpace.current
+                if (barSpace > 0.dp) Spacer(Modifier.navigationBarsPadding().height(barSpace))
             }
         },
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
+        Column(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())) {
             if (state.path.size > 1 && !searching) Breadcrumbs(state.path.map { it.name }, onClick = model::goTo)
             if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth()) else Spacer(Modifier.height(4.dp))
 
@@ -392,11 +395,12 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
                         EmptyState(if (state.query.isNotBlank()) tr(R.string.nothing_found) else tr(R.string.folder_empty))
                     }
                 }
+                val bottomPad = padding.calculateBottomPadding() + 96.dp
 
                 if (settings.grid) {
                     LazyVerticalGrid(
                         columns = GridCells.Adaptive(140.dp),
-                        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 96.dp),
+                        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = bottomPad),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.fillMaxSize(),
@@ -407,7 +411,7 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
                         }
                     }
                 } else {
-                    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
+                    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomPad)) {
                         item { header() }
                         items(entries, key = { it.key }, contentType = { if (it is Entry.Folder) 0 else 1 }) { e ->
                             EntryRow(

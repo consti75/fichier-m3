@@ -346,4 +346,8 @@
     <string name="stats_no_countries">1fichier ne prikazuje zemlje za ova preuzimanja. Ako se čini pogrešnim: ⋮ → „Pošalji dijagnostiku”.</string>
     <string name="stats_none">Još nema preuzimanja</string>
     <string name="download_stats_sub">Koliko puta i iz kojih zemalja</string>
+    <string name="glass_blur">Zamućenje stakla</string>
+    <string name="glass_blur_sub">Donja traka zamućuje sadržaj iza sebe. Isključite ako se aplikacija čini sporom</string>
+    <string name="bar_labels">Natpisi u traci</string>
+    <string name="bar_labels_sub">Prikaži nazive ispod ikona. Isključeno: samo veće ikone</string>
 </resources>

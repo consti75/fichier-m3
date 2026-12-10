@@ -346,4 +346,8 @@
     <string name="stats_no_countries">1fichier не показывает страны для этих загрузок. Если это ошибка: ⋮ → «Отправить диагностику».</string>
     <string name="stats_none">Загрузок пока нет</string>
     <string name="download_stats_sub">Сколько раз и из каких стран</string>
+    <string name="glass_blur">Размытие стекла</string>
+    <string name="glass_blur_sub">Нижняя панель размывает содержимое под собой. Отключите, если приложение работает медленно</string>
+    <string name="bar_labels">Подписи на панели</string>
+    <string name="bar_labels_sub">Показывать названия под значками. Выкл.: только крупные значки</string>
 </resources>

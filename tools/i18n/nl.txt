@@ -344,3 +344,7 @@ stats_partial=Land bekend voor %1$s van %2$s downloads
 stats_no_countries=1fichier toont geen landen voor deze downloads. Lijkt dat niet te kloppen: ⋮ → „Diagnose versturen”.
 stats_none=Nog geen downloads
 download_stats_sub=Hoe vaak en uit welke landen
+glass_blur=Glasvervaging
+glass_blur_sub=De balk onderaan vervaagt de inhoud erachter. Schakel uit als de app traag aanvoelt
+bar_labels=Labels in de balk
+bar_labels_sub=Namen onder de pictogrammen tonen. Uit: alleen grotere pictogrammen

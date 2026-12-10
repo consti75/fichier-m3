@@ -346,4 +346,8 @@
     <string name="stats_no_countries">1fichier toont geen landen voor deze downloads. Lijkt dat niet te kloppen: ⋮ → „Diagnose versturen”.</string>
     <string name="stats_none">Nog geen downloads</string>
     <string name="download_stats_sub">Hoe vaak en uit welke landen</string>
+    <string name="glass_blur">Glasvervaging</string>
+    <string name="glass_blur_sub">De balk onderaan vervaagt de inhoud erachter. Schakel uit als de app traag aanvoelt</string>
+    <string name="bar_labels">Labels in de balk</string>
+    <string name="bar_labels_sub">Namen onder de pictogrammen tonen. Uit: alleen grotere pictogrammen</string>
 </resources>

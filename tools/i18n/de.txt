@@ -344,3 +344,7 @@ stats_partial=Land bekannt für %1$s von %2$s Downloads
 stats_no_countries=1fichier zeigt für diese Downloads keine Länder an. Falls das nicht stimmt: ⋮ → „Diagnose senden“.
 stats_none=Noch keine Downloads
 download_stats_sub=Wie oft und aus welchen Ländern
+glass_blur=Glas-Unschärfe
+glass_blur_sub=Die Leiste unten lässt den Inhalt dahinter verschwommen durchscheinen. Ausschalten, falls die App langsamer wirkt
+bar_labels=Beschriftung in der Leiste
+bar_labels_sub=Namen unter den Symbolen zeigen. Aus: nur größere Symbole
