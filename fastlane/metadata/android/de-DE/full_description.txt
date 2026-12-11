@@ -1,0 +1,15 @@
+Inoffizielle App für 1fichier.com im Material-3-Design. Sie ist nicht mit 1fichier.com oder DSTORAGE verbunden. Kostenlos, ohne Werbung, ohne Tracking. Für die API wird ein 1fichier-Premium-Konto benötigt.
+
+Funktionen:
+• Dateien und Ordner durchsuchen, hoch- und herunterladen (Pause/Fortsetzen), verschieben, kopieren, umbenennen, löschen
+• Ordner freigeben, Datei-Passwörter und Beschreibungen
+• Download-Statistik für Dateien und Ordner: Gesamtzahl und Balken pro Land
+• Aktuelle Angebote und Preise von der Preisseite von 1fichier; gekauft wird immer auf der Webseite von 1fichier
+• Gutscheine einlösen, Speicher-, Cold-Storage- und CDN-Übersicht
+• 1fichier-Dateien im Android-Dateiauswahl-Dialog
+• Dateien und Ordner an JDownloader senden (MyJD-App)
+• Automatisches Sichern gewählter Ordner
+• Videos im externen Player streamen
+• 13 Sprachen, Hell/Dunkel, Material You, Tablet-Layout
+
+Die App spricht nur mit 1fichier. Statistik und Preise werden von der 1fichier-Webseite gelesen, die unsichtbar im Hintergrund geladen wird; das Webseiten-Passwort wird nicht gespeichert.

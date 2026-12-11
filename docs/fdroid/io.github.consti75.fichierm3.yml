@@ -1,0 +1,32 @@
+# Vorlage für den Antrag bei F-Droid (Datei metadata/io.github.consti75.fichierm3.yml in
+# https://gitlab.com/fdroid/fdroiddata). Siehe docs/FDROID.md.
+Categories:
+  - Internet
+License: GPL-3.0-only
+AuthorName: consti75
+WebSite: https://github.com/consti75/fichier-m3
+SourceCode: https://github.com/consti75/fichier-m3
+IssueTracker: https://github.com/consti75/fichier-m3/issues
+
+AntiFeatures:
+  NonFreeNet:
+    en-US: Works only with the proprietary 1fichier.com service.
+    de-DE: Funktioniert nur mit dem nicht freien Dienst 1fichier.com.
+
+AutoName: Fichier M3
+
+RepoType: git
+Repo: https://github.com/consti75/fichier-m3.git
+
+Builds:
+  - versionName: 1.3.2
+    versionCode: 14
+    commit: v1.3.2
+    subdir: app
+    gradle:
+      - yes
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags
+CurrentVersion: 1.3.2
+CurrentVersionCode: 14

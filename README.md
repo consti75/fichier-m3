@@ -97,6 +97,11 @@ small donation:
 
 <a href="https://ko-fi.com/consti75"><img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Support me on Ko-fi"/></a>
 
+## License
+
+Fichier M3 is free software under the [GNU General Public License v3.0](LICENSE) (GPL-3.0-only).
+F-Droid preparation: [docs/FDROID.md](docs/FDROID.md).
+
 ## Building
 
 Kotlin, Jetpack Compose, Material 3, WorkManager. `./gradlew assembleRelease` (Android SDK, JDK 17+).

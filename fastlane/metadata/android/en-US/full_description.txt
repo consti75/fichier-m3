@@ -1,0 +1,15 @@
+Unofficial app for 1fichier.com in Material 3 design. It is not affiliated with 1fichier.com or DSTORAGE. Free, no ads, no tracking. A 1fichier Premium account is required for the API.
+
+Features:
+• Browse, upload, download (pause/resume), move, copy, rename and delete files and folders
+• Share folders, set file passwords and descriptions
+• Download statistics for files and folders: total and a bar chart per country
+• Current offers and prices from the 1fichier price page; purchases always happen on the 1fichier website
+• Redeem vouchers, storage, cold storage and CDN credit overview
+• 1fichier files in Android's file picker
+• Send files and folders to JDownloader (MyJD app)
+• Automatic backup of chosen folders
+• Stream videos in an external player
+• 13 languages, light/dark, Material You, tablet layout
+
+The app only talks to 1fichier. Statistics and prices are read from the 1fichier website, which is loaded invisibly in the background; the website password is never stored.

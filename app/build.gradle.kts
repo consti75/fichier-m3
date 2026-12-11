@@ -13,8 +13,8 @@ android {
         applicationId = "io.github.consti75.fichierm3"
         minSdk = 26
         targetSdk = 36
-        versionCode = 13
-        versionName = "1.3.1"
+        versionCode = 14
+        versionName = "1.3.2"
     }
 
     // Fester Signaturschlüssel aus GitHub-Secrets (siehe README, Abschnitt „Signatur“).
@@ -38,6 +38,7 @@ android {
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.findByName("fixed") ?: signingConfigs.getByName("debug")
+            vcsInfo.include = false
         }
         debug {
             signingConfigs.findByName("fixed")?.let { signingConfig = it }
@@ -47,6 +48,13 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    // Für reproduzierbare Builds (F-Droid vergleicht seinen Build mit der signierten APK):
+    // keine Signatur-Blöcke mit Abhängigkeitsliste und keine Git-Angaben in der APK.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
     }
 
     buildFeatures {

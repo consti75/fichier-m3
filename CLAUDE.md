@@ -99,6 +99,9 @@ unsichtbar). Zusätzlich: Suche per Name (`files.pl?dir_id=0&search=…`), Code 
 der Seiten (Bilder, Karte) dauerte im frischen WebView zu lange. `stats/PageLoader.kt`: keine Bilder
 (`blockNetworkImage`), wartet nur auf das neue Dokument (Markierung `window.__fm_old`, `readyState`),
 45 s; Statistik und Preise versuchen es bei Fehler einmal automatisch erneut; Grund wird klein angezeigt.
+1.3.2: GPLv3 (`LICENSE`, README-Abschnitt), F-Droid-Vorbereitung: `fastlane/metadata/android/` (Texte, Symbol,
+Bilder, `changelogs/<versionCode>.txt` je Version nachpflegen), `docs/FDROID.md`, Vorlage
+`docs/fdroid/io.github.consti75.fichierm3.yml` (Anti-Feature NonFreeNet), Build ohne `dependenciesInfo`/`vcsInfo`.
 0.4.2: Menüs von unten als eigenes `AppSheet` statt ModalBottomSheet (Tipps gingen weiter verloren).
 Hinweis: 1fichier.com ist aus der Claude-Umgebung nicht erreichbar, der Aufbau der Preisseite
 ist daher unbekannt; ein Zerlegen der Seite (Scraping) wäre erst mit ihrem HTML möglich.
@@ -130,4 +133,4 @@ Suche, Speicherplatzanzeige, Gutschein.
 - Funktionen, die der Besitzer aus der Web-Oberfläche vermisst und die die API nicht bietet:
   bei ihm konkret nachfragen, welche das sind. Die App-Analyse hilft nur für das, was die
   offizielle App selbst kann.
-- Lizenz wählen, bevor das Repo öffentlich wird.
+- Repo ist noch privat: vor F-Droid öffentlich machen (siehe `docs/FDROID.md`). Lizenz: GPLv3 (`LICENSE`).
