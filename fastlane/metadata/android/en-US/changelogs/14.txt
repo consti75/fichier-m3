@@ -1,4 +1,3 @@
-Download statistics per country for files and folders (native view)
-Current offers and prices as native cards
-Support link (Ko-fi)
-Faster, more reliable loading of the 1fichier pages in the background
+Glass design throughout the app: floating navigation bar, blurred top bars, glass cards
+Option to hide navigation text for larger icons
+Tap Files again to jump back to the root folder

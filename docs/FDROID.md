@@ -7,7 +7,7 @@ in `fastlane/metadata/android/<sprache>/` (F-Droid liest sie von dort). Für jed
 ## Was noch nötig ist
 
 1. **Repo öffentlich machen** (GitHub: Settings → Danger Zone → Change visibility).
-2. **Git-Tag je Version**, z. B. `v1.3.2`. Der Release-Workflow legt ihn an (Actions → Release →
+2. **Git-Tag je Version**, z. B. `v1.5.1`. Der Release-Workflow legt ihn an (Actions → Release →
    „Run workflow“). F-Droid baut genau diesen Stand.
 3. **Antrag bei F-Droid**: `docs/fdroid/io.github.consti75.fichierm3.yml` als
    `metadata/io.github.consti75.fichierm3.yml` in einem Fork von

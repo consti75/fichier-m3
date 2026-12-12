@@ -346,4 +346,9 @@
     <string name="stats_no_countries">1fichier non mostra paesi per questi download. Se sembra sbagliato: ⋮ → «Invia diagnostica».</string>
     <string name="stats_none">Ancora nessun download</string>
     <string name="download_stats_sub">Quante volte e da quali paesi</string>
+    <string name="glass_design">Design in vetro</string>
+    <string name="glass_blur">Sfocatura vetro</string>
+    <string name="glass_blur_sub">Le barre e i menu sfocano il contenuto dietro di essi. Disattiva se l’app sembra lenta</string>
+    <string name="bar_labels">Testo nella barra di navigazione</string>
+    <string name="bar_labels_sub">Mostra i nomi sotto le icone. Disattivato: nascondi testo e icone più grandi</string>
 </resources>

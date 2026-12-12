@@ -1,0 +1,2 @@
+Free software under GPLv3
+Prepared for F-Droid (reproducible build)

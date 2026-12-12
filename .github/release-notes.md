@@ -1,6 +1,12 @@
 **Unofficial** Android app for 1fichier.com (Material 3). Not affiliated with 1fichier.com or DSTORAGE. Requires a 1fichier Premium account.
 **Inoffizielle** Android-App für 1fichier.com (Material 3). Nicht mit 1fichier.com oder DSTORAGE verbunden. Benötigt ein 1fichier-Premium-Konto.
 
+### What's new in 1.5.0 / Neu in 1.5.0
+- Floating glass navigation bar with real-time blur, smooth sliding indicator, and centered items · Schwebende Glas-Navigationsleiste mit Echtzeit-Unschärfe, gleitender Auswahl und sauber zentrierten Symbolen
+- Glass design throughout the app: blurred top bars, glass action button, translucent cards, grouped settings, and blurred bottom menus · Durchgehendes Glas-Design in der gesamten App: verschwimmende Kopfzeilen, Glas-„Neu“-Knopf, durchscheinende Karten, gruppierte Einstellungen und Menüs mit unscharfem Hintergrund
+- Option to hide navigation bar text for larger icons (*Settings → Glass design*) · Einstellung zum Ausblenden des Textes in der Navigationsleiste für größere Symbole (*Einstellungen → Glas-Design*)
+- Tap **Files** again while inside a folder to jump straight back to the root directory · Erneutes Tippen auf **Dateien** in einem Unterordner springt direkt zurück ins Startverzeichnis
+
 ### Install / Installieren
 Download the `fichier-m3-….apk` file below and open it on your phone (Android 8.0+). Updates install over the previous version.
 Die Datei `fichier-m3-….apk` unten herunterladen und auf dem Handy öffnen (ab Android 8.0). Updates einfach drüber installieren.

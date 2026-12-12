@@ -1,4 +1,3 @@
-Download-Statistik pro Land für Dateien und Ordner (eigene Ansicht)
-Aktuelle Angebote und Preise als eigene Karten
-Link zur Unterstützung (Ko-fi)
-Schnelleres, zuverlässigeres Laden der 1fichier-Seiten im Hintergrund
+Durchgehendes Glas-Design: schwebende Navigationsleiste, verschwimmende Kopfzeilen, Glas-Karten
+Einstellung zum Ausblenden des Navigationstextes (größere Symbole)
+Erneutes Tippen auf Dateien springt zurück ins Startverzeichnis
