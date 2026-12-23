@@ -131,6 +131,10 @@ Prüfsumme nach Downloads (bei Fehler nie löschen), `FolderSync`, Statistik-Ver
 echtes Schwarz, App-Symbole, Startseite/Startordner, Menüs anpassen, Einstellungs-Suche.
 1.10.0: Songtexte Wort für Wort (Vorbild YouTube Music Morphe), Updates in der App, `AppMenu` statt `AppSheet`,
 fertige Uploads vom Server öffnen, Wischgesten repariert.
+1.10.1: Besitzer sah keine Songtexte, weil die Suche ab Werk aus und versteckt war und einfacher Text in der Datei sie
+verhinderte. Jetzt `LiveLyric` unter dem Titelbild, einmalige Frage (`PlayerHub.lyricChoice`: null = nicht gefragt),
+Internet-Text ersetzt den aus der Datei nur, wenn er genauer mitläuft (`Lyrics.rank`).
+Lehre: Neue Funktionen müssen ohne Suchen sichtbar sein.
 Bewusst nicht: Chromecast (unfreier Google-Code, würde F-Droid ausschließen).
 0.4.2: Menüs von unten als eigenes `AppSheet` statt ModalBottomSheet (Tipps gingen weiter verloren).
 Hinweis: 1fichier.com ist aus der Claude-Umgebung nicht erreichbar, der Aufbau der Preisseite

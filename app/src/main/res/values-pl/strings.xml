@@ -398,7 +398,6 @@
     <string name="off">Wył.</string>
     <string name="n_minutes">%1$d min</string>
     <string name="lyrics_none">Nie znaleziono tekstu</string>
-    <string name="lyrics_none_sub">Teksty pochodzą z samego pliku muzycznego albo z pliku .lrc lub .ttml o tej samej nazwie w folderze.</string>
     <string name="lyrics_search_online">Szukaj tekstów w internecie</string>
     <string name="lyrics_online_sub">Wysyła tytuł, wykonawcę, album i długość do wolnej usługi lrclib.net. Teksty słowo po słowie pochodzą też z wolnej kolekcji AMLL na GitHubie.</string>
     <string name="lyrics_source">Tekst z %1$s</string>
@@ -555,4 +554,9 @@
     <string name="lyrics_shift_reset">Resetuj</string>
     <string name="lyrics_roman">Zapis łaciński</string>
     <string name="lyrics_translation">Tłumaczenie</string>
+    <string name="lyrics_ask">Pokazywać tekst w rytm utworu?</string>
+    <string name="lyrics_ask_yes">Włącz</string>
+    <string name="lyrics_ask_no">Nie, dziękuję</string>
+    <string name="lyrics_failed">Wyszukiwanie tekstu nie powiodło się</string>
+    <string name="lyrics_not_there">Wolne kolekcje nie mają jeszcze tekstu tego utworu. Pomaga, gdy wykonawca i tytuł są w pliku lub w jego nazwie.</string>
 </resources>

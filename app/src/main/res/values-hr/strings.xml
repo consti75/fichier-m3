@@ -398,7 +398,6 @@
     <string name="off">Isključeno</string>
     <string name="n_minutes">%1$d min</string>
     <string name="lyrics_none">Tekst nije pronađen</string>
-    <string name="lyrics_none_sub">Tekstovi dolaze iz same glazbene datoteke ili iz .lrc ili .ttml datoteke istog imena u mapi.</string>
     <string name="lyrics_search_online">Traži tekstove na internetu</string>
     <string name="lyrics_online_sub">Šalje naslov, izvođača, album i trajanje slobodnoj usluzi lrclib.net. Tekstovi riječ po riječ dolaze i iz slobodne zbirke AMLL na GitHubu.</string>
     <string name="lyrics_source">Tekst s %1$s</string>
@@ -555,4 +554,9 @@
     <string name="lyrics_shift_reset">Vrati</string>
     <string name="lyrics_roman">Latinica</string>
     <string name="lyrics_translation">Prijevod</string>
+    <string name="lyrics_ask">Prikazati tekst koji prati pjesmu?</string>
+    <string name="lyrics_ask_yes">Uključi</string>
+    <string name="lyrics_ask_no">Ne, hvala</string>
+    <string name="lyrics_failed">Pretraga teksta nije uspjela</string>
+    <string name="lyrics_not_there">Slobodne zbirke još nemaju tekst ove pjesme. Pomaže ako su izvođač i naslov u datoteci ili njezinu nazivu.</string>
 </resources>

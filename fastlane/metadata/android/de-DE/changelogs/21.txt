@@ -1,0 +1,4 @@
+- Songtext läuft Wort für Wort direkt unter dem Titelbild mit
+- Der Player fragt einmal, ob er Songtexte im Internet suchen darf
+- Behoben: Ein einfacher Text in der Datei verhinderte die Suche nach einem besseren
+- Findet mehr Lieder, Knopf zum Wiederholen nach Fehlern

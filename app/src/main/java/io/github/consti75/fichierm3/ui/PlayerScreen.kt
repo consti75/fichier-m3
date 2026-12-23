@@ -221,6 +221,7 @@ fun NowPlayingScreen(hub: PlayerHub, onClose: () -> Unit, onDownload: (RemoteFil
                     .clickable(interactionSource = null, indication = null) {},
             ) {
                 val wide = maxWidth > maxHeight
+                val roomy = maxHeight > 520.dp
                 Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 20.dp)) {
                     if (big) SmallHeader(s, hub) else Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = onClose) { Icon(Icons.Outlined.KeyboardArrowDown, tr(R.string.close)) }
@@ -239,12 +240,14 @@ fun NowPlayingScreen(hub: PlayerHub, onClose: () -> Unit, onDownload: (RemoteFil
                         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(32.dp), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) { PanelContent(panel, s, hub, big) { full = it } }
                             Column(Modifier.weight(1f)) {
+                                if (roomy && panel != Panel.LYRICS) LiveLyric(s, hub) { panel = Panel.LYRICS }
                                 Controls(s, hub)
                                 PanelTabs(panel) { panel = if (panel == it) Panel.COVER else it }
                             }
                         }
                     } else {
                         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { PanelContent(panel, s, hub, big) { full = it } }
+                        if (roomy && panel == Panel.COVER) LiveLyric(s, hub) { panel = Panel.LYRICS }
                         Controls(s, hub)
                         PanelTabs(panel) { panel = if (panel == it) Panel.COVER else it }
                     }
@@ -463,8 +466,8 @@ fun PlayerMenu(hub: PlayerHub, s: PlayerState, onDismiss: () -> Unit, onDownload
         }
         MenuSwitch(tr(R.string.player_skip_silence), tr(R.string.player_skip_silence_sub), s.skipSilence, hub::setSkipSilence)
         if (!s.video) {
-            var online by remember { mutableStateOf(hub.onlineLyrics) }
-            MenuSwitch(tr(R.string.lyrics_search_online), tr(R.string.lyrics_online_sub), online) { online = it; hub.onlineLyrics = it }
+            val online by hub.lyricChoice.collectAsState()
+            MenuSwitch(tr(R.string.lyrics_search_online), tr(R.string.lyrics_online_sub), online == true, hub::setOnlineLyrics)
         }
         s.current?.file?.let { f ->
             if (onDownload != null) MenuItem(Icons.Outlined.CloudDownload, tr(R.string.download)) { onDismiss(); onDownload(f) }

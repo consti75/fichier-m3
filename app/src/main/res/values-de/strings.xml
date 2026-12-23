@@ -398,7 +398,6 @@
     <string name="off">Aus</string>
     <string name="n_minutes">%1$d min</string>
     <string name="lyrics_none">Kein Songtext gefunden</string>
-    <string name="lyrics_none_sub">Songtexte kommen aus der Musikdatei selbst oder aus einer .lrc- oder .ttml-Datei mit demselben Namen im Ordner.</string>
     <string name="lyrics_search_online">Songtexte im Internet suchen</string>
     <string name="lyrics_online_sub">Sendet Titel, Interpret, Album und Länge an den freien Dienst lrclib.net. Texte Wort für Wort kommen auch aus der freien AMLL-Sammlung auf GitHub.</string>
     <string name="lyrics_source">Songtext von %1$s</string>
@@ -555,4 +554,9 @@
     <string name="lyrics_shift_reset">Zurücksetzen</string>
     <string name="lyrics_roman">Lautschrift</string>
     <string name="lyrics_translation">Übersetzung</string>
+    <string name="lyrics_ask">Songtext zum Mitlesen anzeigen?</string>
+    <string name="lyrics_ask_yes">Einschalten</string>
+    <string name="lyrics_ask_no">Nein danke</string>
+    <string name="lyrics_failed">Songtext-Suche hat nicht geklappt</string>
+    <string name="lyrics_not_there">Für dieses Lied gibt es in den freien Sammlungen noch keinen Text. Es hilft, wenn Interpret und Titel in der Datei oder im Dateinamen stehen.</string>
 </resources>

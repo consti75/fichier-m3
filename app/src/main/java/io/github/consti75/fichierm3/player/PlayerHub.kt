@@ -83,6 +83,8 @@ data class PlayerState(
     val loopEnd: Long? = null,
     val lyrics: Lyrics? = null,
     val lyricsLoading: Boolean = false,
+    /** Suche im Internet ging schief (kein Netz, Dienst nicht erreichbar). */
+    val lyricsFailed: Boolean = false,
     val error: String? = null,
 ) {
     val current: Track? get() = queue.getOrNull(index)
@@ -115,13 +117,18 @@ class PlayerHub private constructor(private val context: Context) {
     private var extras: Job? = null
     private var tick = 0
 
-    /** Songtexte bei lrclib.net suchen, wenn weder Datei noch Ordner einen haben. */
-    var onlineLyrics: Boolean
-        get() = prefs.getBoolean("online_lyrics", false)
-        set(value) {
-            prefs.edit().putBoolean("online_lyrics", value).apply()
-            if (value && _state.value.lyrics == null) loadExtras()
-        }
+    /** Songtexte im Internet suchen? null = noch nicht gefragt (dann wird auch nicht gesucht). */
+    private val _lyricChoice = MutableStateFlow(if (prefs.contains("online_lyrics")) prefs.getBoolean("online_lyrics", false) else null)
+    val lyricChoice: StateFlow<Boolean?> = _lyricChoice.asStateFlow()
+    val onlineLyrics: Boolean get() = _lyricChoice.value == true
+
+    fun setOnlineLyrics(on: Boolean) {
+        prefs.edit().putBoolean("online_lyrics", on).apply()
+        _lyricChoice.value = on
+        if (on && _state.value.lyrics?.wordSync != true) loadExtras()
+    }
+
+    fun retryLyrics() = loadExtras()
 
     private val online = OnlineLyrics(context)
 
@@ -177,7 +184,7 @@ class PlayerHub private constructor(private val context: Context) {
         val first = if (shuffle) tracks.indices.random() else start.coerceIn(tracks.indices)
         _state.update {
             it.copy(
-                queue = tracks, index = first, video = video, error = null, lyrics = null, art = null, color = null,
+                queue = tracks, index = first, video = video, error = null, lyrics = null, lyricsFailed = false, art = null, color = null,
                 title = displayTitle(tracks[first].file.name), artist = "", album = "", duration = 0,
                 loopStart = null, loopEnd = null,
             )
@@ -383,7 +390,7 @@ class PlayerHub private constructor(private val context: Context) {
 
         override fun onMediaItemTransition(item: MediaItem?, reason: Int) {
             if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) return
-            _state.update { it.copy(index = player().currentMediaItemIndex, loopStart = null, loopEnd = null, lyrics = null, art = null, color = null, error = null) }
+            _state.update { it.copy(index = player().currentMediaItemIndex, loopStart = null, loopEnd = null, lyrics = null, lyricsFailed = false, art = null, color = null, error = null) }
             loadExtras()
         }
 
@@ -475,7 +482,7 @@ class PlayerHub private constructor(private val context: Context) {
         val track = _state.value.current ?: return
         if (_state.value.video) return
         extras = scope.launch {
-            _state.update { it.copy(lyricsLoading = true) }
+            _state.update { it.copy(lyricsLoading = true, lyricsFailed = false) }
             try {
                 val images = ImageCache.get(context)
                 val sidecar = track.lyrics?.let { l ->
@@ -489,11 +496,21 @@ class PlayerHub private constructor(private val context: Context) {
                     showArt(track.file.url) { images.bitmap(track.cover, 1024) }
                     showInNotification(track)
                 }
+                fun show(l: Lyrics?) = _state.update { if (it.current?.id == track.id) it.copy(lyrics = l) else it }
+                val local = listOfNotNull(sidecar, fromFile()).maxByOrNull { it.rank }
+                show(local)
+                if (!onlineLyrics || local?.wordSync == true) return@launch
+                // Ohne Länge passen die Zeiten nicht sicher zum Lied
+                while (waited < 20_000 && _state.value.duration <= 0) { delay(250); waited += 250 }
                 val s = _state.value
-                val found = sidecar ?: fromFile() ?: if (onlineLyrics && s.title.isNotBlank()) {
-                    runCatching { online.find(s.title, s.artist, s.album, s.duration) }.getOrNull()
-                } else null
-                _state.update { if (it.current?.id == track.id) it.copy(lyrics = found) else it }
+                if (s.title.isBlank()) return@launch
+                try {
+                    // Nur ersetzen, wenn der Text aus dem Internet genauer mitläuft
+                    val found = online.find(s.title, s.artist, s.album, s.duration)
+                    if (found != null && found.rank > (local?.rank ?: -1)) show(found)
+                } catch (_: java.io.IOException) {
+                    _state.update { if (it.current?.id == track.id) it.copy(lyricsFailed = true) else it }
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {

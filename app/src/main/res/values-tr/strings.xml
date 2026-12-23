@@ -398,7 +398,6 @@
     <string name="off">Kapalı</string>
     <string name="n_minutes">%1$d dk</string>
     <string name="lyrics_none">Şarkı sözü bulunamadı</string>
-    <string name="lyrics_none_sub">Şarkı sözleri müzik dosyasının kendisinden ya da klasördeki aynı adlı .lrc veya .ttml dosyasından gelir.</string>
     <string name="lyrics_search_online">Şarkı sözlerini internette ara</string>
     <string name="lyrics_online_sub">Başlık, sanatçı, albüm ve süreyi özgür lrclib.net hizmetine gönderir. Kelime kelime sözler GitHub’daki özgür AMLL koleksiyonundan da gelir.</string>
     <string name="lyrics_source">Sözler: %1$s</string>
@@ -555,4 +554,9 @@
     <string name="lyrics_shift_reset">Sıfırla</string>
     <string name="lyrics_roman">Latin harfleri</string>
     <string name="lyrics_translation">Çeviri</string>
+    <string name="lyrics_ask">Şarkıyla birlikte ilerleyen sözler gösterilsin mi?</string>
+    <string name="lyrics_ask_yes">Aç</string>
+    <string name="lyrics_ask_no">Hayır, teşekkürler</string>
+    <string name="lyrics_failed">Şarkı sözü araması başarısız oldu</string>
+    <string name="lyrics_not_there">Özgür koleksiyonlarda bu şarkının sözleri henüz yok. Sanatçı ve başlığın dosyada ya da dosya adında bulunması yardımcı olur.</string>
 </resources>

@@ -398,7 +398,6 @@
     <string name="off">Disattivato</string>
     <string name="n_minutes">%1$d min</string>
     <string name="lyrics_none">Nessun testo trovato</string>
-    <string name="lyrics_none_sub">I testi vengono dal file musicale stesso o da un file .lrc o .ttml con lo stesso nome nella cartella.</string>
     <string name="lyrics_search_online">Cerca i testi su Internet</string>
     <string name="lyrics_online_sub">Invia titolo, artista, album e durata al servizio libero lrclib.net. I testi parola per parola vengono anche dalla raccolta libera AMLL su GitHub.</string>
     <string name="lyrics_source">Testo da %1$s</string>
@@ -555,4 +554,9 @@
     <string name="lyrics_shift_reset">Ripristina</string>
     <string name="lyrics_roman">Romanizzazione</string>
     <string name="lyrics_translation">Traduzione</string>
+    <string name="lyrics_ask">Mostrare il testo a tempo con il brano?</string>
+    <string name="lyrics_ask_yes">Attiva</string>
+    <string name="lyrics_ask_no">No, grazie</string>
+    <string name="lyrics_failed">La ricerca del testo non è riuscita</string>
+    <string name="lyrics_not_there">Le raccolte libere non hanno ancora un testo per questo brano. Aiuta se artista e titolo sono nel file o nel suo nome.</string>
 </resources>

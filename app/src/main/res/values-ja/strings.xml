@@ -398,7 +398,6 @@
     <string name="off">オフ</string>
     <string name="n_minutes">%1$d 分</string>
     <string name="lyrics_none">歌詞が見つかりません</string>
-    <string name="lyrics_none_sub">歌詞は音楽ファイル自体、またはフォルダー内の同じ名前の .lrc / .ttml ファイルから読み込みます。</string>
     <string name="lyrics_search_online">歌詞をインターネットで検索</string>
     <string name="lyrics_online_sub">曲名、アーティスト、アルバム、長さを無料サービス lrclib.net に送信します。単語ごとの歌詞は GitHub の無料コレクション AMLL からも取得します。</string>
     <string name="lyrics_source">歌詞提供：%1$s</string>
@@ -555,4 +554,9 @@
     <string name="lyrics_shift_reset">リセット</string>
     <string name="lyrics_roman">ローマ字</string>
     <string name="lyrics_translation">翻訳</string>
+    <string name="lyrics_ask">曲に合わせて歌詞を表示しますか？</string>
+    <string name="lyrics_ask_yes">オンにする</string>
+    <string name="lyrics_ask_no">いいえ</string>
+    <string name="lyrics_failed">歌詞を検索できませんでした</string>
+    <string name="lyrics_not_there">無料コレクションにはこの曲の歌詞がまだありません。ファイル情報またはファイル名にアーティスト名と曲名があると見つかりやすくなります。</string>
 </resources>

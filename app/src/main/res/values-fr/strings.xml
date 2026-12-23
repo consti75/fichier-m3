@@ -398,7 +398,6 @@
     <string name="off">Désactivé</string>
     <string name="n_minutes">%1$d min</string>
     <string name="lyrics_none">Aucune parole trouvée</string>
-    <string name="lyrics_none_sub">Les paroles viennent du fichier musical lui-même ou d’un fichier .lrc ou .ttml du même nom dans le dossier.</string>
     <string name="lyrics_search_online">Rechercher les paroles sur Internet</string>
     <string name="lyrics_online_sub">Envoie titre, artiste, album et durée au service libre lrclib.net. Les paroles mot à mot viennent aussi de la collection libre AMLL sur GitHub.</string>
     <string name="lyrics_source">Paroles de %1$s</string>
@@ -555,4 +554,9 @@
     <string name="lyrics_shift_reset">Réinitialiser</string>
     <string name="lyrics_roman">Romanisation</string>
     <string name="lyrics_translation">Traduction</string>
+    <string name="lyrics_ask">Afficher les paroles au fil de la chanson ?</string>
+    <string name="lyrics_ask_yes">Activer</string>
+    <string name="lyrics_ask_no">Non merci</string>
+    <string name="lyrics_failed">La recherche des paroles a échoué</string>
+    <string name="lyrics_not_there">Les collections libres n’ont pas encore de paroles pour cette chanson. Indiquer l’artiste et le titre dans le fichier ou son nom aide.</string>
 </resources>

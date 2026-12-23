@@ -398,7 +398,6 @@
     <string name="off">关</string>
     <string name="n_minutes">%1$d 分钟</string>
     <string name="lyrics_none">未找到歌词</string>
-    <string name="lyrics_none_sub">歌词来自音乐文件本身，或文件夹中同名的 .lrc 或 .ttml 文件。</string>
     <string name="lyrics_search_online">在网上搜索歌词</string>
     <string name="lyrics_online_sub">会将歌名、歌手、专辑和时长发送给免费服务 lrclib.net。逐字歌词还来自 GitHub 上的免费 AMLL 歌词库。</string>
     <string name="lyrics_source">歌词来自 %1$s</string>
@@ -555,4 +554,9 @@
     <string name="lyrics_shift_reset">重置</string>
     <string name="lyrics_roman">罗马音</string>
     <string name="lyrics_translation">翻译</string>
+    <string name="lyrics_ask">要显示随歌曲滚动的歌词吗？</string>
+    <string name="lyrics_ask_yes">开启</string>
+    <string name="lyrics_ask_no">不用了</string>
+    <string name="lyrics_failed">歌词搜索失败</string>
+    <string name="lyrics_not_there">免费歌词库中还没有这首歌的歌词。文件信息或文件名中包含歌手和歌名会更容易找到。</string>
 </resources>

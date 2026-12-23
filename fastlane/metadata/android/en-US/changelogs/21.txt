@@ -1,0 +1,4 @@
+- Lyrics run along word by word right below the cover
+- The player asks once whether it may search for lyrics online
+- Fixed: simple lyrics inside the file prevented the search for better ones
+- Finds more songs, retry button when a search failed

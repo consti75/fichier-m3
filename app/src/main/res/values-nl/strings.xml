@@ -398,7 +398,6 @@
     <string name="off">Uit</string>
     <string name="n_minutes">%1$d min</string>
     <string name="lyrics_none">Geen songtekst gevonden</string>
-    <string name="lyrics_none_sub">Songteksten komen uit het muziekbestand zelf of uit een .lrc- of .ttml-bestand met dezelfde naam in de map.</string>
     <string name="lyrics_search_online">Songteksten op internet zoeken</string>
     <string name="lyrics_online_sub">Stuurt titel, artiest, album en duur naar de vrije dienst lrclib.net. Teksten woord voor woord komen ook uit de vrije AMLL-verzameling op GitHub.</string>
     <string name="lyrics_source">Songtekst van %1$s</string>
@@ -555,4 +554,9 @@
     <string name="lyrics_shift_reset">Herstellen</string>
     <string name="lyrics_roman">Romanisatie</string>
     <string name="lyrics_translation">Vertaling</string>
+    <string name="lyrics_ask">Songtekst laten meelopen met het nummer?</string>
+    <string name="lyrics_ask_yes">Inschakelen</string>
+    <string name="lyrics_ask_no">Nee, bedankt</string>
+    <string name="lyrics_failed">Zoeken naar songtekst is mislukt</string>
+    <string name="lyrics_not_there">De vrije verzamelingen hebben nog geen tekst voor dit nummer. Het helpt als artiest en titel in het bestand of de bestandsnaam staan.</string>
 </resources>

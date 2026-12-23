@@ -398,7 +398,6 @@
     <string name="off">Desactivado</string>
     <string name="n_minutes">%1$d min</string>
     <string name="lyrics_none">No se ha encontrado la letra</string>
-    <string name="lyrics_none_sub">Las letras vienen del propio archivo de música o de un archivo .lrc o .ttml con el mismo nombre en la carpeta.</string>
     <string name="lyrics_search_online">Buscar letras en Internet</string>
     <string name="lyrics_online_sub">Envía título, artista, álbum y duración al servicio libre lrclib.net. Las letras palabra por palabra también vienen de la colección libre AMLL en GitHub.</string>
     <string name="lyrics_source">Letra de %1$s</string>
@@ -555,4 +554,9 @@
     <string name="lyrics_shift_reset">Restablecer</string>
     <string name="lyrics_roman">Romanización</string>
     <string name="lyrics_translation">Traducción</string>
+    <string name="lyrics_ask">¿Mostrar la letra al ritmo de la canción?</string>
+    <string name="lyrics_ask_yes">Activar</string>
+    <string name="lyrics_ask_no">No, gracias</string>
+    <string name="lyrics_failed">La búsqueda de la letra no funcionó</string>
+    <string name="lyrics_not_there">Las colecciones libres aún no tienen letra para esta canción. Ayuda que el artista y el título estén en el archivo o en su nombre.</string>
 </resources>

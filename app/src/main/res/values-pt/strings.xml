@@ -398,7 +398,6 @@
     <string name="off">Desativado</string>
     <string name="n_minutes">%1$d min</string>
     <string name="lyrics_none">Nenhuma letra encontrada</string>
-    <string name="lyrics_none_sub">As letras vêm do próprio ficheiro de música ou de um ficheiro .lrc ou .ttml com o mesmo nome na pasta.</string>
     <string name="lyrics_search_online">Procurar letras na Internet</string>
     <string name="lyrics_online_sub">Envia título, artista, álbum e duração ao serviço livre lrclib.net. As letras palavra a palavra também vêm da coleção livre AMLL no GitHub.</string>
     <string name="lyrics_source">Letra de %1$s</string>
@@ -555,4 +554,9 @@
     <string name="lyrics_shift_reset">Repor</string>
     <string name="lyrics_roman">Romanização</string>
     <string name="lyrics_translation">Tradução</string>
+    <string name="lyrics_ask">Mostrar a letra a acompanhar a música?</string>
+    <string name="lyrics_ask_yes">Ativar</string>
+    <string name="lyrics_ask_no">Não, obrigado</string>
+    <string name="lyrics_failed">A pesquisa da letra falhou</string>
+    <string name="lyrics_not_there">As coleções livres ainda não têm letra para esta música. Ajuda se o artista e o título estiverem no ficheiro ou no nome dele.</string>
 </resources>

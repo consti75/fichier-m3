@@ -13,6 +13,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
@@ -42,6 +43,9 @@ data class LyricLine(
 /** Songtext: mit Zeitmarken ([synced]) oder nur Text. */
 data class Lyrics(val lines: List<LyricLine>, val synced: Boolean, val source: String = "") {
     val wordSync: Boolean get() = lines.any { it.words.isNotEmpty() }
+
+    /** Wie genau der Text mitläuft: 2 Wort für Wort, 1 zeilenweise, 0 gar nicht. */
+    val rank: Int get() = if (wordSync) 2 else if (synced) 1 else 0
 
     /** Zeile, die bei [positionMs] gesungen wird, oder -1. */
     fun lineAt(positionMs: Long): Int = if (synced) lines.indexOfLast { it.timeMs <= positionMs } else -1
@@ -382,7 +386,11 @@ private fun fetch(url: String): String? {
         c.connectTimeout = 15_000
         c.readTimeout = 20_000
         c.setRequestProperty("User-Agent", "FichierM3")
-        return if (c.responseCode == 200) c.inputStream.bufferedReader().use { it.readText() } else null
+        return when (val code = c.responseCode) {
+            200 -> c.inputStream.bufferedReader().use { it.readText() }
+            404 -> null
+            else -> throw IOException("HTTP $code")
+        }
     } finally {
         c.disconnect()
     }
@@ -401,11 +409,15 @@ internal class OnlineLyrics(context: Context) {
         val (title, artist) = songOf(name, by)
         val file = File(dir, sha1("$title|$artist|$album|${durationMs / 1000}") + ".txt")
         runCatching { file.takeIf { it.exists() }?.readText() }.getOrNull()?.let { t ->
-            parseLyrics(t.substringAfter('\n'), t.substringBefore('\n'))?.let { return@withContext it }
+            // Texte ohne Wort-Zeiten nach einer Woche neu suchen: Vielleicht gibt es inzwischen bessere
+            parseLyrics(t.substringAfter('\n'), t.substringBefore('\n'))
+                ?.takeIf { it.wordSync || System.currentTimeMillis() - file.lastModified() < 7 * 86_400_000L }?.let { return@withContext it }
         }
-        val lines = runCatching { LrcLib.find(title, artist, album, durationMs) }.getOrNull()
+        val first = runCatching { LrcLib.find(title, artist, album, durationMs) }
+        val lines = first.getOrNull()
         val best = lines?.takeIf { it.lyrics.wordSync } ?: runCatching { amll.find(title, artist, durationMs) }.getOrNull() ?: lines
         ensureActive()
+        if (best == null) first.exceptionOrNull()?.let { throw it as? IOException ?: IOException(it) }
         best?.let { b -> runCatching { dir.mkdirs(); file.writeText(b.lyrics.source + "\n" + b.raw) } }
         best?.lyrics
     }
@@ -452,8 +464,10 @@ internal object LrcLib {
 
     /** Nur Treffer mit passender Länge behalten ihre Zeiten: Sonst laufen sie falsch. */
     internal fun choose(found: List<JSONObject>, title: String, durationMs: Long): Found? {
-        fun off(o: JSONObject) = kotlin.math.abs(o.optDouble("duration", 0.0) - durationMs / 1000.0)
-        val fitting = found.filter { durationMs > 0 && off(it) <= 3 && AmllDb.variants(it.optString("trackName")) == AmllDb.variants(title) }
+        fun longer(o: JSONObject) = durationMs / 1000.0 - o.optDouble("duration", 0.0)
+        fun off(o: JSONObject) = kotlin.math.abs(longer(o))
+        // Dateien sind oft ein paar Sekunden länger (Stille am Ende)
+        val fitting = found.filter { durationMs > 0 && longer(it) in -3.0..8.0 && AmllDb.variants(it.optString("trackName")) == AmllDb.variants(title) }
             .sortedBy(::off).mapNotNull(::of)
         fitting.firstOrNull { it.lyrics.wordSync }?.let { return it }
         fitting.firstOrNull { it.lyrics.synced }?.let { return it }

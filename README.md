@@ -67,8 +67,8 @@ What is new in each version: [release notes](.github/releases) and the [releases
 - **Built-in player** based on the free engines Media3/ExoPlayer and FFmpeg, streams straight from 1fichier
 - **Music**: view with large cover in matching colours, mini player, queue, shuffle, repeat, whole folders
   as a playlist, background playback with controls on the lock screen
-- **Word-by-word lyrics**: words fill in time with the music, full screen, duets, backing vocals, translation,
-  tap a line to jump there. From the file, a matching `.lrc` or `.ttml` file, or optionally online from LRCLIB
+- **Word-by-word lyrics**: words fill in time with the music, right below the cover or full screen, with
+  duets, backing vocals, translation, tap a line to jump there. From the file, a matching `.lrc` or `.ttml` file, or optionally online from LRCLIB
   and the AMLL TTML DB (off by default)
 - **Videos**: subtitles, audio tracks, picture-in-picture, gestures for brightness, volume and seeking,
   control lock, listen in the background

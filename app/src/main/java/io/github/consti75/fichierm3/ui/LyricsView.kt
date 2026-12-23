@@ -2,6 +2,17 @@ package io.github.consti75.fichierm3.ui
 
 import android.os.Build
 import androidx.compose.animation.animateContentSize
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.draw.clip
+import androidx.compose.runtime.collectAsState
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.Button
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.height
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -144,22 +155,78 @@ internal fun LyricsView(s: PlayerState, hub: PlayerHub, full: Boolean, onFull: (
         }
         if (lyrics.lines.any { it.roman != null }) MenuSwitch(tr(R.string.lyrics_roman), null, roman) { roman = it; hub.lyricRoman = it }
         if (lyrics.lines.any { translated(it) != null }) MenuSwitch(tr(R.string.lyrics_translation), null, translation) { translation = it; hub.lyricTranslation = it }
-        var online by remember { mutableStateOf(hub.onlineLyrics) }
-        MenuSwitch(tr(R.string.lyrics_search_online), tr(R.string.lyrics_online_sub), online) { online = it; hub.onlineLyrics = it }
+        val online by hub.lyricChoice.collectAsState()
+        MenuSwitch(tr(R.string.lyrics_search_online), tr(R.string.lyrics_online_sub), online == true, hub::setOnlineLyrics)
     }
 }
 
 @Composable
 private fun NoLyrics(s: PlayerState, hub: PlayerHub) = Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    val online by hub.lyricChoice.collectAsState()
     if (s.lyricsLoading) CircularProgressIndicator()
     else Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(tr(R.string.lyrics_none), style = MaterialTheme.typography.titleMedium)
-        Text(tr(R.string.lyrics_none_sub), textAlign = TextAlign.Center, color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.bodyMedium)
-        if (!hub.onlineLyrics) {
-            FilterChip(false, onClick = { hub.onlineLyrics = true }, label = { Text(tr(R.string.lyrics_search_online)) })
-            Text(tr(R.string.lyrics_online_sub), textAlign = TextAlign.Center, color = Color.White.copy(alpha = 0.55f), style = MaterialTheme.typography.bodySmall)
+        Text(tr(if (s.lyricsFailed) R.string.lyrics_failed else R.string.lyrics_none), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
+        if (online == true) {
+            if (!s.lyricsFailed) Text(tr(R.string.lyrics_not_there), textAlign = TextAlign.Center, color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.bodyMedium)
+            Button(onClick = hub::retryLyrics) { Text(tr(R.string.retry)) }
+        } else {
+            Text(tr(R.string.lyrics_online_sub), textAlign = TextAlign.Center, color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.bodyMedium)
+            Button(onClick = { hub.setOnlineLyrics(true) }) { Text(tr(R.string.lyrics_search_online)) }
         }
     }
+}
+
+/**
+ * Unter dem Titelbild: die Zeile, die gerade gesungen wird (Antippen öffnet den ganzen Text), oder
+ * einmalig die Frage, ob im Internet gesucht werden darf.
+ */
+@Composable
+internal fun LiveLyric(s: PlayerState, hub: PlayerHub, onOpen: () -> Unit) {
+    val choice by hub.lyricChoice.collectAsState()
+    val lyrics = s.lyrics
+    if (choice == null && lyrics?.wordSync != true && !s.lyricsLoading && s.current != null) {
+        Column(Modifier.fillMaxWidth().padding(top = 12.dp).background(Color.White.copy(alpha = 0.12f), RoundedCornerShape(20.dp)).padding(start = 16.dp, top = 12.dp, end = 12.dp, bottom = 6.dp)) {
+            Text(tr(R.string.lyrics_ask), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Text(tr(R.string.lyrics_online_sub), Modifier.padding(top = 2.dp), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.75f))
+            Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = { hub.setOnlineLyrics(false) }) { Text(tr(R.string.lyrics_ask_no)) }
+                Button(onClick = { hub.setOnlineLyrics(true) }) { Text(tr(R.string.lyrics_ask_yes)) }
+            }
+        }
+        return
+    }
+    if (lyrics?.synced != true) return
+    val shown = remember(lyrics) { lyrics.withGaps() }
+    val now = lyricClock(hub, s.playing, s.current?.let(hub::lyricShift) ?: 0)
+    val current by remember(shown) { derivedStateOf { shown.lineAt(now() + 120) } }
+    // Feste Höhe, damit das Titelbild darüber nicht bei jeder Zeile springt
+    Box(
+        Modifier.fillMaxWidth().padding(top = 8.dp).height(56.dp).clip(RoundedCornerShape(16.dp)).clickable(onClickLabel = tr(R.string.player_lyrics), onClick = onOpen),
+        contentAlignment = Alignment.Center,
+    ) {
+        AnimatedContent(current, transitionSpec = { fadeIn(tween(250)) togetherWith fadeOut(tween(180)) }, label = "live") { i ->
+            val line = shown.lines.getOrNull(i)
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                when {
+                    line == null -> Unit
+                    line.text.isEmpty() -> Dots(line, true, now)
+                    else -> SweepText(line.text, line.words, true, now, smallStyle(1), TextAlign.Center, maxLines = 2) { 1f }
+                }
+            }
+        }
+    }
+}
+
+/** Bei jedem Bild die genaue Stelle; gelesen wird sie nur beim Zeichnen, damit nichts neu aufgebaut wird. */
+@Composable
+private fun lyricClock(hub: PlayerHub, playing: Boolean, shift: Long): () -> Long {
+    var at by remember { mutableLongStateOf(hub.positionNow()) }
+    val offset by rememberUpdatedState(shift)
+    LaunchedEffect(playing) {
+        if (playing) while (true) withInfiniteAnimationFrameNanos { at = hub.positionNow() }
+    }
+    LaunchedEffect(Unit) { hub.position.collect { at = it } }
+    return remember { { at + offset } }
 }
 
 @Composable
@@ -191,14 +258,7 @@ private fun SyncedLyrics(
     roman: (LyricLine) -> String?,
     translation: (LyricLine) -> String?,
 ) {
-    // Bei jedem Bild die genaue Stelle; gelesen wird sie nur beim Zeichnen, damit nichts neu aufgebaut wird
-    var at by remember { mutableLongStateOf(hub.positionNow()) }
-    val offset by rememberUpdatedState(shift)
-    val now = remember { { at + offset } }
-    LaunchedEffect(playing) {
-        if (playing) while (true) withInfiniteAnimationFrameNanos { at = hub.positionNow() }
-    }
-    LaunchedEffect(Unit) { hub.position.collect { at = it } }
+    val now = lyricClock(hub, playing, shift)
 
     val current by remember(lyrics) { derivedStateOf { lyrics.lineAt(now() + 120) } }
     val list = rememberLazyListState()
@@ -307,7 +367,8 @@ private class Piece(val start: Long, val end: Long, val left: Float, val right: 
 
 private fun piecesOf(layout: TextLayoutResult, words: List<LyricWord>): List<List<Piece>> {
     val all = ArrayList<Piece>()
-    val length = layout.layoutInput.text.length
+    // Abgeschnittenes (…) zählt nicht mit
+    val length = layout.getLineEnd(layout.lineCount - 1, visibleEnd = true)
     var at = 0
     for (w in words) {
         val first = at
@@ -335,7 +396,7 @@ private fun piecesOf(layout: TextLayoutResult, words: List<LyricWord>): List<Lis
 
 /** Text, dessen Wörter sich von links nach rechts füllen, dabei leicht anheben und leuchten. */
 @Composable
-private fun SweepText(text: String, words: List<LyricWord>, active: Boolean, now: () -> Long, style: TextStyle, align: TextAlign, alpha: () -> Float) {
+private fun SweepText(text: String, words: List<LyricWord>, active: Boolean, now: () -> Long, style: TextStyle, align: TextAlign, maxLines: Int = Int.MAX_VALUE, alpha: () -> Float) {
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     val pieces = remember(layout, words) { layout?.takeIf { words.isNotEmpty() && it.layoutInput.text.text == text }?.let { piecesOf(it, words) }.orEmpty() }
     val sweep = active && pieces.isNotEmpty()
@@ -350,6 +411,8 @@ private fun SweepText(text: String, words: List<LyricWord>, active: Boolean, now
             .drawWithContent { if (sweep) layout?.let { drawSweep(it, pieces, now(), 8.dp.toPx()) } else drawContent() }
             .padding(horizontal = 8.dp, vertical = 2.dp),
         onTextLayout = { layout = it },
+        maxLines = maxLines,
+        overflow = TextOverflow.Ellipsis,
         textAlign = align,
         color = Color.White,
         style = if (active) style.copy(shadow = Shadow(Color.White.copy(alpha = 0.4f), blurRadius = 22f)) else style,
