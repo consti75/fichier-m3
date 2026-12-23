@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import io.github.consti75.fichierm3.ApiException
+import io.github.consti75.fichierm3.AppSettings
 import io.github.consti75.fichierm3.Session
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -51,6 +52,7 @@ internal class TransferRunner(private val applicationContext: Context, private v
             val done = store[id] ?: return
             if (done.kind == TransferKind.UPLOAD) uploaded(done)
             if (!done.auto) notifications.finished(done, success = true)
+            if (done.kind == TransferKind.DOWNLOAD) verify(done)
         } catch (e: CancellationException) {
             interrupted(id)
             throw e
@@ -71,6 +73,36 @@ internal class TransferRunner(private val applicationContext: Context, private v
             // Nicht automatisch wiederholen: 1fichier sperrt sonst die IP.
         } finally {
             manager.onDisconnected(id)
+        }
+    }
+
+    /** Fertigen Download mit der Prüfsumme von 1fichier vergleichen. Die Datei bleibt in jedem Fall erhalten. */
+    private suspend fun verify(t: Transfer) {
+        if (t.checksum.length != 128 || !AppSettings.get(applicationContext).current.verifyDownloads) return
+        val uri = Uri.parse(t.localUri ?: return)
+        store.update(t.id) { it.copy(check = CheckResult.RUNNING) }
+        var result = CheckResult.NONE
+        try {
+            result = withContext(Dispatchers.IO) {
+                val hash = Whirlpool()
+                val buffer = ByteArray(256 * 1024)
+                val input = if (uri.scheme == "file") File(uri.path!!).inputStream()
+                else applicationContext.contentResolver.openInputStream(uri) ?: return@withContext CheckResult.NONE
+                input.use {
+                    while (true) {
+                        currentCoroutineContext().ensureActive()
+                        val n = it.read(buffer)
+                        if (n < 0) break
+                        hash.update(buffer, 0, n)
+                    }
+                }
+                if (hash.hex().equals(t.checksum, ignoreCase = true)) CheckResult.OK else CheckResult.BAD
+            }
+            if (result == CheckResult.BAD) notifications.damaged(t)
+        } catch (e: IOException) {
+            // Datei inzwischen verschoben oder gelöscht: keine Aussage möglich.
+        } finally {
+            store.update(t.id) { it.copy(check = result) }
         }
     }
 

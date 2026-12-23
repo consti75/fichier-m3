@@ -62,6 +62,8 @@ data class FileInfo(
     val url: String,
     /** Ordner der Datei (nur bei eigenen Dateien bekannt). */
     val folderId: Long? = null,
+    /** Eingestellte Zugriffsbeschränkung (nur bei eigenen Dateien bekannt). */
+    val access: AccessRules? = null,
 )
 
 data class AccountInfo(
@@ -215,6 +217,14 @@ open class FichierApi(keyOf: () -> String) {
             hasPassword = o.optInt("pass") != 0,
             url = o.optString("url", url),
             folderId = if (o.has("folder_id")) o.optLong("folder_id") else null,
+            access = o.optJSONObject("acl")?.let { a ->
+                AccessRules(
+                    countries = a.optJSONArray("country").strings(),
+                    emails = a.optJSONArray("email").strings(),
+                    ips = a.optJSONArray("ip").strings(),
+                    premiumOnly = a.optInt("premium") != 0,
+                )
+            },
         )
     }
 
@@ -414,6 +424,9 @@ open class FichierApi(keyOf: () -> String) {
                 connection.disconnect()
             }
         }
+
+        private fun JSONArray?.strings(): List<String> =
+            if (this == null) emptyList() else (0 until length()).map { optString(it) }.filter { it.isNotBlank() }
 
         private fun JSONArray?.objects(): List<JSONObject> =
             if (this == null) emptyList() else (0 until length()).mapNotNull { optJSONObject(it) }

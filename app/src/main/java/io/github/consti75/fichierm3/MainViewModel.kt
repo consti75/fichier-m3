@@ -10,6 +10,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.consti75.fichierm3.player.PlayerHub
+import io.github.consti75.fichierm3.transfer.FolderSync
 import io.github.consti75.fichierm3.player.VideoActivity
 import io.github.consti75.fichierm3.player.tracksOf
 import io.github.consti75.fichierm3.ui.sortedNaturally
@@ -462,6 +463,97 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             else -> _messages.send(tr(R.string.msg_share_removed))
         }
     }
+
+    // ---------- Zugriff, Virenprüfung, Abgleich ----------
+
+    fun setAccess(files: List<RemoteFile>, rules: AccessRules) =
+        action(tr(if (rules.isEmpty) R.string.msg_access_removed else R.string.msg_access_saved)) {
+            it.setAccess(files.map { f -> f.url }, rules)
+        }
+
+    /** Virenprüfung bei 1fichier. Bei einem Treffer löscht 1fichier die Datei selbst. */
+    fun scan(file: RemoteFile) = startTask(tr(R.string.scan_running)) { api ->
+        try {
+            api.scan(file.url)
+            _messages.send(tr(R.string.scan_clean, file.name))
+        } catch (e: ApiException) {
+            _messages.send(friendly(e))
+            // Vielleicht wurde die Datei gelöscht: Ordner neu lesen.
+            val ref = browser.current
+            listings.markStale(ref.id, ref.owner)
+        }
+    }
+
+    fun startSync(folder: RemoteFolder, existing: Boolean) = startTask(tr(R.string.task_reading_folders)) { api ->
+        FolderSync.get(getApplication()).add(api, folder.copy(owner = folder.owner ?: browser.current.owner), existing)
+        _messages.send(tr(R.string.msg_sync_on, folder.name))
+    }
+
+    fun stopSync(id: Long) {
+        viewModelScope.launch { FolderSync.get(getApplication()).remove(id) }
+    }
+
+    // ---------- Fremde Links ----------
+
+    /** Text der Link-Seite; null = geschlossen. */
+    var linksText by mutableStateOf<String?>(null)
+        private set
+    var linkItems by mutableStateOf<List<LinkItem>>(emptyList())
+        private set
+
+    fun openLinks(text: String = "") {
+        linkItems = emptyList()
+        linksText = text
+    }
+
+    fun closeLinks() {
+        if (task != null) cancelTask()
+        linksText = null
+        linkItems = emptyList()
+    }
+
+    /** Links nacheinander prüfen; öffentliche Ordner werden durch ihre Dateien ersetzt. */
+    fun checkLinks(links: List<LinkRef>, password: String?) {
+        linkItems = links.filter { it.folderId == null }.map { LinkItem(it.url) }
+        startTask(tr(R.string.links_checking)) { api ->
+            for (l in links.filter { it.folderId != null }) {
+                val files = try {
+                    api.publicFolder(l.folderId!!, password).map { LinkItem(it.url, it.name, it.size, ok = true) }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    listOf(LinkItem(l.url, ok = false, error = friendly(e)))
+                }
+                linkItems = (linkItems + files).distinctBy { it.url }
+            }
+            for ((i, l) in linkItems.withIndex()) {
+                if (l.ok != null) continue
+                val checked = try {
+                    val info = api.fileInfo(l.url, password)
+                    l.copy(name = info.name, size = info.size, checksum = info.checksum, ok = true, error = null)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // Bei einer Sperre sofort aufhören, sonst dauert sie länger.
+                    if (e.message.orEmpty().contains("flood", true)) throw e
+                    l.copy(ok = false, error = friendly(e))
+                }
+                linkItems = linkItems.map { if (it.url == l.url) checked else it }
+                progress(i + 1)
+            }
+        }
+    }
+
+    fun downloadLinks(items: List<LinkItem>, password: String) {
+        val n = transfers.downloadItems(items.map { DownloadItem(it.file) }, password)
+        viewModelScope.launch { _messages.send(if (n == 0) tr(R.string.msg_already_queued) else tr(R.string.msg_downloads_started, n)) }
+    }
+
+    fun copyLinks(items: List<LinkItem>, password: String, target: FolderRef) =
+        action(tr(R.string.msg_copied, target.name.ifEmpty { tr(R.string.my_files) })) { api ->
+            api.copyFiles(items.map { it.url }, target.id, password)
+            listings.markStale(target.id, target.owner)
+        }
 
     /** Passwort für Dateien setzen; leer = entfernen. */
     fun setPassword(files: List<RemoteFile>, password: String) =

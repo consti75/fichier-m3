@@ -71,7 +71,12 @@ import io.github.consti75.fichierm3.stats.CountryCount
 import io.github.consti75.fichierm3.stats.StatsFile
 import io.github.consti75.fichierm3.stats.WebStats
 import io.github.consti75.fichierm3.tr
+import io.github.consti75.fichierm3.stats.PopularFile
+import io.github.consti75.fichierm3.stats.StatsHistory
+import io.github.consti75.fichierm3.stats.StatsPoint
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -82,7 +87,7 @@ private sealed interface StatsUi {
     data class Loading(val message: String) : StatsUi
     data class Login(val error: String?) : StatsUi
     data class Code(val error: String?) : StatsUi
-    data class Result(val countries: List<CountryCount>, val total: Long, val files: Int, val missing: Int, val limited: Boolean) : StatsUi
+    data class Result(val countries: List<CountryCount>, val total: Long, val files: Int, val missing: Int, val limited: Boolean, val history: List<StatsPoint> = emptyList(), val popular: List<PopularFile> = emptyList()) : StatsUi
     data class Failed(val reason: String) : StatsUi
 }
 
@@ -119,7 +124,11 @@ fun StatsDialog(title: String, files: List<StatsFile>, onDismiss: () -> Unit) {
             o = run()
         }
         ui = when (o) {
-            is WebStats.Outcome.Stats -> StatsUi.Result(o.countries, o.total, o.files, o.missing, files.size > FOLDER_LIMIT)
+            is WebStats.Outcome.Stats -> {
+                val book = StatsHistory.get(context)
+                val (history, popular) = withContext(Dispatchers.IO) { book.record(todo, title, o.total) to book.popular(10) }
+                StatsUi.Result(o.countries, o.total, o.files, o.missing, files.size > FOLDER_LIMIT, history, popular)
+            }
             WebStats.Outcome.NeedLogin -> StatsUi.Login(null)
             WebStats.Outcome.NeedCode -> StatsUi.Code(null)
             is WebStats.Outcome.Failed -> StatsUi.Failed(o.reason)
@@ -327,6 +336,14 @@ private fun ResultView(r: StatsUi.Result, topPad: androidx.compose.ui.unit.Dp, b
                 Column(Modifier.padding(20.dp)) {
                     Text(tr(R.string.stats_total), style = MaterialTheme.typography.titleMedium)
                     Text(fmt(r.total), style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.SemiBold)
+                    if (r.history.size > 1) {
+                        val before = r.history[r.history.size - 2]
+                        Text(
+                            tr(R.string.stats_since, "+" + fmt((r.total - before.total).coerceAtLeast(0)), shortDay(before.time)),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
                     if (r.files > 1) Text(tr(R.string.stats_folder_note, r.files), style = MaterialTheme.typography.bodyMedium)
                     if (r.limited) Text(tr(R.string.stats_folder_limit, FOLDER_LIMIT), style = MaterialTheme.typography.bodySmall)
                     if (r.missing > 0) Text(tr(R.string.stats_missing, r.missing), style = MaterialTheme.typography.bodySmall)
@@ -353,6 +370,37 @@ private fun ResultView(r: StatsUi.Result, topPad: androidx.compose.ui.unit.Dp, b
             }
             item { Text(tr(R.string.stats_countries, r.countries.size), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp)) }
             items(r.countries, key = { it.code }) { c -> CountryBar(c, max, sum) }
+        }
+        if (r.history.size > 1) {
+            item { Text(tr(R.string.stats_history), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp)) }
+            item { HistoryCard(r.history) }
+        }
+        if (r.popular.size > 1) {
+            item { Text(tr(R.string.stats_popular), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp)) }
+            items(r.popular) { p ->
+                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(p.name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(fmt(p.total), fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 12.dp))
+                }
+            }
+        }
+    }
+}
+
+private fun shortDay(time: Long): String =
+    java.text.DateFormat.getDateInstance(java.text.DateFormat.SHORT, appLocale()).format(java.util.Date(time))
+
+/** Zuwachs je Abfrage, neueste zuerst. */
+@Composable
+private fun HistoryCard(points: List<StatsPoint>) {
+    val shape = RoundedCornerShape(20.dp)
+    Column(Modifier.fillMaxWidth().glassPanel(shape).padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        points.zipWithNext().reversed().take(12).forEach { (a, b) ->
+            Row {
+                Text(shortDay(b.time), Modifier.weight(1f))
+                Text(fmt(b.total), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("+" + fmt((b.total - a.total).coerceAtLeast(0)), Modifier.widthIn(min = 72.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End, fontWeight = FontWeight.SemiBold)
+            }
         }
     }
 }

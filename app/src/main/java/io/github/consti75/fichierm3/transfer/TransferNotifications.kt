@@ -97,6 +97,20 @@ class TransferNotifications(private val context: Context) {
         notify(idFor(t.id) + 1, builder.build())
     }
 
+    /** Prüfsumme stimmt nicht: die Datei auf dem Gerät ist wohl beschädigt. */
+    fun damaged(t: Transfer) = notify(idFor(t.id) + 1, simple(android.R.drawable.stat_notify_error, context.getString(R.string.check_bad), t.name).build())
+
+    /** Hinweise zum Konto (Premium läuft ab, Speicher fast voll). */
+    fun account(text: String) = notify(ACCOUNT_ID, simple(android.R.drawable.stat_notify_error, context.getString(R.string.warnings), text).build())
+
+    private fun simple(icon: Int, title: String, text: String) = NotificationCompat.Builder(context, CHANNEL_DONE)
+        .setSmallIcon(icon)
+        .setContentTitle(title)
+        .setContentText(text)
+        .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+        .setAutoCancel(true)
+        .setContentIntent(openApp())
+
     private fun openApp(): PendingIntent = PendingIntent.getActivity(
         context,
         0,
@@ -118,6 +132,7 @@ class TransferNotifications(private val context: Context) {
     companion object {
         const val SUMMARY_ID = 900
         private const val STUCK_ID = 901
+        private const val ACCOUNT_ID = 902
         const val CHANNEL_PROGRESS = "transfers"
         const val CHANNEL_DONE = "transfers_done"
 

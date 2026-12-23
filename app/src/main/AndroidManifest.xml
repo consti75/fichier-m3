@@ -46,6 +46,18 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="*/*" />
             </intent-filter>
+            <!-- 1fichier-Links prüfen, laden oder ins eigene Konto kopieren (in Android unter
+                 „Standardmäßig öffnen“ einschaltbar). Andere 1fichier-Seiten bleiben im Browser. -->
+            <intent-filter android:label="@string/links_title">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="1fichier.com" />
+                <data android:host="www.1fichier.com" />
+                <data android:path="/" />
+                <data android:pathPrefix="/dir/" />
+            </intent-filter>
         </activity>
 
         <!-- QR-Scanner: auch quer (Tablet) -->

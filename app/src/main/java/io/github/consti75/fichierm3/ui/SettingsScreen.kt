@@ -31,7 +31,11 @@ import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.BatterySaver
 import androidx.compose.material.icons.outlined.CleaningServices
+import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.PlayCircle
+import androidx.compose.material.icons.outlined.Sync
+import androidx.compose.material.icons.outlined.Verified
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material.icons.outlined.BlurOn
 import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.CloudUpload
@@ -92,7 +96,10 @@ import io.github.consti75.fichierm3.AccountInfo
 import io.github.consti75.fichierm3.BuildConfig
 import io.github.consti75.fichierm3.L
 import io.github.consti75.fichierm3.MainViewModel
+import io.github.consti75.fichierm3.AccountWatch
 import io.github.consti75.fichierm3.R
+import io.github.consti75.fichierm3.transfer.FolderSync
+import io.github.consti75.fichierm3.transfer.SyncFolder
 import io.github.consti75.fichierm3.ThemeMode
 import io.github.consti75.fichierm3.backup.Backup
 import io.github.consti75.fichierm3.tr
@@ -127,6 +134,8 @@ private fun SettingsMain(model: MainViewModel, snackbar: SnackbarHostState, onOp
     val context = LocalContext.current
     val backup by Backup.get(context).config.collectAsState()
     var confirmLogout by remember { mutableStateOf(false) }
+    var stopSync by remember { mutableStateOf<SyncFolder?>(null) }
+    val syncs by remember { FolderSync.get(context) }.folders.collectAsState()
     var voucher by remember { mutableStateOf(false) }
     var language by remember { mutableStateOf(false) }
     var versionTaps by remember { mutableIntStateOf(0) }
@@ -165,6 +174,10 @@ private fun SettingsMain(model: MainViewModel, snackbar: SnackbarHostState, onOp
                 val account = model.account
                 AccountCard(account, model.accountError, onRefresh = { model.loadAccount(force = true) })
 
+                if (settings.accountWarnings && account != null && !demo) {
+                    AccountWatch.warnings(account).forEach { InfoCard(Icons.Outlined.WarningAmber, it) }
+                }
+
                 Section(tr(R.string.account))
                 GlassGroup {
                     ClickSetting(Icons.Outlined.LocalOffer, tr(R.string.offers), tr(R.string.offers_sub), onClick = { onOpen(PAGE_OFFERS) })
@@ -179,6 +192,11 @@ private fun SettingsMain(model: MainViewModel, snackbar: SnackbarHostState, onOp
                     }
                     GlassDivider()
                     ClickSetting(Icons.Outlined.Redeem, tr(R.string.voucher), tr(R.string.voucher_sub)) { voucher = true }
+                    GlassDivider()
+                    SwitchSetting(Icons.Outlined.NotificationsActive, tr(R.string.warnings), tr(R.string.warnings_sub), settings.accountWarnings) { v ->
+                        model.settings.update { it.copy(accountWarnings = v) }
+                        AccountWatch.schedule(context)
+                    }
                 }
 
                 Section(tr(R.string.glass_design))
@@ -281,6 +299,18 @@ private fun SettingsMain(model: MainViewModel, snackbar: SnackbarHostState, onOp
                         model.settings.update { it.copy(wifiOnly = v) }
                         model.transfers.reschedulePending()
                     }
+                    GlassDivider()
+                    SwitchSetting(Icons.Outlined.Verified, tr(R.string.verify), tr(R.string.verify_sub), settings.verifyDownloads) { v ->
+                        model.settings.update { it.copy(verifyDownloads = v) }
+                    }
+                    syncs.forEach { s ->
+                        GlassDivider()
+                        ClickSetting(
+                            Icons.Outlined.Sync,
+                            tr(R.string.sync_row, s.name),
+                            s.lastError ?: if (s.lastRun == 0L) tr(R.string.sync_waiting) else tr(R.string.sync_state, formatTime(s.lastRun), s.lastFound),
+                        ) { stopSync = s }
+                    }
                 }
 
                 Section(tr(R.string.about))
@@ -321,6 +351,16 @@ private fun SettingsMain(model: MainViewModel, snackbar: SnackbarHostState, onOp
         }
     }
 
+    stopSync?.let { s ->
+        ConfirmDialog(
+            title = tr(R.string.sync_stop),
+            text = tr(R.string.sync_stop_sub) + " (${s.name})",
+            confirm = tr(R.string.sync_stop),
+            destructive = false,
+            onDismiss = { stopSync = null },
+            onConfirm = { stopSync = null; model.stopSync(s.id) },
+        )
+    }
     if (confirmLogout) {
         ConfirmDialog(
             title = tr(R.string.logout_q),

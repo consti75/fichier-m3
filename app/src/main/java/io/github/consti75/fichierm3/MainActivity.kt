@@ -61,6 +61,7 @@ import io.github.consti75.fichierm3.ui.GlassBackdrop
 import io.github.consti75.fichierm3.ui.GlassBarDefaults
 import io.github.consti75.fichierm3.ui.GlassPillBar
 import io.github.consti75.fichierm3.ui.GlassPillItem
+import io.github.consti75.fichierm3.ui.LinksScreen
 import io.github.consti75.fichierm3.ui.LocalBottomBarSpace
 import io.github.consti75.fichierm3.ui.LocalGlassEnabled
 import io.github.consti75.fichierm3.ui.LocalGlassSaver
@@ -117,6 +118,16 @@ class MainActivity : ComponentActivity() {
         if (intent.getBooleanExtra(EXTRA_OPEN_TRANSFERS, false)) requestedTab.value = 1
         if (intent.getBooleanExtra(EXTRA_OPEN_PLAYER, false)) {
             if (PlayerHub.get(this).state.value.video) startActivity(Intent(this, VideoActivity::class.java)) else requestedPlayer.value = true
+        }
+        // 1fichier-Link geöffnet oder als Text geteilt
+        val text = when (intent.action) {
+            Intent.ACTION_VIEW -> intent.dataString
+            Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)
+            else -> null
+        }
+        if (text != null && findLinks(text).isNotEmpty()) {
+            model.openLinks(text)
+            return
         }
         val shared: List<Uri> = when (intent.action) {
             Intent.ACTION_SEND -> listOfNotNull(intent.parcelable(Intent.EXTRA_STREAM))
@@ -260,6 +271,7 @@ private fun App(model: MainViewModel, requestedTab: MutableStateFlow<Int?>, requ
                 onDownload = { model.downloadFiles(listOf(it)) },
             )
         }
+        if (model.linksText != null) LinksScreen(model, snackbar)
         model.viewer?.let { ImageViewer(it, onClose = { model.viewer = null }, onDownload = { f -> model.downloadFiles(listOf(f)) }) }
     }
 }

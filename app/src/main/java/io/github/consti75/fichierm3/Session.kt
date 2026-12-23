@@ -1,5 +1,9 @@
 package io.github.consti75.fichierm3
 
+import io.github.consti75.fichierm3.player.ImageCache
+import io.github.consti75.fichierm3.player.PlayerHub
+import io.github.consti75.fichierm3.stats.StatsHistory
+import io.github.consti75.fichierm3.transfer.FolderSync
 import android.content.Context
 import android.os.Build
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -65,6 +69,12 @@ class Session private constructor(private val context: Context) {
         if (_demo.value) { setDemo(false); return }
         vault.clear()
         clearLocalData()
+        // Was zum alten Konto gehört, nicht liegen lassen.
+        FolderSync.get(context).clear()
+        StatsHistory.get(context).clear()
+        ImageCache.get(context).clear()
+        PlayerHub.get(context).forget()
+        AccountWatch.schedule(context)
         _api.value = null
         FichierDocumentsProvider.notifyRootsChanged(context)
     }

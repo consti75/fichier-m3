@@ -333,6 +333,12 @@ class PlayerHub private constructor(private val context: Context) {
         _position.value = 0
     }
 
+    /** Beim Abmelden: Wiedergabe beenden und gemerkte Stellen löschen. */
+    fun forget() {
+        stop()
+        positions.clear()
+    }
+
     // ---------- Beobachten ----------
 
     private val listener = object : Player.Listener {
@@ -565,6 +571,8 @@ internal fun dominantColor(bitmap: Bitmap): Color {
 /** Gehörte und gesehene Stellen langer Titel (höchstens [LIMIT]), damit es dort weitergeht. */
 internal class PlaybackPositions(context: Context) {
     private val prefs = context.getSharedPreferences("positions", Context.MODE_PRIVATE)
+
+    fun clear() = prefs.edit().clear().apply()
 
     fun resumeAt(url: String): Long = prefs.getString(url, null)?.substringBefore('|')?.toLongOrNull() ?: 0
 

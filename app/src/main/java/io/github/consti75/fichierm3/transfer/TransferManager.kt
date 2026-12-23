@@ -86,6 +86,19 @@ class TransferManager private constructor(private val context: Context) {
         return transfers.size
     }
 
+    /** Dieselbe Datei noch einmal von vorn laden (z. B. nach falscher Prüfsumme). */
+    fun downloadAgain(t: Transfer) {
+        store.add(
+            listOf(
+                t.copy(
+                    id = UUID.randomUUID().toString(), done = 0, status = TransferStatus.QUEUED, error = null, localUri = null,
+                    created = System.currentTimeMillis(), speed = 0, stops = 0, check = CheckResult.NONE, auto = false,
+                ),
+            ),
+        )
+        kick()
+    }
+
     /**
      * Lädt die gewählten Dateien hoch. Für Dateien, auf die die App nur vorübergehend
      * zugreifen darf (z. B. aus dem Teilen-Menü), wird vorher eine Kopie im Cache angelegt.

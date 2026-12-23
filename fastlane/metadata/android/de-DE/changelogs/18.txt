@@ -1,0 +1,7 @@
+- 1fichier-Links öffnen
+- Zugriff beschränken
+- Virenprüfung durch 1fichier
+- Geprüfte Downloads
+- Automatisch herunterladen
+- Statistik mit Verlauf seit der letzten Abfrage und beliebtesten Dateien
+- Hinweise

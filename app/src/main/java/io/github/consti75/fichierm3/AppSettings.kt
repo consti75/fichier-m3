@@ -23,6 +23,10 @@ data class Settings(
     val grid: Boolean = false,
     /** Antippen spielt Musik/Videos ab und zeigt Bilder, statt das Menü zu öffnen. */
     val tapOpens: Boolean = true,
+    /** Downloads mit der Prüfsumme von 1fichier vergleichen. */
+    val verifyDownloads: Boolean = true,
+    /** Hinweis, wenn Premium abläuft oder der Speicher voll wird. */
+    val accountWarnings: Boolean = true,
 )
 
 /** Einfache Einstellungen in SharedPreferences, als StateFlow für die Oberfläche. */
@@ -53,6 +57,8 @@ class AppSettings private constructor(context: Context) {
             .putBoolean("sort_desc", next.sortDescending)
             .putBoolean("grid", next.grid)
             .putBoolean("tap_opens", next.tapOpens)
+            .putBoolean("verify", next.verifyDownloads)
+            .putBoolean("account_warnings", next.accountWarnings)
             .apply()
     }
 
@@ -69,6 +75,8 @@ class AppSettings private constructor(context: Context) {
         sortDescending = prefs.getBoolean("sort_desc", false),
         grid = prefs.getBoolean("grid", false),
         tapOpens = prefs.getBoolean("tap_opens", true),
+        verifyDownloads = prefs.getBoolean("verify", true),
+        accountWarnings = prefs.getBoolean("account_warnings", true),
     )
 
     private inline fun <reified E : Enum<E>> enumOr(name: String?, default: E): E =

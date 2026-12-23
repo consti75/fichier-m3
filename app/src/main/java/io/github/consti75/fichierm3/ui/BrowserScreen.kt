@@ -29,9 +29,15 @@ import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.automirrored.outlined.QueueMusic
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Shuffle
+import androidx.compose.material.icons.outlined.AddLink
+import androidx.compose.material.icons.outlined.BugReport
+import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.FilterChip
+import io.github.consti75.fichierm3.AccessRules
 import io.github.consti75.fichierm3.AccountIndex
+import io.github.consti75.fichierm3.transfer.FolderSync
 import io.github.consti75.fichierm3.TaskState
 import android.os.Build
 import android.view.WindowManager
@@ -168,6 +174,9 @@ import io.github.consti75.fichierm3.SortOrder
 import io.github.consti75.fichierm3.tr
 import kotlinx.coroutines.launch
 
+/** 1fichier prüft nur Dateien unter 5 GB. */
+private const val SCAN_LIMIT = 5_000_000_000L
+
 private sealed interface BrowserDialog {
     data object NewFolder : BrowserDialog
     data object RemoteUpload : BrowserDialog
@@ -182,6 +191,9 @@ private sealed interface BrowserDialog {
     data class Password(val files: List<RemoteFile>) : BrowserDialog
     data class Description(val file: RemoteFile, val text: String) : BrowserDialog
     data class ShareFolder(val folder: RemoteFolder) : BrowserDialog
+    data class Access(val files: List<RemoteFile>, val rules: AccessRules?) : BrowserDialog
+    data class Scan(val file: RemoteFile) : BrowserDialog
+    data class Sync(val folder: RemoteFolder) : BrowserDialog
     data class Stats(val title: String, val files: List<StatsFile>) : BrowserDialog
 }
 
@@ -238,6 +250,8 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
             scope.launch { snackbar.showSnackbar(tr(R.string.no_app)) }
         }
     }
+
+    val syncs by remember { FolderSync.get(context) }.folders.collectAsState()
 
     // Sortieren und Suchen
     val listing = state.listing
@@ -489,6 +503,7 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
             onUpload = { dialog = null; picker.launch(arrayOf("*/*")) },
             onFolder = { dialog = BrowserDialog.NewFolder },
             onRemote = { dialog = BrowserDialog.RemoteUpload },
+            onLinks = { dialog = null; model.openLinks() },
         )
         BrowserDialog.NewFolder -> TextInputDialog(
             title = tr(R.string.new_folder),
@@ -558,6 +573,8 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
             onCopy = { dialog = BrowserDialog.Copy(listOf(Entry.File(d.file))) },
             onDelete = { dialog = BrowserDialog.Delete(listOf(Entry.File(d.file))) },
             onPassword = { dialog = BrowserDialog.Password(listOf(d.file)) },
+            onAccess = { dialog = null; model.fileInfo(d.file) { info -> dialog = BrowserDialog.Access(listOf(d.file), info.access) } },
+            onScan = { dialog = BrowserDialog.Scan(d.file) },
             onDescription = { model.fileInfo(d.file) { info -> dialog = BrowserDialog.Description(d.file, info.description) } },
         )
         is BrowserDialog.FolderActions -> FolderSheet(
@@ -573,6 +590,8 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
                 dialog = null
                 model.shareFolder(d.folder) { link -> shareText(context, d.folder.name, link) }
             },
+            synced = syncs.any { it.id == d.folder.id },
+            onSync = { if (syncs.any { it.id == d.folder.id }) { dialog = null; model.stopSync(d.folder.id) } else dialog = BrowserDialog.Sync(d.folder) },
             onShareSettings = { dialog = BrowserDialog.ShareFolder(d.folder) },
             onRename = { dialog = BrowserDialog.Rename(Entry.Folder(d.folder)) },
             onMove = { dialog = BrowserDialog.Move(listOf(Entry.Folder(d.folder))) },
@@ -590,6 +609,26 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
             initial = d.text,
             onDismiss = { dialog = null },
             onConfirm = { dialog = null; model.setDescription(d.file, it) },
+        )
+        is BrowserDialog.Access -> AccessDialog(
+            initial = d.rules ?: AccessRules(),
+            onDismiss = { dialog = null },
+            onConfirm = { dialog = null; model.setAccess(d.files, it) },
+        )
+        is BrowserDialog.Scan -> ConfirmDialog(
+            title = tr(R.string.scan),
+            text = tr(R.string.scan_warning, d.file.name),
+            confirm = tr(R.string.scan_start),
+            destructive = true,
+            onDismiss = { dialog = null },
+            onConfirm = { dialog = null; model.scan(d.file) },
+        )
+        is BrowserDialog.Sync -> AlertDialog(
+            onDismissRequest = { dialog = null },
+            title = { Text(tr(R.string.sync)) },
+            text = { Text(tr(R.string.sync_text, d.folder.name)) },
+            confirmButton = { TextButton(onClick = { dialog = null; model.startSync(d.folder, existing = true) }) { Text(tr(R.string.sync_all)) } },
+            dismissButton = { TextButton(onClick = { dialog = null; model.startSync(d.folder, existing = false) }) { Text(tr(R.string.sync_new)) } },
         )
         is BrowserDialog.ShareFolder -> ShareFolderDialog(
             folder = d.folder,
@@ -939,12 +978,13 @@ private fun PendingShareBar(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun NewSheet(onDismiss: () -> Unit, onUpload: () -> Unit, onFolder: () -> Unit, onRemote: () -> Unit) {
+private fun NewSheet(onDismiss: () -> Unit, onUpload: () -> Unit, onFolder: () -> Unit, onRemote: () -> Unit, onLinks: () -> Unit) {
     AppSheet(onDismiss) {
             Text(tr(R.string.add), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
             SheetAction(Icons.Outlined.UploadFile, tr(R.string.upload_files), tr(R.string.upload_files_sub), onUpload)
             SheetAction(Icons.Outlined.CreateNewFolder, tr(R.string.new_folder), null, onFolder)
             SheetAction(Icons.Outlined.Public, tr(R.string.remote_upload), tr(R.string.remote_upload_sub), onRemote)
+            SheetAction(Icons.Outlined.AddLink, tr(R.string.links_title), tr(R.string.links_sub), onLinks)
     }
 }
 
@@ -969,6 +1009,8 @@ private fun FileSheet(
     onCopy: () -> Unit,
     onDelete: () -> Unit,
     onPassword: () -> Unit,
+    onAccess: () -> Unit,
+    onScan: () -> Unit,
     onDescription: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -1005,6 +1047,8 @@ private fun FileSheet(
                     tr(R.string.password_sub),
                     onPassword,
                 )
+                SheetAction(Icons.Outlined.Shield, tr(R.string.access), tr(R.string.access_sub), onAccess)
+                if (file.size < SCAN_LIMIT) SheetAction(Icons.Outlined.BugReport, tr(R.string.scan), tr(R.string.scan_sub), onScan)
                 SheetAction(Icons.Outlined.EditNote, tr(R.string.description_edit), tr(R.string.description_sub), onDescription)
                 SheetAction(Icons.Outlined.Delete, tr(R.string.delete), null, onDelete, destructive = true)
             }
@@ -1023,6 +1067,8 @@ private fun FolderSheet(
     onJd: () -> Unit,
     onStats: () -> Unit,
     onShare: () -> Unit,
+    synced: Boolean,
+    onSync: () -> Unit,
     onShareSettings: () -> Unit,
     onRename: () -> Unit,
     onMove: () -> Unit,
@@ -1040,6 +1086,7 @@ private fun FolderSheet(
             SheetAction(Icons.Outlined.PlayCircle, tr(R.string.play_folder), tr(R.string.play_folder_sub), { onPlay(false) })
             SheetAction(Icons.Outlined.Shuffle, tr(R.string.play_folder_shuffle), null, { onPlay(true) })
             SheetAction(Icons.Outlined.CloudDownload, tr(R.string.download), tr(R.string.download_folder_sub), onDownload)
+            SheetAction(Icons.Outlined.Sync, tr(if (synced) R.string.sync_stop else R.string.sync), tr(if (synced) R.string.sync_stop_sub else R.string.sync_sub), onSync)
             SheetAction(Icons.AutoMirrored.Outlined.Send, tr(R.string.send_to_jd), tr(R.string.send_to_jd_folder_sub), onJd)
             SheetAction(Icons.Outlined.QueryStats, tr(R.string.download_stats), tr(R.string.download_stats_sub), onStats)
             if (!readOnly) {

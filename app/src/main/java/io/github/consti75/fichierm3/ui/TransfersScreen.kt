@@ -75,6 +75,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.consti75.fichierm3.MainViewModel
+import io.github.consti75.fichierm3.transfer.CheckResult
 import io.github.consti75.fichierm3.transfer.Transfer
 import io.github.consti75.fichierm3.transfer.TransferKind
 import io.github.consti75.fichierm3.transfer.TransferStatus
@@ -190,7 +191,7 @@ private fun TransferCard(t: Transfer, model: MainViewModel, snackbar: SnackbarHo
                     Text(
                         statusLine(context, t),
                         style = MaterialTheme.typography.bodySmall,
-                        color = if (t.status == TransferStatus.FAILED) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (t.status == TransferStatus.FAILED || t.check == CheckResult.BAD) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -203,7 +204,9 @@ private fun TransferCard(t: Transfer, model: MainViewModel, snackbar: SnackbarHo
                             Icon(if (t.status == TransferStatus.FAILED) Icons.Outlined.Refresh else Icons.Outlined.PlayArrow, tr(R.string.resume))
                         }
                     TransferStatus.DONE -> when (t.kind) {
-                        TransferKind.DOWNLOAD -> manager.openIntent(t)?.let { intent ->
+                        TransferKind.DOWNLOAD -> if (t.check == CheckResult.BAD) {
+                            IconButton(onClick = { manager.downloadAgain(t) }) { Icon(Icons.Outlined.Refresh, tr(R.string.check_again)) }
+                        } else manager.openIntent(t)?.let { intent ->
                             IconButton(onClick = {
                                 try {
                                     context.startActivity(intent)
@@ -278,7 +281,12 @@ private fun statusLine(context: android.content.Context, t: Transfer): String {
         }
         TransferStatus.PAUSED -> "${tr(R.string.paused)} · $sizes"
         TransferStatus.DONE -> context.size(t.total.coerceAtLeast(t.done)) +
-            if (t.kind == TransferKind.UPLOAD) " · " + tr(R.string.in_folder, t.folderName) else " · " + tr(R.string.in_downloads)
+            if (t.kind == TransferKind.UPLOAD) " · " + tr(R.string.in_folder, t.folderName) else " · " + tr(R.string.in_downloads) + when (t.check) {
+                CheckResult.OK -> " · " + tr(R.string.check_ok)
+                CheckResult.RUNNING -> " · " + tr(R.string.check_running)
+                CheckResult.BAD -> " · " + tr(R.string.check_bad)
+                CheckResult.NONE -> ""
+            }
         TransferStatus.FAILED -> tr(R.string.error_x, t.error ?: tr(R.string.unknown))
         TransferStatus.CANCELED -> tr(R.string.canceled)
     }
