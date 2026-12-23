@@ -63,6 +63,14 @@ What is new in each version: [release notes](.github/releases) and the [releases
 - **Send to JDownloader**: files, whole folders (including subfolders) or a selection go to
   JDownloader on your PC through the MyJD app
 
+**Reading and archives**
+- **Comics** (CBR, CBZ, CB7, CBT): turn pages, manga from right to left or continuous, two pages in landscape,
+  zoom; remembers your page and continues with the next volume
+- **PDFs** and **e-books** (EPUB) with table of contents, text size and dark mode
+- **Text files**: TXT, NFO, subtitles, logs, source code …
+- **Look inside archives** (ZIP, RAR, 7z, TAR, ISO …) without downloading them completely: view files, save single
+  ones or extract everything. Not possible: archives with a password and multi-part archives
+
 **Music, videos and images**
 - **Built-in player** based on the free engines Media3/ExoPlayer and FFmpeg, streams straight from 1fichier
 - **Music**: view with large cover in matching colours, mini player, queue, shuffle, repeat, whole folders
@@ -169,6 +177,7 @@ GitHub Actions builds a signed release APK on every push (secrets `SIGNING_KEYST
 
 - [AndroidX](https://github.com/androidx/androidx), Jetpack Compose and
   [Media3/ExoPlayer](https://github.com/androidx/media) (Apache 2.0)
+- [libarchive](https://www.libarchive.org) (BSD) with [libarchive-android](https://github.com/zhanghai/libarchive-android) (Apache 2.0)
 - [nextlib](https://github.com/anilbeesetti/nextlib) with [FFmpeg](https://ffmpeg.org) decoders (GPLv3)
 - [Haze](https://github.com/chrisbanes/haze) for the glass blur (Apache 2.0)
 - [zxing-android-embedded](https://github.com/journeyapps/zxing-android-embedded) for QR codes (Apache 2.0)

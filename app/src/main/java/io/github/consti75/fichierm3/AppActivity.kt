@@ -54,6 +54,7 @@ import io.github.consti75.fichierm3.player.PlayerHub
 import io.github.consti75.fichierm3.player.VideoActivity
 import io.github.consti75.fichierm3.ui.BrowserScreen
 import io.github.consti75.fichierm3.ui.ImageViewer
+import io.github.consti75.fichierm3.ui.ReaderHost
 import io.github.consti75.fichierm3.ui.MINI_PLAYER_SPACE
 import io.github.consti75.fichierm3.ui.MiniPlayer
 import io.github.consti75.fichierm3.ui.NowPlayingScreen
@@ -320,6 +321,7 @@ private fun App(model: MainViewModel, requestedTab: MutableStateFlow<Int?>, requ
         }
         if (BuildConfig.UPDATER) UpdateHost(auto = !model.demo.collectAsState().value)
         if (model.linksText != null) LinksScreen(model, snackbar)
+        ReaderHost(model)
         model.viewer?.let { ImageViewer(it, onClose = { model.viewer = null }, onDownload = { f -> model.downloadFiles(listOf(f)) }) }
     }
 }

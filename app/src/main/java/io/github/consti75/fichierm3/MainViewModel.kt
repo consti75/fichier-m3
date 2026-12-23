@@ -5,11 +5,14 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.consti75.fichierm3.player.PlayerHub
+import io.github.consti75.fichierm3.reader.ReaderState
+import io.github.consti75.fichierm3.reader.readKind
 import io.github.consti75.fichierm3.transfer.FolderSync
 import io.github.consti75.fichierm3.player.VideoActivity
 import io.github.consti75.fichierm3.player.tracksOf
@@ -727,11 +730,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         private set
 
     /** Kann die App diese Datei selbst öffnen? */
-    fun canOpen(file: RemoteFile) = file.isVideo || file.isAudio || file.isImage
+    fun canOpen(file: RemoteFile) = file.isVideo || file.isAudio || file.isImage || file.readKind != null
+
+    /** Was gerade gelesen wird; oben liegt, was zuletzt aufging (z. B. ein Text aus einem Archiv). */
+    val readers = mutableStateListOf<ReaderState>()
+    fun closeReader(state: ReaderState) { readers.remove(state) }
 
     /**
-     * Datei direkt vom Server öffnen: Musik, Videos und Bilder in der App, alles andere (PDF, Dokumente …)
-     * in einer passenden App. Die liest über [FichierDocumentsProvider] nur, was sie braucht.
+     * Datei direkt vom Server öffnen: Musik, Videos, Bilder, Comics, Bücher, PDFs, Texte und Archive in der App,
+     * alles andere in einer passenden App. Die liest über [FichierDocumentsProvider] nur, was sie braucht.
      */
     fun openFile(file: RemoteFile, around: List<RemoteFile>, onIntent: (Intent) -> Unit) {
         if (canOpen(file)) return openHere(file, around)
@@ -760,6 +767,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val list = around.filter { it.isAudio }.ifEmpty { listOf(file) }
                 playTracks(list, list.indexOf(file).coerceAtLeast(0), video = false)
             }
+            else -> ReaderState.of(file, around)?.let(readers::add)
         }
     }
 

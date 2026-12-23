@@ -93,6 +93,8 @@ import io.github.consti75.fichierm3.transfer.TransferStatus
 import io.github.consti75.fichierm3.transfer.remoteFile
 import kotlinx.coroutines.launch
 import io.github.consti75.fichierm3.R
+import io.github.consti75.fichierm3.reader.ReaderState
+import androidx.core.net.toUri
 import io.github.consti75.fichierm3.tr
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -203,7 +205,10 @@ private fun TransferCard(t: Transfer, all: List<Transfer>, model: MainViewModel,
     val remote = t.remoteFile()
     val open: (() -> Unit)? = when {
         remote != null -> ({ model.openUpload(t, all) { start(Intent.createChooser(it, tr(R.string.open_with))) } })
-        local != null -> ({ start(local) })
+        local != null -> {
+            val reader = remember(t.id) { t.localUri?.let { ReaderState.of(t.name, t.total, it.toUri()) } }
+            if (reader != null) ({ model.readers.add(reader) }) else ({ start(local) })
+        }
         else -> null
     }
     Card(

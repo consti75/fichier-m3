@@ -21,7 +21,7 @@ import java.net.URL
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Kleine Dateien zum Ansehen (Bilder, Songtexte, Titelbilder) im App-Cache, höchstens [LIMIT] Bytes.
+ * Dateien zum Ansehen (Bilder, Songtexte, Titelbilder, Comics, Bücher) im App-Cache, höchstens [LIMIT] Bytes.
  * Jede Datei kostet eine 1fichier-Anfrage: deshalb nur laden, was wirklich angesehen wird.
  */
 class ImageCache private constructor(private val context: Context) {
@@ -29,7 +29,7 @@ class ImageCache private constructor(private val context: Context) {
     private val locks = ConcurrentHashMap<String, Mutex>()
 
     suspend fun file(file: RemoteFile, onProgress: (Float) -> Unit = {}): File = withContext(Dispatchers.IO) {
-        val key = Integer.toHexString(file.url.hashCode()) + "_" + file.size + "." + file.extension.take(5).filter { it.isLetterOrDigit() }
+        val key = keyOf(file)
         val target = File(dir, key)
         locks.getOrPut(key) { Mutex() }.withLock {
             if (target.exists()) {
@@ -63,10 +63,16 @@ class ImageCache private constructor(private val context: Context) {
                 c.disconnect()
                 part.delete()
             }
-            trim()
+            trim(target)
             target
         }
     }
+
+    private fun keyOf(file: RemoteFile) =
+        Integer.toHexString(file.url.hashCode()) + "_" + file.size + "." + file.extension.take(5).filter { it.isLetterOrDigit() }
+
+    /** Liegt die Datei schon im Cache? */
+    fun cached(file: RemoteFile): File? = File(dir, keyOf(file)).takeIf { it.exists() }
 
     /** Bild laden und auf höchstens [maxSide] Pixel verkleinern. */
     suspend fun bitmap(file: RemoteFile, maxSide: Int, onProgress: (Float) -> Unit = {}): Bitmap? {
@@ -90,11 +96,12 @@ class ImageCache private constructor(private val context: Context) {
         return BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample })
     }
 
-    private fun trim() {
+    private fun trim(keep: File) {
         val files = dir.listFiles().orEmpty().sortedBy { it.lastModified() }
         var sum = files.sumOf { it.length() }
         for (f in files) {
             if (sum <= LIMIT) break
+            if (f == keep) continue
             sum -= f.length()
             f.delete()
         }
@@ -103,7 +110,7 @@ class ImageCache private constructor(private val context: Context) {
     fun clear() { dir.deleteRecursively() }
 
     companion object {
-        private const val LIMIT = 300_000_000L
+        private const val LIMIT = 600_000_000L
 
         @SuppressLint("StaticFieldLeak") // Application-Kontext
         @Volatile private var instance: ImageCache? = null

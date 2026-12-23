@@ -1,0 +1,6 @@
+- Read comics (CBR, CBZ, CB7, CBT): pages, manga from right to left or continuous; remembers your page
+- PDFs and e-books (EPUB) open in the app
+- Look inside archives (ZIP, RAR, 7z, TAR …), view files or extract them
+- Text files, NFO, subtitles, source code
+- Finished downloads open in the app too
+- More music, video and image formats

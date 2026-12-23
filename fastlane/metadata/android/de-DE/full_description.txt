@@ -10,6 +10,7 @@ Funktionen:
 • Dateien und Ordner an JDownloader senden (MyJD-App)
 • Automatisches Sichern gewählter Ordner
 • Eingebauter Player für Musik und Videos mit Untertiteln, Songtexten Wort für Wort, Warteschlange und Wiedergabe im Hintergrund, dazu ein Bildbetrachter
+• Comics (CBR, CBZ, CB7, CBT), PDFs, E-Books (EPUB) und Texte lesen, in Archive (ZIP, RAR, 7z …) hineinschauen
 • 1fichier-Links prüfen, herunterladen oder ins eigene Konto kopieren
 • Suche im ganzen Konto, Favoriten, Farben, Aufräumen von großen und doppelten Dateien
 • Ganze Ordner herunterladen, Prüfung mit Prüfsumme, automatisches Laden neuer Dateien

@@ -37,9 +37,9 @@ data class RemoteFile(
     val extension get() = name.substringAfterLast('.', "").lowercase()
 
     private companion object {
-        val VIDEO_EXT = setOf("mp4", "mkv", "avi", "mov", "webm", "m4v", "wmv", "flv", "ts", "m2ts")
-        val IMAGE_EXT = setOf("jpg", "jpeg", "png", "gif", "webp", "heic", "bmp")
-        val AUDIO_EXT = setOf("mp3", "flac", "m4a", "aac", "ogg", "wav", "opus")
+        val VIDEO_EXT = setOf("mp4", "mkv", "avi", "mov", "webm", "m4v", "wmv", "flv", "ts", "m2ts", "mts", "mpg", "mpeg", "3gp", "ogv")
+        val IMAGE_EXT = setOf("jpg", "jpeg", "png", "gif", "webp", "heic", "bmp", "heif", "avif", "jfif")
+        val AUDIO_EXT = setOf("mp3", "flac", "m4a", "aac", "ogg", "wav", "opus", "m4b", "mka", "oga", "weba", "amr", "ac3", "eac3")
     }
 }
 

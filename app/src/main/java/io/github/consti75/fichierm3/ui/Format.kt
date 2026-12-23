@@ -15,6 +15,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import io.github.consti75.fichierm3.L
 import io.github.consti75.fichierm3.RemoteFile
+import io.github.consti75.fichierm3.reader.ReadKind
+import io.github.consti75.fichierm3.reader.readKind
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.outlined.AutoStories
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -51,9 +55,11 @@ fun fileIcon(file: RemoteFile): ImageVector = when {
     file.isVideo -> Icons.Outlined.VideoFile
     file.isImage -> Icons.Outlined.Image
     file.isAudio -> Icons.Outlined.AudioFile
-    file.extension == "pdf" -> Icons.Outlined.PictureAsPdf
-    file.extension in setOf("zip", "rar", "7z", "tar", "gz", "bz2", "xz", "iso") -> Icons.Outlined.Archive
-    file.extension in setOf("txt", "doc", "docx", "odt", "rtf", "md", "nfo", "srt") -> Icons.Outlined.Description
+    file.readKind == ReadKind.PDF -> Icons.Outlined.PictureAsPdf
+    file.readKind == ReadKind.COMIC -> Icons.Outlined.AutoStories
+    file.readKind == ReadKind.BOOK -> Icons.AutoMirrored.Outlined.MenuBook
+    file.readKind == ReadKind.ARCHIVE -> Icons.Outlined.Archive
+    file.readKind == ReadKind.TEXT || file.extension in setOf("doc", "docx", "odt", "rtf") -> Icons.Outlined.Description
     else -> Icons.AutoMirrored.Outlined.InsertDriveFile
 }
 
@@ -62,8 +68,10 @@ fun fileTint(file: RemoteFile): Color = when {
     file.isVideo -> Color(0xFFE5534B)
     file.isImage -> Color(0xFF2EA043)
     file.isAudio -> Color(0xFFA371F7)
-    file.extension == "pdf" -> Color(0xFFD1242F)
-    file.extension in setOf("zip", "rar", "7z", "tar", "gz", "bz2", "xz", "iso") -> Color(0xFFBF8700)
+    file.readKind == ReadKind.PDF -> Color(0xFFD1242F)
+    file.readKind == ReadKind.COMIC -> Color(0xFFDB61A2)
+    file.readKind == ReadKind.BOOK -> Color(0xFF1F8A9E)
+    file.readKind == ReadKind.ARCHIVE -> Color(0xFFBF8700)
     else -> Color(0xFF57606A)
 }
 

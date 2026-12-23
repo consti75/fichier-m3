@@ -7,11 +7,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.calculatePan
-import androidx.compose.foundation.gestures.calculateZoom
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -43,12 +38,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
@@ -127,46 +118,13 @@ private fun ZoomImage(file: RemoteFile, active: Boolean, onTap: () -> Unit) {
         }
     }
 
-    var scale by remember(file.url) { mutableFloatStateOf(1f) }
-    var offset by remember(file.url) { mutableStateOf(Offset.Zero) }
-    LaunchedEffect(active) { if (!active) { scale = 1f; offset = Offset.Zero } }
-
-    Box(
-        Modifier.fillMaxSize()
-            .pointerInput(file.url) {
-                detectTapGestures(
-                    onTap = { onTap() },
-                    onDoubleTap = { at ->
-                        if (scale > 1f) { scale = 1f; offset = Offset.Zero }
-                        else { scale = 2.5f; offset = (Offset(size.width / 2f, size.height / 2f) - at) * 1.5f }
-                    },
-                )
-            }
-            .pointerInput(file.url) {
-                awaitEachGesture {
-                    awaitFirstDown(requireUnconsumed = false)
-                    do {
-                        val event = awaitPointerEvent()
-                        // Ein Finger bei normaler Größe gehört dem Blättern.
-                        if (event.changes.size > 1 || scale > 1f) {
-                            scale = (scale * event.calculateZoom()).coerceIn(1f, 6f)
-                            val mx = size.width * (scale - 1) / 2
-                            val my = size.height * (scale - 1) / 2
-                            val o = offset + event.calculatePan()
-                            offset = Offset(o.x.coerceIn(-mx, mx), o.y.coerceIn(-my, my))
-                            event.changes.forEach { if (it.positionChanged()) it.consume() }
-                        }
-                    } while (event.changes.any { it.pressed })
-                }
-            },
-        contentAlignment = Alignment.Center,
-    ) {
+    Zoomable(file.url, active, onTap = { onTap() }) { zoom ->
         val b = bitmap
         when {
             b != null -> Image(
                 remember(b) { b.asImageBitmap() },
                 file.name,
-                Modifier.fillMaxSize().graphicsLayer { scaleX = scale; scaleY = scale; translationX = offset.x; translationY = offset.y },
+                zoom,
                 contentScale = ContentScale.Fit,
             )
             error != null -> Column(horizontalAlignment = Alignment.CenterHorizontally) {

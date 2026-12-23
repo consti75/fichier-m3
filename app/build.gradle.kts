@@ -16,8 +16,8 @@ android {
         applicationId = "io.github.consti75.fichierm3"
         minSdk = 26
         targetSdk = 36
-        versionCode = 23
-        versionName = "1.11.1"
+        versionCode = 24
+        versionName = "1.12.0"
         buildConfigField("boolean", "UPDATER", "$updater")
         // FFmpeg-Bibliotheken nur für echte Handys und Tablets
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
@@ -93,6 +93,8 @@ dependencies {
     implementation("androidx.media3:media3-session:1.11.1")
     implementation("androidx.media3:media3-ui:1.11.1")
     implementation("io.github.anilbeesetti:nextlib-media3ext:1.11.1-0.19.0")
+    // Archive und Comics (RAR, 7z, TAR …): libarchive, Apache 2.0 / BSD
+    implementation("me.zhanghai.android.libarchive:library:1.1.7")
     // QR-Code scannen (Open Source, Apache 2.0)
     implementation("com.journeyapps:zxing-android-embedded:4.3.0")
 }

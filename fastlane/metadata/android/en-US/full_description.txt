@@ -10,6 +10,7 @@ Features:
 • Send files and folders to JDownloader (MyJD app)
 • Automatic backup of chosen folders
 • Built-in player for music and videos with subtitles, word-by-word lyrics, queue and background playback, plus an image viewer
+• Read comics (CBR, CBZ, CB7, CBT), PDFs, e-books (EPUB) and texts, look inside archives (ZIP, RAR, 7z …)
 • Check, download or copy 1fichier links to your own account
 • Search the whole account, favourites, colours, clean up large and duplicate files
 • Download whole folders, checksum verification, automatic download of new files

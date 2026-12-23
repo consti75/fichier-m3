@@ -148,6 +148,11 @@ import io.github.consti75.fichierm3.Marks
 import io.github.consti75.fichierm3.MenuAction
 import io.github.consti75.fichierm3.SwipeAction
 import io.github.consti75.fichierm3.R
+import io.github.consti75.fichierm3.reader.ReadKind
+import io.github.consti75.fichierm3.reader.ReadSource
+import io.github.consti75.fichierm3.reader.readKind
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.outlined.FolderZip
 import io.github.consti75.fichierm3.RemoteFile
 import io.github.consti75.fichierm3.stats.StatsFile
 import io.github.consti75.fichierm3.RemoteFolder
@@ -1126,6 +1131,8 @@ private fun FileMenu(
                     when {
                         media -> MenuTile(Icons.Outlined.PlayCircle, tr(R.string.play), onOpenHere)
                         file.isImage -> MenuTile(Icons.Outlined.Image, tr(R.string.image_view), onOpenHere)
+                        file.readKind == ReadKind.ARCHIVE -> MenuTile(Icons.Outlined.FolderZip, tr(R.string.archive_look), onOpenHere)
+                        file.readKind != null -> MenuTile(Icons.AutoMirrored.Outlined.MenuBook, tr(R.string.read), onOpenHere)
                         else -> MenuTile(Icons.AutoMirrored.Outlined.OpenInNew, tr(R.string.open), onOpenHere)
                     }
                     if (show(MenuAction.DOWNLOAD)) MenuTile(Icons.Outlined.CloudDownload, tr(R.string.download), onDownload)
@@ -1133,6 +1140,10 @@ private fun FileMenu(
                     if (show(MenuAction.COPY_LINK)) MenuTile(Icons.Outlined.Link, tr(R.string.copy_link), onCopyLink)
                 }
                 if (show(MenuAction.ENQUEUE) && file.isAudio) MenuItem(Icons.AutoMirrored.Outlined.QueueMusic, tr(R.string.player_enqueue), onClick = onEnqueue)
+                if (show(MenuAction.EXTERNAL) && file.readKind != null) MenuItem(Icons.AutoMirrored.Outlined.OpenInNew, tr(R.string.reader_external)) {
+                    onDismiss()
+                    openExternally(context, ReadSource.Remote(file))
+                }
                 if (show(MenuAction.EXTERNAL) && media) MenuItem(Icons.AutoMirrored.Outlined.OpenInNew, tr(R.string.play_external), onClick = onPlay)
                 if (onShowFolder != null) MenuItem(Icons.Outlined.Folder, tr(R.string.show_folder), onClick = onShowFolder)
                 if (show(MenuAction.JD)) MenuItem(Icons.AutoMirrored.Outlined.Send, tr(R.string.send_to_jd), onClick = onJd)

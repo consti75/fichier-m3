@@ -103,14 +103,7 @@ class FichierDocumentsProvider : DocumentsProvider() {
         if (mode != "r") throw UnsupportedOperationException("read only")
         if (!documentId.startsWith("f:")) throw FileNotFoundException(documentId)
         val api = api() ?: throw FileNotFoundException("not logged in")
-        val file = fileFor(documentId)
-        val thread = HandlerThread("fichier-read").apply { start() }
-        val storage = ctx.getSystemService(StorageManager::class.java)
-        return storage.openProxyFileDescriptor(
-            ParcelFileDescriptor.MODE_READ_ONLY,
-            RemoteReader({ api.downloadToken(file.url).url }, file.size) { thread.quitSafely() },
-            Handler(thread.looper),
-        )
+        return RemoteReader.open(ctx, api, fileFor(documentId))
     }
 
     // ---------- Hilfen ----------
@@ -230,6 +223,14 @@ internal class RemoteReader(
     override fun onRead(offset: Long, size: Int, data: ByteArray): Int {
         if (offset >= this.size) return 0
         try {
+            // Kleine Lücke nach vorn: weiterlesen statt neu verbinden
+            if (stream != null && offset > position && offset - position <= SMALL_GAP) {
+                while (position < offset) {
+                    val n = stream!!.skip(offset - position)
+                    if (n <= 0) break
+                    position += n
+                }
+            }
             if (stream == null || position != offset) open(offset)
             var read = 0
             while (read < size) {
@@ -292,5 +293,19 @@ internal class RemoteReader(
     override fun onRelease() {
         close()
         onClosed()
+    }
+
+    companion object {
+        private const val SMALL_GAP = 256 * 1024L
+
+        /** Datei auf dem Server als Dateinummer, in der man auch springen kann. Geladen wird nur, was gelesen wird. */
+        fun open(context: Context, api: FichierApi, file: RemoteFile): ParcelFileDescriptor {
+            val thread = HandlerThread("fichier-read").apply { start() }
+            return context.getSystemService(StorageManager::class.java).openProxyFileDescriptor(
+                ParcelFileDescriptor.MODE_READ_ONLY,
+                RemoteReader({ api.downloadToken(file.url).url }, file.size) { thread.quitSafely() },
+                Handler(thread.looper),
+            )
+        }
     }
 }

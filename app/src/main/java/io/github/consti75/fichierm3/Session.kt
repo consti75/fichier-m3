@@ -2,6 +2,7 @@ package io.github.consti75.fichierm3
 
 import io.github.consti75.fichierm3.player.ImageCache
 import io.github.consti75.fichierm3.player.PlayerHub
+import io.github.consti75.fichierm3.reader.ReadMarks
 import io.github.consti75.fichierm3.stats.StatsHistory
 import io.github.consti75.fichierm3.transfer.FolderSync
 import android.content.Context
@@ -73,6 +74,7 @@ class Session private constructor(private val context: Context) {
         FolderSync.get(context).clear()
         StatsHistory.get(context).clear()
         ImageCache.get(context).clear()
+        ReadMarks.get(context).clear()
         PlayerHub.get(context).forget()
         Marks.get(context).clear()
         AppSettings.get(context).update { it.copy(startFolder = "") }

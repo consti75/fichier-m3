@@ -29,12 +29,13 @@ F-Droid stattdessen die Signatur der Release-APK:
 - Anti-Feature `NonFreeNet`: Die App funktioniert nur mit 1fichier.
 - Keine Google-Dienste, keine Werbung, kein Tracking. Bibliotheken: AndroidX/Compose (Apache 2.0),
   zxing-android-embedded (Apache 2.0), Haze (Apache 2.0), Media3/ExoPlayer (Apache 2.0),
-  nextlib-media3ext mit FFmpeg (GPLv3).
+  nextlib-media3ext mit FFmpeg (GPLv3), libarchive-android mit libarchive (Apache 2.0 / BSD).
 - **Fertige Programmteile:** nextlib bringt die FFmpeg-Decoder als fertig übersetzte `.so`-Dateien von
   Maven Central mit (arm64-v8a, armeabi-v7a). Die Bibliothek ist frei und der Quelltext offen, F-Droid
   kann trotzdem verlangen, sie selbst zu bauen. Vergleichsfall: *Next Player* (gleicher Entwickler,
   gleiche Bibliothek) ist bei F-Droid gelistet. Notfalls lässt sich die Abhängigkeit weglassen: Der
-  Player nutzt dann nur die Decoder des Geräts (`player/PlayerHub.kt`).
+  Player nutzt dann nur die Decoder des Geräts (`player/PlayerHub.kt`). Dasselbe gilt für libarchive-android
+  (RAR, 7z, TAR; `reader/Archives.kt`), das auch *Material Files* bei F-Droid verwendet.
 - Songtexte aus dem Internet sind seit 1.11.0 ab Werk an (`player/LyricSources.kt`: LyricsPlus, lrc.red, AMLL, LRCLIB,
   Unison, NetEase, KuGou; LunaBeat aus). Beim Antrag angeben, gehört zum Anti-Feature NonFreeNet.
 - **Updates in der App** sind bei F-Droid nicht erwünscht, F-Droid aktualisiert selbst. Die Vorlage baut deshalb mit

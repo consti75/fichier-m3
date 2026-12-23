@@ -40,6 +40,10 @@ ein Redmi-Smartphone (Android 16, HyperOS 3) und ein Xiaomi Pad 6.
   ersten Text Wort für Wort, `SongMatch` vergleicht Namen auch über Schriften hinweg, `OwnLyrics` = Wahl von Hand je Datei).
   `ui/LyricSearch.kt` – Suche von Hand, Quellen sortieren. Quellen ändern sich: mit echter Abfrage prüfen, nicht raten
 - `player/LyricClock.kt` – `SmoothClock` (gleichmäßige Uhr für Songtexte), `FlowPath` (Weg der hellen Kante), `LyricMotion` (vier Arten)
+- `reader/` – Lesen: `ReadKind` (welche Endung was ist), `ReadSource` (Server, Download, aus Archiv), `Archives` (libarchive),
+  `ZipDirectory` (ZIP über das Verzeichnis am Ende, spart Anfragen), `Pages` (Comic/PDF-Seiten), `Book` (EPUB), `ReadMarks` (Lesestellen).
+  Dazu `ui/ReaderScreen.kt` (Rahmen, `model.readers` ist ein Stapel), `PageReader`, `BookReader` (WebView ohne JavaScript und Internet),
+  `TextReader`, `ArchiveScreen`, `Zoomable`
 - `ui/AppMenu.kt` – alle Menüs (`AppMenu`, `MenuItem`, `MenuTiles`, `MenuPages`): öffnen sich an der Berührung (`TouchPoint`)
 - `ui/GlassBar.kt` – Glas-Bausteine (`GlassPillBar`, `glassTopBar`, `glassPanel`, `GlassGroup`, `GlassFab`, `GlassBackdrop`, Haze-Unschärfe)
 - `transfer/` – Downloads/Uploads: Liste (JSON-Datei), `TransferRunner` (Ablauf), `TransferJobService` (ab Android 14)
@@ -146,6 +150,10 @@ unter „二口魔菜“. Nicht eingebaut: bLyrics (API-Schlüssel), SimpMusic (
 1.11.1: Songtext ruckelte. Video des Besitzers Bild für Bild gemessen: `ExoPlayer.currentPosition` steht auf seinem Redmi rund
 260 ms still und springt dann um etwa 300 ms. Mitlaufendes deshalb nie direkt an `currentPosition` hängen, sondern an
 `PlayerHub.lyricPosition(frame)`. Dazu Auswahl der Bewegung wie bei Morphe.
+1.12.0: Lesen (CBR/CBZ/CB7/CBT, PDF, EPUB, Texte) und Archive. libarchive-android statt junrar (UnRar-Lizenz, F-Droid). libarchive
+meldet bloße Warnungen als Exception (`ERRNO_WARN` = Eintrag gültig, alles andere abbrechen, sonst Endlosschleife) und erkennt
+RAR5-Passwörter nicht (`rar5Locked`). `DisposableEffect(state)`: im `onDispose` steht in `state` schon der neue Wert.
+Bewusst nicht: MOBI/AZW, Office, Passwort-Archive (kann libarchive nur bei ZIP), mehrteilige Archive.
 Bewusst nicht: Chromecast (unfreier Google-Code, würde F-Droid ausschließen).
 0.4.2: Menüs von unten als eigenes `AppSheet` statt ModalBottomSheet (Tipps gingen weiter verloren).
 Hinweis: 1fichier.com ist aus der Claude-Umgebung nicht erreichbar, der Aufbau der Preisseite

@@ -62,6 +62,14 @@ Was in welcher Version neu ist: [Neuigkeiten je Version](.github/releases) und [
 - **An JDownloader senden**: Dateien, ganze Ordner (samt Unterordnern) oder eine Auswahl gehen über
   die MyJD-App an JDownloader auf dem PC
 
+**Lesen und Archive**
+- **Comics** (CBR, CBZ, CB7, CBT): blättern, Manga von rechts nach links oder durchlaufend, zwei Seiten im
+  Querformat, Zoom; die Seite wird gemerkt, am Ende geht es mit dem nächsten Band weiter
+- **PDFs** und **E-Books** (EPUB) mit Inhaltsverzeichnis, Schriftgröße und dunkler Ansicht
+- **Textdateien**: TXT, NFO, Untertitel, Protokolle, Quellcode …
+- **In Archive hineinschauen** (ZIP, RAR, 7z, TAR, ISO …), ohne sie ganz herunterzuladen: Inhalte ansehen, einzeln
+  speichern oder alles entpacken. Nicht möglich: Archive mit Passwort und mehrteilige Archive
+
 **Musik, Videos und Bilder**
 - **Eingebauter Player** auf Basis der freien Player Media3/ExoPlayer und FFmpeg, spielt direkt von 1fichier
 - **Musik**: Ansicht mit großem Titelbild und passenden Farben, Mini-Player, Warteschlange, Zufall,
@@ -169,6 +177,7 @@ GitHub Actions baut bei jedem Push eine signierte Release-APK (Secrets `SIGNING_
 
 - [AndroidX](https://github.com/androidx/androidx), Jetpack Compose und
   [Media3/ExoPlayer](https://github.com/androidx/media) (Apache 2.0)
+- [libarchive](https://www.libarchive.org) (BSD) mit [libarchive-android](https://github.com/zhanghai/libarchive-android) (Apache 2.0)
 - [nextlib](https://github.com/anilbeesetti/nextlib) mit Decodern von [FFmpeg](https://ffmpeg.org) (GPLv3)
 - [Haze](https://github.com/chrisbanes/haze) für die Glas-Unschärfe (Apache 2.0)
 - [zxing-android-embedded](https://github.com/journeyapps/zxing-android-embedded) für QR-Codes (Apache 2.0)
