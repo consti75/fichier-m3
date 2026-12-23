@@ -2,21 +2,13 @@
 
 package io.github.consti75.fichierm3.player
 
-import android.content.Context
 import androidx.media3.common.Metadata
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.extractor.metadata.id3.BinaryFrame
 import androidx.media3.extractor.metadata.vorbis.VorbisComment
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.withContext
-import org.json.JSONArray
-import org.json.JSONObject
-import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
-import java.net.URLEncoder
 import java.nio.charset.Charset
 
 /** Ein Wort (oder eine Silbe) mit eigener Zeit; Leerzeichen dahinter gehören zu [text]. */
@@ -282,7 +274,9 @@ internal fun parseTtml(text: String, source: String): Lyrics? {
         }
         event = x.next()
     }
-    return if (lines.isEmpty()) null else Lyrics(lines.sortedBy { it.timeMs }, true, source)
+    // Manche Texte haben überall die Zeit 0: Die laufen nicht mit
+    val timed = lines.any { it.timeMs > 0 || it.endMs > 0 }
+    return if (lines.isEmpty()) null else Lyrics(lines.sortedBy { it.timeMs }, timed, source)
 }
 
 /** Attribut ohne Rücksicht auf den Namensraum davor (`ttm:role`, `xml:lang`). */
@@ -380,12 +374,18 @@ internal fun decodeUslt(data: ByteArray): String? {
     return String(data, i, data.size - i, charset).trim('\u0000').takeIf { it.isNotBlank() }
 }
 
-private fun fetch(url: String): String? {
+/** Holt [url]; null bei 404. Mit [body] als Formular (POST). */
+internal fun fetch(url: String, headers: Map<String, String> = emptyMap(), body: String? = null): String? {
     val c = URL(url).openConnection() as HttpURLConnection
     try {
-        c.connectTimeout = 15_000
-        c.readTimeout = 20_000
+        c.connectTimeout = 8_000
+        c.readTimeout = 12_000
         c.setRequestProperty("User-Agent", "FichierM3")
+        headers.forEach { (k, v) -> c.setRequestProperty(k, v) }
+        if (body != null) {
+            c.doOutput = true
+            c.outputStream.use { it.write(body.toByteArray()) }
+        }
         return when (val code = c.responseCode) {
             200 -> c.inputStream.bufferedReader().use { it.readText() }
             404 -> null
@@ -396,162 +396,17 @@ private fun fetch(url: String): String? {
     }
 }
 
-/**
- * Songtexte aus freien Sammlungen, nur auf Wunsch. Am liebsten mit Wort-Zeiten: erst lrclib.net,
- * dann die AMLL-Sammlung; gibt es keine, dann zeilenweise bzw. ohne Zeiten.
- * Gefundenes bleibt im Cache, damit nicht bei jedem Abspielen gefragt wird.
- */
-internal class OnlineLyrics(context: Context) {
-    private val dir = File(context.cacheDir, "lyrics")
-    private val amll = AmllDb(File(dir, "amll-index.jsonl"))
-
-    suspend fun find(name: String, by: String, album: String, durationMs: Long): Lyrics? = withContext(Dispatchers.IO) {
-        val (title, artist) = songOf(name, by)
-        val file = File(dir, sha1("$title|$artist|$album|${durationMs / 1000}") + ".txt")
-        runCatching { file.takeIf { it.exists() }?.readText() }.getOrNull()?.let { t ->
-            // Texte ohne Wort-Zeiten nach einer Woche neu suchen: Vielleicht gibt es inzwischen bessere
-            parseLyrics(t.substringAfter('\n'), t.substringBefore('\n'))
-                ?.takeIf { it.wordSync || System.currentTimeMillis() - file.lastModified() < 7 * 86_400_000L }?.let { return@withContext it }
-        }
-        val first = runCatching { LrcLib.find(title, artist, album, durationMs) }
-        val lines = first.getOrNull()
-        val best = lines?.takeIf { it.lyrics.wordSync } ?: runCatching { amll.find(title, artist, durationMs) }.getOrNull() ?: lines
-        ensureActive()
-        if (best == null) first.exceptionOrNull()?.let { throw it as? IOException ?: IOException(it) }
-        best?.let { b -> runCatching { dir.mkdirs(); file.writeText(b.lyrics.source + "\n" + b.raw) } }
-        best?.lyrics
-    }
-
-    fun clear() { dir.deleteRecursively() }
-}
-
 private val TRACK_NUMBER = Regex("""^\s*\d{1,3}\s*[.)_-]\s*""")
 private val EXTRA = Regex("""\s*[(\[][^)\]]*\b(official|video|audio|lyrics?|visuali[sz]er|remaster(ed)?|hd|hq|4k|mv|m/v|explicit)\b[^)\]]*[)\]]""", RegexOption.IGNORE_CASE)
 
 /** Titel und Interpret zum Suchen; ohne Angaben in der Datei aus „01 - Interpret - Titel (Official Video)“. */
 internal fun songOf(title: String, artist: String): Pair<String, String> {
     val clean = title.replace(EXTRA, "").trim().ifEmpty { title.trim() }
-    if (artist.isNotBlank()) return clean to artist.trim()
+    // „Interpret - Topic“ heißen die automatischen Kanäle bei YouTube
+    val by = artist.trim().removeSuffix(" - Topic").trim()
+    if (by.isNotEmpty()) return clean to by
     val name = clean.replace('_', ' ')
     val bare = name.replace(TRACK_NUMBER, "").ifBlank { name }
     val parts = bare.split(Regex("""\s+[-–—]\s+"""), limit = 2)
     return if (parts.size == 2 && parts.all { it.isNotBlank() }) parts[1].trim() to parts[0].trim() else bare.trim() to ""
-}
-
-/** Songtext samt Original, damit er unverändert in den Cache kann. */
-internal class Found(val raw: String, val lyrics: Lyrics)
-
-private fun sha1(s: String) = java.security.MessageDigest.getInstance("SHA-1").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
-
-/** Freie Songtext-Datenbank lrclib.net (ohne Anmeldung). Titel und Interpret gehen an diesen Dienst. */
-internal object LrcLib {
-    fun find(title: String, artist: String, album: String, durationMs: Long): Found? {
-        fun q(s: String) = URLEncoder.encode(s, "UTF-8")
-        var exact: Found? = null
-        if (artist.isNotBlank()) {
-            val url = "https://lrclib.net/api/get?track_name=${q(title)}&artist_name=${q(artist)}" +
-                (if (album.isNotBlank()) "&album_name=${q(album)}" else "") +
-                (if (durationMs > 0) "&duration=${durationMs / 1000}" else "")
-            exact = fetch(url)?.let { of(JSONObject(it)) }
-            if (exact?.lyrics?.wordSync == true) return exact
-            Thread.sleep(300) // so bittet lrclib.net darum
-        }
-        val list = fetch("https://lrclib.net/api/search?q=${q("$artist $title".trim())}")?.let { JSONArray(it) } ?: return exact
-        val other = choose((0 until list.length()).map { list.getJSONObject(it) }, title, durationMs)
-        // Oft hat ein anderer Eintrag zum selben Lied Wort-Zeiten
-        return if (exact == null || other?.lyrics?.wordSync == true || (other?.lyrics?.synced == true && !exact.lyrics.synced)) other ?: exact else exact
-    }
-
-    /** Nur Treffer mit passender Länge behalten ihre Zeiten: Sonst laufen sie falsch. */
-    internal fun choose(found: List<JSONObject>, title: String, durationMs: Long): Found? {
-        fun longer(o: JSONObject) = durationMs / 1000.0 - o.optDouble("duration", 0.0)
-        fun off(o: JSONObject) = kotlin.math.abs(longer(o))
-        // Dateien sind oft ein paar Sekunden länger (Stille am Ende)
-        val fitting = found.filter { durationMs > 0 && longer(it) in -3.0..8.0 && AmllDb.variants(it.optString("trackName")) == AmllDb.variants(title) }
-            .sortedBy(::off).mapNotNull(::of)
-        fitting.firstOrNull { it.lyrics.wordSync }?.let { return it }
-        fitting.firstOrNull { it.lyrics.synced }?.let { return it }
-        fitting.firstOrNull()?.let { return it }
-        val other = found.firstNotNullOfOrNull(::of) ?: return null
-        if (!other.lyrics.synced) return other
-        val plain = other.lyrics.lines.joinToString("\n") { it.text }
-        return parseLyrics(plain, other.lyrics.source)?.let { Found(plain, it) }
-    }
-
-    internal fun of(o: JSONObject): Found? {
-        fun text(key: String) = if (o.isNull(key)) "" else o.optString(key)
-        fun found(raw: String) = parseLyrics(raw, "lrclib.net")?.let { Found(raw, it) }
-        if (o.optBoolean("hasWordSync")) found(text("lyricsfile"))?.takeIf { it.lyrics.wordSync }?.let { return it }
-        return found(text("syncedLyrics")) ?: found(text("plainLyrics"))
-    }
-}
-
-/**
- * AMLL TTML DB (github.com/amll-dev/amll-ttml-db, CC0): von Hand Wort für Wort getimte Songtexte.
- * Gesucht wird auf dem Gerät in der Titelliste (ca. 1,5 MB, einmal pro Woche), geladen dann nur der Treffer.
- */
-internal class AmllDb(private val index: File) {
-    fun find(title: String, artist: String, durationMs: Long): Found? {
-        if (artist.isBlank()) return null
-        if (!index.exists() || System.currentTimeMillis() - index.lastModified() > WEEK) {
-            val fresh = runCatching { fetch("$BASE/metadata/raw-lyrics-index.jsonl") }.getOrNull()
-            if (fresh != null) {
-                index.parentFile?.mkdirs()
-                index.writeText(fresh)
-            } else if (!index.exists()) return null
-        }
-        val name = index.useLines { search(it, title, artist) } ?: return null
-        val raw = fetch("$BASE/raw-lyrics/$name") ?: return null
-        val lyrics = parseLyrics(raw, "AMLL TTML DB") ?: return null
-        return if (lyrics.wordSync && fits(lyrics, durationMs)) Found(raw, lyrics) else null
-    }
-
-    companion object {
-        private const val BASE = "https://raw.githubusercontent.com/amll-dev/amll-ttml-db/main"
-        private const val WEEK = 7 * 86_400_000L
-        private val FILE = Regex("""[A-Za-z0-9_-]+\.ttml""")
-        private val BRACKETS = Regex("""[(\[（【「『].*?[)\]）】」』]""")
-        private val FEAT = Regex("""\s(feat|ft|featuring|with)\.?\s.*$""")
-        private val VARIANTS = listOf("live", "remix", "acoustic", "instrumental", "karaoke", "cover", "piano", "tv size", "sped up", "slowed", "nightcore", "ライブ", "リミックス")
-
-        /** Andere Fassung desselben Lieds? Dann passen die Zeiten nicht. */
-        internal fun fits(l: Lyrics, durationMs: Long): Boolean {
-            if (durationMs <= 0) return true
-            val end = l.lines.maxOf { maxOf(it.endMs, it.timeMs) }
-            return end <= durationMs + 2_000 && end >= durationMs / 2
-        }
-
-        private fun folded(s: String) = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFKC).lowercase()
-        private fun plain(s: String): String {
-            fun letters(t: String) = t.filter { it.isLetterOrDigit() }
-            val f = folded(s)
-            return letters(f.replace(BRACKETS, " ").replace(FEAT, "")).ifEmpty { letters(f) }
-        }
-        internal fun variants(s: String) = folded(s).let { f -> VARIANTS.filter { Regex("(?<![a-z])" + Regex.escape(it) + "(?![a-z])").containsMatchIn(f) } }
-
-        /** Datei zum Titel aus der Liste (JSON Lines); die neueste Fassung steht am Ende. */
-        internal fun search(lines: Sequence<String>, title: String, artist: String): String? {
-            val t = plain(title)
-            val a = plain(artist)
-            if (t.isEmpty() || a.length < 2) return null
-            val v = variants(title)
-            var hit: String? = null
-            for (line in lines) {
-                if (line.isBlank()) continue
-                val o = runCatching { JSONObject(line) }.getOrNull() ?: continue
-                val meta = o.optJSONArray("metadata") ?: continue
-                var names = emptyList<String>()
-                var artists = emptyList<String>()
-                for (i in 0 until meta.length()) {
-                    val pair = meta.optJSONArray(i) ?: continue
-                    val values = pair.optJSONArray(1)?.let { x -> (0 until x.length()).map { x.optString(it) } }.orEmpty()
-                    when (pair.optString(0)) { "musicName" -> names = values; "artists" -> artists = values }
-                }
-                if (names.none { plain(it) == t && variants(it) == v }) continue
-                if (artists.map(::plain).none { it.length >= 2 && (it in a || a in it) }) continue
-                o.optString("rawLyricFile").takeIf { FILE.matches(it) }?.let { hit = it }
-            }
-            return hit
-        }
-    }
 }

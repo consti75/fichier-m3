@@ -60,7 +60,7 @@ import io.github.consti75.fichierm3.tr
 /** Unterseite der Einstellungen mit Zurück-Pfeil und Glas-Kopfzeile. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SubPage(title: String, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+internal fun SubPage(title: String, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     val haze = rememberGlassHaze()
     BackHandler(onBack = onBack)
     Scaffold(

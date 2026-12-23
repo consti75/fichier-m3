@@ -1,0 +1,5 @@
+- Viel mehr Songtexte: acht Quellen statt zwei, die besten zuerst
+- Quellen sortieren, ein- und ausschalten (Einstellungen → Songtext)
+- Songtext selbst suchen oder wechseln, mit Titel und Interpret
+- Texte erscheinen von selbst; Titel, Interpret, Album und Länge gehen an die Quellen (abschaltbar)
+- Behoben: Interpreten mit Namen in zwei Schriften wurden nicht gefunden

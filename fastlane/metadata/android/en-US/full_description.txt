@@ -16,4 +16,4 @@ Features:
 • App lock, widget, swipe gestures, accent colours, pure black
 • 13 languages, light/dark, Material You, phone and tablet
 
-The app only talks to 1fichier (exception, off by default: lyrics from lrclib.net and the AMLL collection on GitHub). Statistics and prices are read from the 1fichier website, which is loaded invisibly in the background; the website password is never stored.
+The app only talks to 1fichier (exception: lyrics are searched on services such as LyricsPlus, lrc.red, LRCLIB, NetEase and KuGou, can be turned off). Statistics and prices are read from the 1fichier website, which is loaded invisibly in the background; the website password is never stored.

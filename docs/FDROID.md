@@ -35,8 +35,8 @@ F-Droid stattdessen die Signatur der Release-APK:
   kann trotzdem verlangen, sie selbst zu bauen. Vergleichsfall: *Next Player* (gleicher Entwickler,
   gleiche Bibliothek) ist bei F-Droid gelistet. Notfalls lässt sich die Abhängigkeit weglassen: Der
   Player nutzt dann nur die Decoder des Geräts (`player/PlayerHub.kt`).
-- Songtexte aus dem Internet (lrclib.net, AMLL TTML DB auf GitHub) sind standardmäßig aus und werden erst nach
-  Einschalten abgefragt.
+- Songtexte aus dem Internet sind seit 1.11.0 ab Werk an (`player/LyricSources.kt`: LyricsPlus, lrc.red, AMLL, LRCLIB,
+  Unison, NetEase, KuGou; LunaBeat aus). Beim Antrag angeben, gehört zum Anti-Feature NonFreeNet.
 - **Updates in der App** sind bei F-Droid nicht erwünscht, F-Droid aktualisiert selbst. Die Vorlage baut deshalb mit
   `-Pupdater=false`: ohne Update-Abfrage und ohne die Berechtigung `REQUEST_INSTALL_PACKAGES`.
   Folge für „Eigene Signatur behalten“: Die normale Release-APK (mit Updater) ist dann nicht byte-gleich. Dafür

@@ -35,8 +35,10 @@ ein Redmi-Smartphone (Android 16, HyperOS 3) und ein Xiaomi Pad 6.
   Geht nur, wenn das Repo öffentlich ist. Berechtigung in `app/src/updater/AndroidManifest.xml`; F-Droid baut mit `-Pupdater=false`
 - `player/` – `PlayerHub` (ein ExoPlayer für alles, Zustand als Flow), `PlaybackService` (Media-Sitzung),
   `VideoActivity`, `FichierDataSource` (holt Links von 1fichier, erneuert abgelaufene genau einmal), `Lyrics`, `ImageCache`
-- `player/Lyrics.kt` – Songtexte: liest LRC (auch mit Wort-Zeiten), TTML, Lyricsfile (YAML von LRCLIB); `OnlineLyrics` sucht
-  bei lrclib.net und in der AMLL TTML DB (Liste auf dem Gerät), nur auf Wunsch. `ui/LyricsView.kt` zeichnet sie Wort für Wort
+- `player/Lyrics.kt` – Songtexte: liest LRC (auch mit Wort-Zeiten), TTML, Lyricsfile (YAML von LRCLIB); `ui/LyricsView.kt` zeichnet sie Wort für Wort
+- `player/LyricSources.kt` – Songtext-Quellen (`LyricSource`, `OnlineLyrics.find` fragt versetzt nach Reihenfolge und endet beim
+  ersten Text Wort für Wort, `SongMatch` vergleicht Namen auch über Schriften hinweg, `OwnLyrics` = Wahl von Hand je Datei).
+  `ui/LyricSearch.kt` – Suche von Hand, Quellen sortieren. Quellen ändern sich: mit echter Abfrage prüfen, nicht raten
 - `ui/AppMenu.kt` – alle Menüs (`AppMenu`, `MenuItem`, `MenuTiles`, `MenuPages`): öffnen sich an der Berührung (`TouchPoint`)
 - `ui/GlassBar.kt` – Glas-Bausteine (`GlassPillBar`, `glassTopBar`, `glassPanel`, `GlassGroup`, `GlassFab`, `GlassBackdrop`, Haze-Unschärfe)
 - `transfer/` – Downloads/Uploads: Liste (JSON-Datei), `TransferRunner` (Ablauf), `TransferJobService` (ab Android 14)
@@ -136,6 +138,10 @@ fertige Uploads vom Server öffnen, Wischgesten repariert.
 verhinderte. Jetzt `LiveLyric` unter dem Titelbild, einmalige Frage (`PlayerHub.lyricChoice`: null = nicht gefragt),
 Internet-Text ersetzt den aus der Datei nur, wenn er genauer mitläuft (`Lyrics.rank`).
 Lehre: Neue Funktionen müssen ohne Suchen sichtbar sein.
+1.11.0: Acht Songtext-Quellen nach dem Vorbild von Morphe (Repo MorpheApp/morphe-patches, `patches/lyrics/requests`), Suche ab
+Werk an. Prüffall des Besitzers: „二口魔菜 Futakuchi Mana - QUEEN.opus“ (163 s) – LRCLIB kennt es nicht, LyricsPlus/lrc.red nur
+unter „二口魔菜“. Nicht eingebaut: bLyrics (API-Schlüssel), SimpMusic (nur eigene Apps), Spotify/Deezer/Musixmatch/Apple direkt
+(Konto oder Token), PetitLyrics (Kennung der offiziellen App), QQ direkt (abgelehnt), Kuwo (fand nichts), Genius (403, ohne Zeiten).
 Bewusst nicht: Chromecast (unfreier Google-Code, würde F-Droid ausschließen).
 0.4.2: Menüs von unten als eigenes `AppSheet` statt ModalBottomSheet (Tipps gingen weiter verloren).
 Hinweis: 1fichier.com ist aus der Claude-Umgebung nicht erreichbar, der Aufbau der Preisseite

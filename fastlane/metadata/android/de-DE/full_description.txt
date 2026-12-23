@@ -16,4 +16,4 @@ Funktionen:
 • App-Sperre, Widget, Wischgesten, Akzentfarben, echtes Schwarz
 • 13 Sprachen, Hell/Dunkel, Material You, Handy und Tablet
 
-Die App spricht nur mit 1fichier (Ausnahme, standardmäßig aus: Songtexte von lrclib.net und der AMLL-Sammlung auf GitHub). Statistik und Preise werden von der 1fichier-Webseite gelesen, die unsichtbar im Hintergrund geladen wird; das Webseiten-Passwort wird nicht gespeichert.
+Die App spricht nur mit 1fichier (Ausnahme: Songtexte werden bei Diensten wie LyricsPlus, lrc.red, LRCLIB, NetEase und KuGou gesucht, abschaltbar). Statistik und Preise werden von der 1fichier-Webseite gelesen, die unsichtbar im Hintergrund geladen wird; das Webseiten-Passwort wird nicht gespeichert.

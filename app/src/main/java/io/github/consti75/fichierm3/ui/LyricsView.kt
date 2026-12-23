@@ -38,6 +38,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Fullscreen
 import androidx.compose.material.icons.outlined.FullscreenExit
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -101,8 +102,8 @@ private const val DIM = 0.35f
  * füllen sich im Takt (wenn der Text Wort-Zeiten hat), alles andere ist blass und leicht unscharf.
  */
 @Composable
-internal fun LyricsView(s: PlayerState, hub: PlayerHub, full: Boolean, onFull: (Boolean) -> Unit) {
-    val lyrics = s.lyrics ?: return NoLyrics(s, hub)
+internal fun LyricsView(s: PlayerState, hub: PlayerHub, full: Boolean, onFull: (Boolean) -> Unit, onSearch: () -> Unit) {
+    val lyrics = s.lyrics ?: return NoLyrics(s, hub, onSearch)
     var size by remember { mutableStateOf(hub.lyricSize) }
     var roman by remember { mutableStateOf(hub.lyricRoman) }
     var translation by remember { mutableStateOf(hub.lyricTranslation) }
@@ -130,6 +131,7 @@ internal fun LyricsView(s: PlayerState, hub: PlayerHub, full: Boolean, onFull: (
             }
         }
         Row(Modifier.align(Alignment.TopEnd), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            RoundButton(onClick = onSearch) { Icon(Icons.Outlined.Search, tr(R.string.lyrics_find), Modifier.size(20.dp)) }
             RoundButton(onClick = { options = true }) { Icon(Icons.Outlined.Tune, tr(R.string.lyrics_options), Modifier.size(20.dp)) }
             RoundButton(onClick = { onFull(!full) }) {
                 Icon(if (full) Icons.Outlined.FullscreenExit else Icons.Outlined.Fullscreen, tr(if (full) R.string.lyrics_full_off else R.string.lyrics_full), Modifier.size(22.dp))
@@ -155,43 +157,46 @@ internal fun LyricsView(s: PlayerState, hub: PlayerHub, full: Boolean, onFull: (
         }
         if (lyrics.lines.any { it.roman != null }) MenuSwitch(tr(R.string.lyrics_roman), null, roman) { roman = it; hub.lyricRoman = it }
         if (lyrics.lines.any { translated(it) != null }) MenuSwitch(tr(R.string.lyrics_translation), null, translation) { translation = it; hub.lyricTranslation = it }
-        val online by hub.lyricChoice.collectAsState()
-        MenuSwitch(tr(R.string.lyrics_search_online), tr(R.string.lyrics_online_sub), online == true, hub::setOnlineLyrics)
+        MenuItem(Icons.Outlined.Search, tr(R.string.lyrics_find), tr(R.string.lyrics_find_sub)) { options = false; onSearch() }
     }
 }
 
 @Composable
-private fun NoLyrics(s: PlayerState, hub: PlayerHub) = Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-    val online by hub.lyricChoice.collectAsState()
-    if (s.lyricsLoading) CircularProgressIndicator()
+private fun NoLyrics(s: PlayerState, hub: PlayerHub, onSearch: () -> Unit) = Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    val online by hub.onlineLyrics.collectAsState()
+    if (s.lyricsLoading) Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        CircularProgressIndicator()
+        Text(tr(R.string.lyrics_searching), color = Color.White.copy(alpha = 0.7f))
+    }
     else Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(tr(if (s.lyricsFailed) R.string.lyrics_failed else R.string.lyrics_none), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
-        if (online == true) {
-            if (!s.lyricsFailed) Text(tr(R.string.lyrics_not_there), textAlign = TextAlign.Center, color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.bodyMedium)
-            Button(onClick = hub::retryLyrics) { Text(tr(R.string.retry)) }
-        } else {
-            Text(tr(R.string.lyrics_online_sub), textAlign = TextAlign.Center, color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.bodyMedium)
-            Button(onClick = { hub.setOnlineLyrics(true) }) { Text(tr(R.string.lyrics_search_online)) }
+        when {
+            s.lyricsOwn -> Button(onClick = hub::autoLyrics) { Text(tr(R.string.lyrics_auto)) }
+            !online -> {
+                Text(tr(R.string.lyrics_online_sub), textAlign = TextAlign.Center, color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.bodyMedium)
+                Button(onClick = { hub.setOnlineLyrics(true) }) { Text(tr(R.string.lyrics_search_online)) }
+            }
+            s.lyricsFailed -> Button(onClick = hub::retryLyrics) { Text(tr(R.string.retry)) }
+        }
+        if (online) {
+            if (!s.lyricsFailed && !s.lyricsOwn) Text(tr(R.string.lyrics_not_there), textAlign = TextAlign.Center, color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.bodyMedium)
+            TextButton(onClick = onSearch) { Text(tr(R.string.lyrics_find)) }
         }
     }
 }
 
 /**
- * Unter dem Titelbild: die Zeile, die gerade gesungen wird (Antippen öffnet den ganzen Text), oder
- * einmalig die Frage, ob im Internet gesucht werden darf.
+ * Unter dem Titelbild: die Zeile, die gerade gesungen wird (Antippen öffnet den ganzen Text), sonst
+ * dass gesucht wird bzw. nichts gefunden wurde (Antippen: selbst suchen).
  */
 @Composable
-internal fun LiveLyric(s: PlayerState, hub: PlayerHub, onOpen: () -> Unit) {
-    val choice by hub.lyricChoice.collectAsState()
+internal fun LiveLyric(s: PlayerState, hub: PlayerHub, onSearch: () -> Unit, onOpen: () -> Unit) {
+    val online by hub.onlineLyrics.collectAsState()
     val lyrics = s.lyrics
-    if (choice == null && lyrics?.wordSync != true && !s.lyricsLoading && s.current != null) {
-        Column(Modifier.fillMaxWidth().padding(top = 12.dp).background(Color.White.copy(alpha = 0.12f), RoundedCornerShape(20.dp)).padding(start = 16.dp, top = 12.dp, end = 12.dp, bottom = 6.dp)) {
-            Text(tr(R.string.lyrics_ask), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-            Text(tr(R.string.lyrics_online_sub), Modifier.padding(top = 2.dp), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.75f))
-            Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = { hub.setOnlineLyrics(false) }) { Text(tr(R.string.lyrics_ask_no)) }
-                Button(onClick = { hub.setOnlineLyrics(true) }) { Text(tr(R.string.lyrics_ask_yes)) }
-            }
+    if (lyrics == null && online && !s.lyricsOwn && s.current != null) {
+        Box(Modifier.fillMaxWidth().padding(top = 8.dp).height(56.dp), contentAlignment = Alignment.Center) {
+            if (s.lyricsLoading) Text(tr(R.string.lyrics_searching), color = Color.White.copy(alpha = 0.6f), style = MaterialTheme.typography.bodyMedium)
+            else TextButton(onClick = onSearch) { Text(tr(R.string.lyrics_none) + " · " + tr(R.string.lyrics_find_self), color = Color.White.copy(alpha = 0.8f), textAlign = TextAlign.Center) }
         }
         return
     }

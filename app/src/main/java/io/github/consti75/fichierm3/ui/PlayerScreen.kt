@@ -196,7 +196,9 @@ fun NowPlayingScreen(hub: PlayerHub, onClose: () -> Unit, onDownload: (RemoteFil
     var full by rememberSaveable { mutableStateOf(false) }
     // Songtext über den ganzen Bildschirm
     val big = full && panel == Panel.LYRICS && s.lyrics != null
-    BackHandler { if (big) full = false else if (panel != Panel.COVER) panel = Panel.COVER else onClose() }
+    // Songtext von Hand suchen; ersetzt solange die ganze Ansicht
+    var search by rememberSaveable { mutableStateOf(false) }
+    BackHandler { if (search) search = false else if (big) full = false else if (panel != Panel.COVER) panel = Panel.COVER else onClose() }
 
     val base = Color(0xFF101114)
     val tone by animateColorAsState(s.color ?: Color(0xFF3B4366), tween(600), label = "tone")
@@ -223,6 +225,10 @@ fun NowPlayingScreen(hub: PlayerHub, onClose: () -> Unit, onDownload: (RemoteFil
                 val wide = maxWidth > maxHeight
                 val roomy = maxHeight > 520.dp
                 Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 20.dp)) {
+                    if (search) {
+                        LyricSearch(s, hub, onClose = { search = false }) { search = false; panel = Panel.LYRICS }
+                        return@Column
+                    }
                     if (big) SmallHeader(s, hub) else Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = onClose) { Icon(Icons.Outlined.KeyboardArrowDown, tr(R.string.close)) }
                         Text(
@@ -235,25 +241,27 @@ fun NowPlayingScreen(hub: PlayerHub, onClose: () -> Unit, onDownload: (RemoteFil
                         IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, tr(R.string.more)) }
                     }
                     if (big) {
-                        Box(Modifier.weight(1f).fillMaxWidth()) { PanelContent(panel, s, hub, true) { full = it } }
+                        Box(Modifier.weight(1f).fillMaxWidth()) { PanelContent(panel, s, hub, true, { search = true }) { full = it } }
                     } else if (wide) {
                         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(32.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) { PanelContent(panel, s, hub, big) { full = it } }
+                            Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) { PanelContent(panel, s, hub, big, { search = true }) { full = it } }
                             Column(Modifier.weight(1f)) {
-                                if (roomy && panel != Panel.LYRICS) LiveLyric(s, hub) { panel = Panel.LYRICS }
+                                if (roomy && panel != Panel.LYRICS) LiveLyric(s, hub, { search = true }) { panel = Panel.LYRICS }
                                 Controls(s, hub)
                                 PanelTabs(panel) { panel = if (panel == it) Panel.COVER else it }
                             }
                         }
                     } else {
-                        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { PanelContent(panel, s, hub, big) { full = it } }
-                        if (roomy && panel == Panel.COVER) LiveLyric(s, hub) { panel = Panel.LYRICS }
+                        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { PanelContent(panel, s, hub, big, { search = true }) { full = it } }
+                        if (roomy && panel == Panel.COVER) LiveLyric(s, hub, { search = true }) { panel = Panel.LYRICS }
                         Controls(s, hub)
                         PanelTabs(panel) { panel = if (panel == it) Panel.COVER else it }
                     }
                 }
             }
-            if (menu) PlayerMenu(hub, s, onDismiss = { menu = false }, onDownload = onDownload)
+            if (menu) PlayerMenu(hub, s, onDismiss = { menu = false }, onDownload = onDownload) {
+                MenuItem(Icons.Outlined.Lyrics, tr(R.string.lyrics_find), tr(R.string.lyrics_find_sub)) { menu = false; search = true }
+            }
         }
     }
 }
@@ -274,7 +282,7 @@ private fun SmallHeader(s: PlayerState, hub: PlayerHub) = Row(
 }
 
 @Composable
-private fun PanelContent(panel: Panel, s: PlayerState, hub: PlayerHub, full: Boolean, onFull: (Boolean) -> Unit) {
+private fun PanelContent(panel: Panel, s: PlayerState, hub: PlayerHub, full: Boolean, onSearch: () -> Unit, onFull: (Boolean) -> Unit) {
     Crossfade(panel, label = "panel") { p ->
         when (p) {
             Panel.COVER -> BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -294,7 +302,7 @@ private fun PanelContent(panel: Panel, s: PlayerState, hub: PlayerHub, full: Boo
                 )
             }
             Panel.QUEUE -> QueueList(s, hub)
-            Panel.LYRICS -> LyricsView(s, hub, full, onFull)
+            Panel.LYRICS -> LyricsView(s, hub, full, onFull, onSearch)
         }
     }
 }
@@ -466,8 +474,8 @@ fun PlayerMenu(hub: PlayerHub, s: PlayerState, onDismiss: () -> Unit, onDownload
         }
         MenuSwitch(tr(R.string.player_skip_silence), tr(R.string.player_skip_silence_sub), s.skipSilence, hub::setSkipSilence)
         if (!s.video) {
-            val online by hub.lyricChoice.collectAsState()
-            MenuSwitch(tr(R.string.lyrics_search_online), tr(R.string.lyrics_online_sub), online == true, hub::setOnlineLyrics)
+            val online by hub.onlineLyrics.collectAsState()
+            MenuSwitch(tr(R.string.lyrics_search_online), tr(R.string.lyrics_online_sub), online, hub::setOnlineLyrics)
         }
         s.current?.file?.let { f ->
             if (onDownload != null) MenuItem(Icons.Outlined.CloudDownload, tr(R.string.download)) { onDismiss(); onDownload(f) }

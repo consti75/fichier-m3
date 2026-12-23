@@ -68,7 +68,8 @@ Was in welcher Version neu ist: [Neuigkeiten je Version](.github/releases) und [
   Wiederholen, ganze Ordner als Wiedergabeliste, Wiedergabe im Hintergrund und auf dem Sperrbildschirm
 - **Songtexte Wort für Wort**: Die Wörter füllen sich im Takt, direkt unter dem Titelbild oder im Vollbild, mit
   Duetten, Hintergrundgesang, Übersetzung und Sprung zur angetippten Zeile. Aus der Datei, einer passenden `.lrc`- oder `.ttml`-Datei oder
-  auf Wunsch online von LRCLIB und der AMLL TTML DB (standardmäßig aus)
+  online aus acht Quellen (LyricsPlus, lrc.red, AMLL, LRCLIB, Unison, NetEase, KuGou, LunaBeat), sortierbar und einzeln abschaltbar
+- **Songtext selbst suchen**: Titel und Interpret eingeben, Treffer aller Quellen vergleichen und je Lied einen wählen
 - **Videos**: Untertitel, Tonspuren, kleines Fenster (Bild-in-Bild), Gesten für Helligkeit, Lautstärke und
   Spulen, Bediensperre, im Hintergrund weiterhören
 - Tempo, Einschlaf-Timer, A-B-Wiederholung, Stille überspringen, weicher Übergang zwischen Liedern;
@@ -127,9 +128,12 @@ Die App spricht nur mit 1fichier (API, Download- und Upload-Server und – für 
 die 1fichier-Webseite, unsichtbar geladen), mit zwei Ausnahmen:
 
 - **Updates**: Höchstens einmal am Tag fragt die App bei GitHub nach neuen Versionen (in den Einstellungen abschaltbar).
-- **Songtexte aus dem Internet** (standardmäßig aus): Titel, Interpret, Album und Länge des laufenden Lieds gehen an
-  [LRCLIB](https://lrclib.net). Die Liste der [AMLL TTML DB](https://github.com/amll-dev/amll-ttml-db) wird von
-  GitHub geladen und auf dem Gerät durchsucht; danach wird nur der passende Songtext geladen.
+- **Songtexte aus dem Internet** (in den Einstellungen abschaltbar, auch jede Quelle einzeln): Läuft ein Lied ohne Text
+  Wort für Wort, gehen Titel, Interpret, Album und Länge an die eingeschalteten Quellen, nacheinander, bis eine einen
+  Text Wort für Wort hat: [LyricsPlus](https://github.com/ibratabian17/LyricsPlus), [lrc.red](https://lrc.red),
+  [LRCLIB](https://lrclib.net), [Unison](https://unison.betterlyrics.org), NetEase Cloud Music und KuGou. Die Listen der
+  [AMLL TTML DB](https://github.com/amll-dev/amll-ttml-db) und von LunaBeat werden auf dem Gerät durchsucht. Diese
+  Dienste gehören nicht zur App; die Songtexte gehören ihren Rechteinhabern.
 
 Das Webseiten-Passwort wird nicht gespeichert, nur das Anmelde-Cookie.
 Keine Analyse-Dienste, kein Tracking. Der API-Schlüssel verlässt das Gerät nur in Anfragen an die
@@ -143,6 +147,9 @@ einer kleinen Spende unterstützen:
 <a href="https://ko-fi.com/consti75"><img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Auf Ko-fi unterstützen"/></a>
 
 ## Lizenz
+
+Auswahl und Reihenfolge der Songtext-Quellen folgen der quelloffenen (GPLv3) Songtext-Funktion von
+[Morphe](https://github.com/MorpheApp/morphe-patches). Diese App hat mit Morphe sonst nichts zu tun.
 
 Fichier M3 ist freie Software unter der [GNU General Public License v3.0](LICENSE) (GPL-3.0-only).
 Vorbereitung für F-Droid: [docs/FDROID.md](docs/FDROID.md).

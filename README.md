@@ -68,8 +68,9 @@ What is new in each version: [release notes](.github/releases) and the [releases
 - **Music**: view with large cover in matching colours, mini player, queue, shuffle, repeat, whole folders
   as a playlist, background playback with controls on the lock screen
 - **Word-by-word lyrics**: words fill in time with the music, right below the cover or full screen, with
-  duets, backing vocals, translation, tap a line to jump there. From the file, a matching `.lrc` or `.ttml` file, or optionally online from LRCLIB
-  and the AMLL TTML DB (off by default)
+  duets, backing vocals, translation, tap a line to jump there. From the file, a matching `.lrc` or `.ttml` file, or online from eight
+  sources (LyricsPlus, lrc.red, AMLL, LRCLIB, Unison, NetEase, KuGou, LunaBeat) that can be sorted and turned off
+- **Find lyrics yourself**: enter title and artist, compare the results of all sources and pick one per song
 - **Videos**: subtitles, audio tracks, picture-in-picture, gestures for brightness, volume and seeking,
   control lock, listen in the background
 - Speed, sleep timer, A-B repeat, skip silence, soft transition between songs; long titles continue
@@ -128,9 +129,12 @@ The app talks only to 1fichier (API, download and upload servers, and – for st
 the 1fichier website, loaded invisibly), with two exceptions:
 
 - **Updates**: at most once a day the app asks GitHub for new releases (can be turned off in the settings).
-- **Online lyrics** (off by default): the title, artist, album and length of the current song are sent to
-  [LRCLIB](https://lrclib.net). The list of the [AMLL TTML DB](https://github.com/amll-dev/amll-ttml-db) is
-  loaded from GitHub and searched on the device; only the matching lyrics file is then downloaded.
+- **Online lyrics** (can be turned off in the settings, each source separately): when a song without word-by-word
+  lyrics plays, its title, artist, album and length are sent to the sources that are turned on, one after another
+  until one has word-by-word lyrics: [LyricsPlus](https://github.com/ibratabian17/LyricsPlus),
+  [lrc.red](https://lrc.red), [LRCLIB](https://lrclib.net), [Unison](https://unison.betterlyrics.org), NetEase Cloud
+  Music and KuGou. The lists of the [AMLL TTML DB](https://github.com/amll-dev/amll-ttml-db) and LunaBeat are
+  searched on the device. These services are independent of this app; the lyrics belong to their rights holders.
 
 Your website password is not stored, only the login cookie.
 No analytics, no tracking. Your API key never leaves the device except in requests to the 1fichier API.
@@ -144,6 +148,9 @@ small donation:
 <a href="https://ko-fi.com/consti75"><img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Support me on Ko-fi"/></a>
 
 ## License
+
+The selection and order of the lyrics sources follow the open source (GPLv3) lyrics feature of
+[Morphe](https://github.com/MorpheApp/morphe-patches). This app is not affiliated with Morphe.
 
 Fichier M3 is free software under the [GNU General Public License v3.0](LICENSE) (GPL-3.0-only).
 F-Droid preparation: [docs/FDROID.md](docs/FDROID.md).

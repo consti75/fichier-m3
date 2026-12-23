@@ -137,6 +137,7 @@ private const val PAGE_BACKUP = 2
 private const val PAGE_CLEANUP = 3
 private const val PAGE_ICON = 4
 private const val PAGE_MENUS = 5
+private const val PAGE_LYRICS = 6
 
 /** Suchtext der Einstellungen; null = keine Suche. */
 val LocalSettingsFilter = compositionLocalOf<String?> { null }
@@ -164,6 +165,7 @@ fun SettingsScreen(
         PAGE_BACKUP -> BackupScreen(model, snackbar, onBack = { page = PAGE_MAIN })
         PAGE_CLEANUP -> CleanupScreen(model, snackbar, onBack = { page = PAGE_MAIN })
         PAGE_ICON -> IconScreen(onBack = { page = PAGE_MAIN })
+        PAGE_LYRICS -> LyricSettingsScreen(PlayerHub.get(LocalContext.current), onBack = { page = PAGE_MAIN })
         PAGE_MENUS -> MenusScreen(model, onBack = { page = PAGE_MAIN })
         else -> SettingsMain(model, snackbar, onOpen = { page = it })
     }
@@ -243,8 +245,6 @@ private fun SettingsMain(model: MainViewModel, snackbar: SnackbarHostState, onOp
                     .padding(top = topPad + 4.dp, bottom = bottomPad + 24.dp),
             ) {
                 val account = model.account
-                val hub = remember { PlayerHub.get(context) }
-                val lyricsOnline by hub.lyricChoice.collectAsState()
                 val all = LocalSettingsFilter.current == null
                 if (all) AccountCard(account, model.accountError, onRefresh = { model.loadAccount(force = true) })
 
@@ -394,7 +394,7 @@ private fun SettingsMain(model: MainViewModel, snackbar: SnackbarHostState, onOp
                     GlassDivider()
                     ClickSetting(Icons.Outlined.Swipe, tr(R.string.swipe_left), tr(settings.swipeLeft.label)) { swipe = false }
                     GlassDivider()
-                    SwitchSetting(Icons.Outlined.Lyrics, tr(R.string.lyrics_search_online), tr(R.string.lyrics_online_sub), lyricsOnline == true) { hub.setOnlineLyrics(it) }
+                    ClickSetting(Icons.Outlined.Lyrics, tr(R.string.player_lyrics), tr(R.string.lyrics_settings_sub)) { onOpen(PAGE_LYRICS) }
                     GlassDivider()
                     ClickSetting(Icons.Outlined.Checklist, tr(R.string.menus), tr(R.string.menus_sub)) { onOpen(PAGE_MENUS) }
                     GlassDivider()
