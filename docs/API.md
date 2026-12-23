@@ -89,6 +89,19 @@ Weitere Felder: `filename`, `description`, `no_ssl`, `inline`, `cdn`,
 Achtung: Ein leeres `shares`-Array entfernt alle Nutzer-Freigaben. Fichier M3 sendet `shares`
 deshalb nur, wenn Nutzer eingetragen wurden.
 
+### Zugriff, Virenprüfung, Prüfsumme (seit 1.8)
+- `file/chattr.cgi` mit `acl: {ip: ["203.0.113.0/24"], country: ["DE"], email: [...], premium: 1}` beschränkt den
+  Zugriff, ein leeres `acl` hebt alles auf. `file/info.cgi` liefert das eingestellte `acl` zurück.
+- `file/scan.cgi` `{"url": …}`: nur Dateien unter 5 GB, Ergebnis wird 6 Stunden gemerkt. **Bei einem Treffer
+  löscht 1fichier die Datei.**
+- `checksum` ist Whirlpool (128 Hex-Zeichen), siehe `transfer/Whirlpool.kt`.
+- Öffentliche Ordner: `GET https://1fichier.com/dir/<id>?json=1`.
+
+### Grenzen
+Höchstens 3 Anfragen pro Sekunde, derselbe Ordner höchstens alle 30 Sekunden, `file/ls.cgi` mit
+`folder_id: -1` (alle Dateien des Kontos) höchstens einmal pro Stunde, `user/info.cgi` höchstens alle
+5 Minuten. Links von `download/get_token.cgi` gelten 5 Minuten.
+
 ### Preise
 Die API liefert keine Angebote oder Preise, und die offizielle App enthält keine Kauf-Adressen.
 Fichier M3 zeigt öffentlich genannte Richtpreise (ohne Gewähr) und öffnet zum Kaufen

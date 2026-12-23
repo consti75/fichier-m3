@@ -7,6 +7,10 @@ import kotlinx.coroutines.flow.asStateFlow
 
 enum class SortOrder { NAME, DATE, SIZE, TYPE }
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
+enum class StartPage { FILES, FAVORITES, TRANSFERS }
+
+/** Was Wischen über eine Zeile auslöst. */
+enum class SwipeAction { NONE, FAVORITE, DOWNLOAD, SHARE, SELECT, DELETE }
 
 data class Settings(
     val parallelDownloads: Int = 2,
@@ -27,6 +31,18 @@ data class Settings(
     val verifyDownloads: Boolean = true,
     /** Hinweis, wenn Premium abläuft oder der Speicher voll wird. */
     val accountWarnings: Boolean = true,
+    /** Dunkles Design mit echtem Schwarz. */
+    val pureBlack: Boolean = false,
+    /** Akzentfarbe als Farbton 0…359, -1 = Standard (gilt nur ohne Farben vom Hintergrundbild). */
+    val accent: Int = -1,
+    val startPage: StartPage = StartPage.FILES,
+    /** Eigener Startordner als Pfad (JSON), leer = Meine Dateien. */
+    val startFolder: String = "",
+    /** Ausgeblendete Menüpunkte ([MenuAction.id]). */
+    val hiddenActions: Set<String> = emptySet(),
+    val swipeRight: SwipeAction = SwipeAction.FAVORITE,
+    val swipeLeft: SwipeAction = SwipeAction.NONE,
+    val appLock: Boolean = false,
 )
 
 /** Einfache Einstellungen in SharedPreferences, als StateFlow für die Oberfläche. */
@@ -59,6 +75,14 @@ class AppSettings private constructor(context: Context) {
             .putBoolean("tap_opens", next.tapOpens)
             .putBoolean("verify", next.verifyDownloads)
             .putBoolean("account_warnings", next.accountWarnings)
+            .putBoolean("pure_black", next.pureBlack)
+            .putInt("accent", next.accent)
+            .putString("start_page", next.startPage.name)
+            .putString("start_folder", next.startFolder)
+            .putStringSet("hidden_actions", next.hiddenActions)
+            .putString("swipe_right", next.swipeRight.name)
+            .putString("swipe_left", next.swipeLeft.name)
+            .putBoolean("app_lock", next.appLock)
             .apply()
     }
 
@@ -77,6 +101,14 @@ class AppSettings private constructor(context: Context) {
         tapOpens = prefs.getBoolean("tap_opens", true),
         verifyDownloads = prefs.getBoolean("verify", true),
         accountWarnings = prefs.getBoolean("account_warnings", true),
+        pureBlack = prefs.getBoolean("pure_black", false),
+        accent = prefs.getInt("accent", -1),
+        startPage = enumOr(prefs.getString("start_page", null), StartPage.FILES),
+        startFolder = prefs.getString("start_folder", "").orEmpty(),
+        hiddenActions = prefs.getStringSet("hidden_actions", null)?.toSet().orEmpty(),
+        swipeRight = enumOr(prefs.getString("swipe_right", null), SwipeAction.FAVORITE),
+        swipeLeft = enumOr(prefs.getString("swipe_left", null), SwipeAction.NONE),
+        appLock = prefs.getBoolean("app_lock", false),
     )
 
     private inline fun <reified E : Enum<E>> enumOr(name: String?, default: E): E =

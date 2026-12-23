@@ -1,0 +1,7 @@
+- Favourites and colours: mark files and folders with a star or one of six colours and find them on their own page
+- Swipe gestures in the file list, freely selectable
+- App lock with fingerprint, face or screen lock
+- Widget with storage and shortcuts, plus shortcuts when long-pressing the app icon
+- Look: accent colours, pure black, four app icons
+- Your own start: choose the start page or a start folder
+- Tidy menus: hide entries you don't need, search the settings

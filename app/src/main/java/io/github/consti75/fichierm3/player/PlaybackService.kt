@@ -8,7 +8,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
-import io.github.consti75.fichierm3.MainActivity
+import io.github.consti75.fichierm3.AppActivity
 
 /**
  * Hält die Wiedergabe im Hintergrund am Leben und zeigt die Mediensteuerung (Benachrichtigung,
@@ -39,8 +39,8 @@ class PlaybackService : MediaSessionService() {
         val open = PendingIntent.getActivity(
             this,
             1,
-            Intent(this, MainActivity::class.java)
-                .putExtra(MainActivity.EXTRA_OPEN_PLAYER, true)
+            Intent(this, AppActivity::class.java)
+                .putExtra(AppActivity.EXTRA_OPEN_PLAYER, true)
                 .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )

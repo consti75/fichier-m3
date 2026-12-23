@@ -2,6 +2,7 @@ package io.github.consti75.fichierm3.ui
 
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
@@ -57,6 +58,46 @@ private val Dark = darkColorScheme(
     surfaceContainerHighest = Color(0xFF34343A),
 )
 
+/** Wählbare Akzentfarben: -1 = Standard, sonst Farbton 0…359. */
+val ACCENTS = listOf(-1, 0, 25, 45, 95, 145, 180, 205, 265, 295, 330)
+
+fun accentColor(hue: Int, dark: Boolean): Color = when {
+    hue < 0 -> if (dark) Dark.primary else Light.primary
+    dark -> Color.hsl(hue.toFloat(), 0.75f, 0.80f)
+    else -> Color.hsl(hue.toFloat(), 0.55f, 0.36f)
+}
+
+/** Ganze Palette aus einem Farbton. Helligkeiten wie bei Material, damit Texte lesbar bleiben. */
+private fun accentScheme(hue: Int, dark: Boolean): ColorScheme {
+    fun c(s: Float, l: Float, shift: Float = 0f) = Color.hsl((hue + shift) % 360f, s, l)
+    return if (dark) Dark.copy(
+        primary = accentColor(hue, true), onPrimary = c(0.6f, 0.16f),
+        primaryContainer = c(0.45f, 0.28f), onPrimaryContainer = c(0.8f, 0.92f),
+        secondary = c(0.2f, 0.80f), secondaryContainer = c(0.18f, 0.29f), onSecondaryContainer = c(0.4f, 0.92f),
+        tertiary = c(0.45f, 0.75f, 40f), tertiaryContainer = c(0.4f, 0.25f, 40f), onTertiaryContainer = c(0.7f, 0.91f, 40f),
+        background = c(0.12f, 0.08f), surface = c(0.12f, 0.08f),
+        surfaceVariant = c(0.10f, 0.29f), onSurfaceVariant = c(0.12f, 0.80f),
+        surfaceContainerLowest = c(0.12f, 0.055f), surfaceContainerLow = c(0.10f, 0.11f), surfaceContainer = c(0.10f, 0.13f),
+        surfaceContainerHigh = c(0.09f, 0.17f), surfaceContainerHighest = c(0.08f, 0.21f),
+    ) else Light.copy(
+        primary = accentColor(hue, false), onPrimary = Color.White,
+        primaryContainer = c(0.80f, 0.90f), onPrimaryContainer = c(0.75f, 0.13f),
+        secondary = c(0.15f, 0.38f), secondaryContainer = c(0.45f, 0.90f), onSecondaryContainer = c(0.4f, 0.13f),
+        tertiary = c(0.5f, 0.30f, 40f), tertiaryContainer = c(0.65f, 0.87f, 40f), onTertiaryContainer = c(0.7f, 0.11f, 40f),
+        background = c(0.6f, 0.985f), surface = c(0.6f, 0.985f),
+        surfaceVariant = c(0.25f, 0.90f), onSurfaceVariant = c(0.10f, 0.29f),
+        surfaceContainerLow = c(0.35f, 0.965f), surfaceContainer = c(0.30f, 0.945f),
+        surfaceContainerHigh = c(0.25f, 0.925f), surfaceContainerHighest = c(0.22f, 0.90f),
+    )
+}
+
+/** Echtes Schwarz: spart Strom auf OLED-Bildschirmen. */
+private fun ColorScheme.black() = copy(
+    background = Color.Black, surface = Color.Black, surfaceContainerLowest = Color.Black,
+    surfaceContainerLow = Color(0xFF0B0B0D), surfaceContainer = Color(0xFF101013),
+    surfaceContainerHigh = Color(0xFF17171B), surfaceContainerHighest = Color(0xFF1F1F24),
+)
+
 private val AppShapes = Shapes(
     extraSmall = RoundedCornerShape(6.dp),
     small = RoundedCornerShape(10.dp),
@@ -76,7 +117,7 @@ fun FichierTheme(settings: Settings, content: @Composable () -> Unit) {
     val colors = if (settings.dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
     } else {
-        if (dark) Dark else Light
-    }
+        if (settings.accent >= 0) accentScheme(settings.accent, dark) else if (dark) Dark else Light
+    }.let { if (dark && settings.pureBlack) it.black() else it }
     MaterialTheme(colorScheme = colors, shapes = AppShapes, content = content)
 }

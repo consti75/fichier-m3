@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="search"
+        android:enabled="true"
+        android:icon="@drawable/ic_w_search"
+        android:shortcutShortLabel="@string/search">
+        <intent
+            android:action="android.intent.action.MAIN"
+            android:targetClass="io.github.consti75.fichierm3.AppActivity"
+            android:targetPackage="io.github.consti75.fichierm3">
+            <extra android:name="action" android:value="search" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="favorites"
+        android:enabled="true"
+        android:icon="@drawable/ic_w_star"
+        android:shortcutShortLabel="@string/favorites">
+        <intent
+            android:action="android.intent.action.MAIN"
+            android:targetClass="io.github.consti75.fichierm3.AppActivity"
+            android:targetPackage="io.github.consti75.fichierm3">
+            <extra android:name="action" android:value="favorites" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="links"
+        android:enabled="true"
+        android:icon="@drawable/ic_w_link"
+        android:shortcutShortLabel="@string/links_title">
+        <intent
+            android:action="android.intent.action.MAIN"
+            android:targetClass="io.github.consti75.fichierm3.AppActivity"
+            android:targetPackage="io.github.consti75.fichierm3">
+            <extra android:name="action" android:value="links" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="transfers"
+        android:enabled="true"
+        android:icon="@drawable/ic_w_transfers"
+        android:shortcutShortLabel="@string/transfers">
+        <intent
+            android:action="android.intent.action.MAIN"
+            android:targetClass="io.github.consti75.fichierm3.AppActivity"
+            android:targetPackage="io.github.consti75.fichierm3">
+            <extra android:name="action" android:value="transfers" />
+        </intent>
+    </shortcut>
+</shortcuts>

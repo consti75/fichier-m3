@@ -7,7 +7,7 @@ in `fastlane/metadata/android/<sprache>/` (F-Droid liest sie von dort). Für jed
 ## Was noch nötig ist
 
 1. **Repo öffentlich machen** (GitHub: Settings → Danger Zone → Change visibility).
-2. **Git-Tag je Version**, z. B. `v1.5.1`. Der Release-Workflow legt ihn an (Actions → Release →
+2. **Git-Tag je Version**, z. B. `v1.9.0`. Der Release-Workflow legt ihn an (Actions → Release →
    „Run workflow“). F-Droid baut genau diesen Stand.
 3. **Antrag bei F-Droid**: `docs/fdroid/io.github.consti75.fichierm3.yml` als
    `metadata/io.github.consti75.fichierm3.yml` in einem Fork von
@@ -28,4 +28,11 @@ F-Droid stattdessen die Signatur der Release-APK:
 
 - Anti-Feature `NonFreeNet`: Die App funktioniert nur mit 1fichier.
 - Keine Google-Dienste, keine Werbung, kein Tracking. Bibliotheken: AndroidX/Compose (Apache 2.0),
-  zxing-android-embedded (Apache 2.0).
+  zxing-android-embedded (Apache 2.0), Haze (Apache 2.0), Media3/ExoPlayer (Apache 2.0),
+  nextlib-media3ext mit FFmpeg (GPLv3).
+- **Fertige Programmteile:** nextlib bringt die FFmpeg-Decoder als fertig übersetzte `.so`-Dateien von
+  Maven Central mit (arm64-v8a, armeabi-v7a). Die Bibliothek ist frei und der Quelltext offen, F-Droid
+  kann trotzdem verlangen, sie selbst zu bauen. Vergleichsfall: *Next Player* (gleicher Entwickler,
+  gleiche Bibliothek) ist bei F-Droid gelistet. Notfalls lässt sich die Abhängigkeit weglassen: Der
+  Player nutzt dann nur die Decoder des Geräts (`player/PlayerHub.kt`).
+- Songtexte von lrclib.net sind standardmäßig aus und werden erst nach Einschalten abgefragt.

@@ -1,0 +1,7 @@
+- Favoriten und Farben für Dateien und Ordner
+- Wischgesten in der Dateiliste, frei wählbar
+- App-Sperre mit Fingerabdruck, Gesicht oder Displaysperre
+- Widget mit Speicher und Schnellzugriffen
+- Akzentfarben, echtes Schwarz, vier App-Symbole
+- Eigene Startseite oder eigener Startordner
+- Menüpunkte ausblenden, Einstellungen durchsuchen

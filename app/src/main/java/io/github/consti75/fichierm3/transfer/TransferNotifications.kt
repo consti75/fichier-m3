@@ -13,7 +13,7 @@ import android.text.format.Formatter
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
-import io.github.consti75.fichierm3.MainActivity
+import io.github.consti75.fichierm3.AppActivity
 import io.github.consti75.fichierm3.R
 
 class TransferNotifications(private val context: Context) {
@@ -114,8 +114,8 @@ class TransferNotifications(private val context: Context) {
     private fun openApp(): PendingIntent = PendingIntent.getActivity(
         context,
         0,
-        Intent(context, MainActivity::class.java)
-            .putExtra(MainActivity.EXTRA_OPEN_TRANSFERS, true)
+        Intent(context, AppActivity::class.java)
+            .putExtra(AppActivity.EXTRA_OPEN_TRANSFERS, true)
             .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )

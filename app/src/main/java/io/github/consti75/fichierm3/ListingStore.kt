@@ -169,10 +169,10 @@ internal fun fileFromJson(o: JSONObject) = RemoteFile(
     contentType = o.optString("t"), hasPassword = o.optBoolean("p"), checksum = o.optString("c"),
 )
 
-private fun RemoteFolder.toJson(): JSONObject = JSONObject()
+internal fun RemoteFolder.toJson(): JSONObject = JSONObject()
     .put("i", id).put("n", name).put("o", owner).put("s", shared).put("p", hasPassword).put("d", created)
 
-private fun folderFromJson(o: JSONObject) = RemoteFolder(
+internal fun folderFromJson(o: JSONObject) = RemoteFolder(
     id = o.optLong("i"), name = o.optString("n"), owner = o.optString("o").takeIf { it.isNotEmpty() },
     shared = o.optBoolean("s"), hasPassword = o.optBoolean("p"), created = o.optString("d"),
 )

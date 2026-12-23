@@ -1,5 +1,27 @@
 package io.github.consti75.fichierm3.ui
 
+import androidx.compose.material.icons.outlined.Apps
+import androidx.compose.material.icons.outlined.Checklist
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.ColorLens
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.Fingerprint
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Swipe
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.text.style.TextOverflow
+import android.provider.DocumentsContract
+import io.github.consti75.fichierm3.AppIcon
+import io.github.consti75.fichierm3.AppLock
+import io.github.consti75.fichierm3.StartPage
+import io.github.consti75.fichierm3.SwipeAction
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.material.icons.outlined.Science
@@ -108,6 +130,19 @@ private const val PAGE_MAIN = 0
 private const val PAGE_OFFERS = 1
 private const val PAGE_BACKUP = 2
 private const val PAGE_CLEANUP = 3
+private const val PAGE_ICON = 4
+private const val PAGE_MENUS = 5
+
+/** Suchtext der Einstellungen; null = keine Suche. */
+val LocalSettingsFilter = compositionLocalOf<String?> { null }
+
+/** Passt die Einstellung zur Suche? Alle Wörter müssen vorkommen. */
+@Composable
+private fun matches(vararg texts: String?): Boolean {
+    val q = LocalSettingsFilter.current ?: return true
+    val all = texts.filterNotNull().joinToString(" ").lowercase()
+    return q.lowercase().split(' ').all { it in all }
+}
 
 @Composable
 fun SettingsScreen(
@@ -123,6 +158,8 @@ fun SettingsScreen(
         PAGE_OFFERS -> OffersScreen(model, snackbar, onBack = { page = PAGE_MAIN })
         PAGE_BACKUP -> BackupScreen(model, snackbar, onBack = { page = PAGE_MAIN })
         PAGE_CLEANUP -> CleanupScreen(model, snackbar, onBack = { page = PAGE_MAIN })
+        PAGE_ICON -> IconScreen(onBack = { page = PAGE_MAIN })
+        PAGE_MENUS -> MenusScreen(model, onBack = { page = PAGE_MAIN })
         else -> SettingsMain(model, snackbar, onOpen = { page = it })
     }
 }
@@ -143,6 +180,9 @@ private fun SettingsMain(model: MainViewModel, snackbar: SnackbarHostState, onOp
     val demo by model.demo.collectAsState()
 
     val screenHaze = rememberGlassHaze()
+    var filter by rememberSaveable { mutableStateOf<String?>(null) }
+    var swipe by remember { mutableStateOf<Boolean?>(null) }
+    BackHandler(enabled = filter != null) { filter = null }
 
     LaunchedEffect(Unit) { model.loadAccount() }
 
@@ -151,7 +191,32 @@ private fun SettingsMain(model: MainViewModel, snackbar: SnackbarHostState, onOp
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
-                title = { Text(tr(R.string.settings)) },
+                title = {
+                    val q = filter
+                    if (q == null) Text(tr(R.string.settings))
+                    else {
+                        val focus = remember { FocusRequester() }
+                        LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+                        TextField(
+                            value = q,
+                            onValueChange = { filter = it },
+                            placeholder = { Text(tr(R.string.settings_search), maxLines = 1) },
+                            singleLine = true,
+                            colors = TextFieldDefaults.colors(
+                                focusedContainerColor = Color.Transparent,
+                                unfocusedContainerColor = Color.Transparent,
+                                focusedIndicatorColor = Color.Transparent,
+                                unfocusedIndicatorColor = Color.Transparent,
+                            ),
+                            modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                        )
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { filter = if (filter == null) "" else null }) {
+                        if (filter == null) Icon(Icons.Outlined.Search, tr(R.string.settings_search)) else Icon(Icons.Outlined.Close, tr(R.string.search_close))
+                    }
+                },
                 colors = glassTopBarColors(),
                 modifier = Modifier.glassTopBar(screenHaze),
             )
@@ -163,6 +228,7 @@ private fun SettingsMain(model: MainViewModel, snackbar: SnackbarHostState, onOp
     ) { padding ->
         val topPad = padding.calculateTopPadding()
         val bottomPad = padding.calculateBottomPadding()
+        CompositionLocalProvider(LocalSettingsFilter provides filter?.trim()?.ifEmpty { null }) {
         Box(Modifier.fillMaxSize().glassSource(screenHaze), contentAlignment = Alignment.TopCenter) {
             Column(
                 Modifier
@@ -172,9 +238,10 @@ private fun SettingsMain(model: MainViewModel, snackbar: SnackbarHostState, onOp
                     .padding(top = topPad + 4.dp, bottom = bottomPad + 24.dp),
             ) {
                 val account = model.account
-                AccountCard(account, model.accountError, onRefresh = { model.loadAccount(force = true) })
+                val all = LocalSettingsFilter.current == null
+                if (all) AccountCard(account, model.accountError, onRefresh = { model.loadAccount(force = true) })
 
-                if (settings.accountWarnings && account != null && !demo) {
+                if (all && settings.accountWarnings && account != null && !demo) {
                     AccountWatch.warnings(account).forEach { InfoCard(Icons.Outlined.WarningAmber, it) }
                 }
 
@@ -236,7 +303,7 @@ private fun SettingsMain(model: MainViewModel, snackbar: SnackbarHostState, onOp
                         ) { language = true }
                         GlassDivider()
                     }
-                    ListItem(
+                    if (matches(tr(R.string.theme), tr(R.string.appearance), tr(R.string.theme_dark), tr(R.string.theme_light))) ListItem(
                         leadingContent = { Icon(Icons.Outlined.Palette, null) },
                         headlineContent = { Text(tr(R.string.theme)) },
                         supportingContent = {
@@ -264,6 +331,72 @@ private fun SettingsMain(model: MainViewModel, snackbar: SnackbarHostState, onOp
                             tr(R.string.dynamic_color_sub),
                             settings.dynamicColor,
                         ) { v -> model.settings.update { it.copy(dynamicColor = v) } }
+                    }
+                    GlassDivider()
+                    if (matches(tr(R.string.accent), tr(R.string.accent_sub))) ListItem(
+                        leadingContent = { Icon(Icons.Outlined.ColorLens, null) },
+                        headlineContent = { Text(tr(R.string.accent)) },
+                        supportingContent = {
+                            Column {
+                                Text(tr(R.string.accent_sub))
+                                AccentPicker(if (settings.dynamicColor && Build.VERSION.SDK_INT >= 31) -2 else settings.accent, GlassBarDefaults.isDark()) { hue ->
+                                    model.settings.update { it.copy(accent = hue, dynamicColor = false) }
+                                }
+                            }
+                        },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    )
+                    GlassDivider()
+                    SwitchSetting(Icons.Outlined.DarkMode, tr(R.string.pure_black), tr(R.string.pure_black_sub), settings.pureBlack) { v ->
+                        model.settings.update { it.copy(pureBlack = v) }
+                    }
+                    GlassDivider()
+                    ClickSetting(Icons.Outlined.Apps, tr(R.string.app_icon), tr(AppIcon.current(context).label)) { onOpen(PAGE_ICON) }
+                }
+
+                Section(tr(R.string.usage))
+                GlassGroup {
+                    if (matches(tr(R.string.start_page), tr(R.string.favorites))) ListItem(
+                        leadingContent = { Icon(Icons.Outlined.Home, null) },
+                        headlineContent = { Text(tr(R.string.start_page)) },
+                        supportingContent = {
+                            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                                listOf(
+                                    StartPage.FILES to tr(R.string.files),
+                                    StartPage.FAVORITES to tr(R.string.favorites),
+                                    StartPage.TRANSFERS to tr(R.string.transfers),
+                                ).forEachIndexed { i, (p, label) ->
+                                    SegmentedButton(
+                                        selected = settings.startPage == p,
+                                        onClick = { model.settings.update { it.copy(startPage = p) } },
+                                        shape = SegmentedButtonDefaults.itemShape(i, 3),
+                                        icon = {},
+                                    ) { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                                }
+                            }
+                        },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    )
+                    GlassDivider()
+                    ClickSetting(
+                        Icons.Outlined.Folder, tr(R.string.start_folder),
+                        model.startFolder?.let { tr(R.string.start_folder_is, it.name) } ?: tr(R.string.start_folder_sub),
+                    ) { if (model.startFolder != null) model.setStartFolder(null) }
+                    GlassDivider()
+                    ClickSetting(Icons.Outlined.Swipe, tr(R.string.swipe_right), tr(settings.swipeRight.label)) { swipe = true }
+                    GlassDivider()
+                    ClickSetting(Icons.Outlined.Swipe, tr(R.string.swipe_left), tr(settings.swipeLeft.label)) { swipe = false }
+                    GlassDivider()
+                    ClickSetting(Icons.Outlined.Checklist, tr(R.string.menus), tr(R.string.menus_sub)) { onOpen(PAGE_MENUS) }
+                    GlassDivider()
+                    SwitchSetting(Icons.Outlined.Fingerprint, tr(R.string.app_lock), tr(R.string.app_lock_sub), settings.appLock) { v ->
+                        if (v && !AppLock.available(context)) scope.launch { snackbar.showSnackbar(tr(R.string.app_lock_none)) }
+                        else {
+                            AppLock.enabledNow()
+                            model.settings.update { it.copy(appLock = v) }
+                            // Eintrag im Dateiauswahl-Dialog anderer Apps ein- bzw. ausblenden
+                            context.contentResolver.notifyChange(DocumentsContract.buildRootsUri(context.packageName + ".documents"), null)
+                        }
                     }
                 }
 
@@ -349,8 +482,33 @@ private fun SettingsMain(model: MainViewModel, snackbar: SnackbarHostState, onOp
                 }
             }
         }
+        }
     }
 
+    swipe?.let { right ->
+        AlertDialog(
+            onDismissRequest = { swipe = null },
+            title = { Text(tr(if (right) R.string.swipe_right else R.string.swipe_left)) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    SwipeAction.entries.forEach { a ->
+                        val on = a == if (right) settings.swipeRight else settings.swipeLeft
+                        Row(
+                            Modifier.fillMaxWidth().selectable(on, role = Role.RadioButton) {
+                                model.settings.update { if (right) it.copy(swipeRight = a) else it.copy(swipeLeft = a) }
+                                swipe = null
+                            }.padding(vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(on, onClick = null)
+                            Text(tr(a.label), Modifier.padding(start = 12.dp))
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { swipe = null }) { Text(tr(R.string.close)) } },
+        )
+    }
     stopSync?.let { s ->
         ConfirmDialog(
             title = tr(R.string.sync_stop),
@@ -506,6 +664,7 @@ fun offerName(offer: Int) = when (offer) {
 
 @Composable
 fun Section(title: String) {
+    if (LocalSettingsFilter.current != null) return
     Text(
         title,
         style = MaterialTheme.typography.titleSmall,
@@ -516,6 +675,7 @@ fun Section(title: String) {
 
 @Composable
 private fun SliderSetting(icon: ImageVector, title: String, value: Int, onChange: (Int) -> Unit) {
+    if (!matches(title)) return
     ListItem(
         leadingContent = { Icon(icon, null) },
         headlineContent = { Text(title) },
@@ -541,6 +701,7 @@ fun SwitchSetting(
     enabled: Boolean = true,
     onChange: (Boolean) -> Unit,
 ) {
+    if (!matches(title, subtitle)) return
     ListItem(
         modifier = Modifier.clickable(enabled = enabled) { onChange(!checked) },
         leadingContent = { Icon(icon, null) },
@@ -553,6 +714,7 @@ fun SwitchSetting(
 
 @Composable
 fun ClickSetting(icon: ImageVector, title: String, subtitle: String?, destructive: Boolean = false, onClick: () -> Unit) {
+    if (!matches(title, subtitle)) return
     val color = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
     ListItem(
         modifier = Modifier.clickable(onClick = onClick),

@@ -42,6 +42,7 @@ class FichierDocumentsProvider : DocumentsProvider() {
     override fun queryRoots(projection: Array<out String>?): Cursor {
         val c = MatrixCursor(projection ?: ROOT_COLUMNS)
         if (api() == null) return c // abgemeldet: kein Eintrag
+        if (AppLock.active(ctx)) return c // App-Sperre: Dateien auch hier nicht ohne Entsperren zeigen
         c.newRow().apply {
             add(Root.COLUMN_ROOT_ID, ROOT_ID)
             add(Root.COLUMN_DOCUMENT_ID, folderId(0, null))

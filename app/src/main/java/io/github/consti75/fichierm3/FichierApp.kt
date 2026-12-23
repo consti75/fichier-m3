@@ -10,6 +10,7 @@ class FichierApp : Application() {
     override fun onCreate() {
         super.onCreate()
         L.ctx = this
+        registerActivityLifecycleCallbacks(AppLock.callbacks)
         TransferNotifications.createChannels(this)
         TransferManager.get(this).tidyUp()
         // Automatisches Sichern: Job (falls eingeschaltet) sicherstellen, z. B. nach einem Update der App.

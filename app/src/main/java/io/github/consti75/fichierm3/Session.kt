@@ -74,6 +74,9 @@ class Session private constructor(private val context: Context) {
         StatsHistory.get(context).clear()
         ImageCache.get(context).clear()
         PlayerHub.get(context).forget()
+        Marks.get(context).clear()
+        AppSettings.get(context).update { it.copy(startFolder = "") }
+        StorageWidget.update(context, null)
         AccountWatch.schedule(context)
         _api.value = null
         FichierDocumentsProvider.notifyRootsChanged(context)

@@ -1,7 +1,7 @@
-- Open 1fichier links
-- Restrict access to a file
+- Open 1fichier links: check, download or copy them to your account
+- Restrict access to files (countries, accounts, IP, premium)
 - Virus scan by 1fichier
-- Verified downloads
-- Automatic download
-- Statistics with history since the last check and most popular files
-- Notices when premium is about to expire or storage is almost full
+- Downloads are compared with the checksum
+- Automatically download new files in chosen folders
+- Statistics with history and most popular files
+- Notices when premium expires or storage is almost full

@@ -1,7 +1,7 @@
-- 1fichier-Links öffnen
-- Zugriff beschränken
+- 1fichier-Links öffnen: prüfen, laden oder ins eigene Konto kopieren
+- Zugriff auf Dateien beschränken (Länder, Konten, IP, Premium)
 - Virenprüfung durch 1fichier
-- Geprüfte Downloads
-- Automatisch herunterladen
-- Statistik mit Verlauf seit der letzten Abfrage und beliebtesten Dateien
-- Hinweise
+- Downloads werden mit der Prüfsumme verglichen
+- Neue Dateien in gewählten Ordnern automatisch laden
+- Statistik mit Verlauf und beliebtesten Dateien
+- Hinweise, wenn Premium abläuft oder der Speicher voll wird

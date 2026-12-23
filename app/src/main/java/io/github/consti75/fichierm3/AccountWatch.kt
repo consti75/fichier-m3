@@ -69,6 +69,7 @@ class AccountWatchWorker(context: Context, params: WorkerParameters) : Coroutine
         val api = session.api.value ?: return Result.success()
         if (session.demo.value) return Result.success()
         val info = runCatching { api.accountInfo() }.getOrNull() ?: return Result.success() // morgen wieder
+        StorageWidget.update(applicationContext, info)
         val warnings = AccountWatch.warnings(info)
         if (warnings.isNotEmpty() && AccountWatch.shouldNotify(applicationContext, info)) {
             TransferNotifications(applicationContext).account(warnings.joinToString("\n"))

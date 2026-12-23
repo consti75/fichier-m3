@@ -32,6 +32,8 @@ import androidx.compose.material.icons.outlined.Shuffle
 import androidx.compose.material.icons.outlined.AddLink
 import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.FilterChip
@@ -166,6 +168,10 @@ import dev.chrisbanes.haze.HazeState
 import io.github.consti75.fichierm3.Entry
 import io.github.consti75.fichierm3.FileInfo
 import io.github.consti75.fichierm3.MainViewModel
+import io.github.consti75.fichierm3.Mark
+import io.github.consti75.fichierm3.Marks
+import io.github.consti75.fichierm3.MenuAction
+import io.github.consti75.fichierm3.SwipeAction
 import io.github.consti75.fichierm3.R
 import io.github.consti75.fichierm3.RemoteFile
 import io.github.consti75.fichierm3.stats.StatsFile
@@ -215,7 +221,19 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
         if (model.homeTick > 0) searching = false
     }
 
-    BackHandler(enabled = selecting || searching || state.path.size > 1) {
+    LaunchedEffect(model.searchWanted) {
+        if (model.searchWanted) {
+            model.searchWanted = false
+            searching = true
+            model.showMarked(false)
+            model.setEverywhere(true)
+        }
+    }
+    val marks by model.marks.state.collectAsState()
+    var markColor by rememberSaveable { mutableStateOf(0) }
+    val marked = state.marked
+
+    BackHandler(enabled = selecting || searching || marked || state.path.size > 1) {
         when {
             selecting -> model.clearSelection()
             searching -> { searching = false; model.closeSearch() }
@@ -257,10 +275,13 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
     val listing = state.listing
     val indexState by model.index.state.collectAsState()
     val everywhere = searching && state.everywhere
-    val entries: List<Entry> = remember(listing, if (everywhere) indexState.files else null, everywhere, settings.sort, settings.sortDescending, state.query) {
+    val entries: List<Entry> = remember(listing, if (everywhere) indexState.files else null, everywhere, if (marked) marks else null, markColor, settings.sort, settings.sortDescending, state.query) {
         val q = state.query.trim().lowercase()
-        if (everywhere && q.isEmpty() || !everywhere && listing == null) return@remember emptyList()
-        val folders = if (everywhere) emptyList() else listing!!.folders.filter { q.isEmpty() || q in it.name.lowercase() }
+        if (everywhere && q.isEmpty() || !everywhere && !marked && listing == null) return@remember emptyList()
+        val shown = if (marked) marks.values.filter { if (markColor == 0) it.favorite else it.color == markColor }.map { it.entry } else emptyList()
+        val allFolders = if (marked) shown.filterIsInstance<Entry.Folder>().map { it.folder } else listing?.folders.orEmpty()
+        val allFiles = if (marked) shown.filterIsInstance<Entry.File>().map { it.file } else listing?.files.orEmpty()
+        val folders = if (everywhere) emptyList() else allFolders.filter { q.isEmpty() || q in it.name.lowercase() }
             .let { list ->
                 val sorted = when (settings.sort) {
                     SortOrder.DATE -> list.sortedBy { it.created }
@@ -268,7 +289,7 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
                 }
                 if (settings.sortDescending && settings.sort in setOf(SortOrder.NAME, SortOrder.DATE)) sorted.reversed() else sorted
             }
-        val files = (if (everywhere) indexState.files.orEmpty() else listing!!.files).filter { q.isEmpty() || q in it.name.lowercase() }
+        val files = (if (everywhere) indexState.files.orEmpty() else allFiles).filter { q.isEmpty() || q in it.name.lowercase() }
             .let { list ->
                 val sorted = when (settings.sort) {
                     SortOrder.NAME -> list.sortedNaturally { it.name }
@@ -280,6 +301,8 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
             }
         folders.map { Entry.Folder(it) } + files.map { Entry.File(it) }
     }
+
+    fun readOnly(e: Entry) = (e as? Entry.Folder)?.folder?.owner != null || if (marked) marks[e.key]?.owner != null else state.inForeignShare
 
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
@@ -293,7 +316,7 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
                     SelectionBar(
                         count = state.selection.size,
                         allowCopy = model.selectedEntries().all { it is Entry.File },
-                        readOnly = state.inForeignShare,
+                        readOnly = model.selectedEntries().any(::readOnly),
                         onClose = model::clearSelection,
                         onSelectAll = { model.selectAll(entries) },
                         onDownload = { model.download(model.selectedEntries()) },
@@ -312,7 +335,7 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
                                 IconButton(onClick = { searching = false; model.closeSearch() }) {
                                     Icon(Icons.AutoMirrored.Outlined.ArrowBack, tr(R.string.search_close))
                                 }
-                            } else if (state.path.size > 1) {
+                            } else if (marked || state.path.size > 1) {
                                 IconButton(onClick = { model.back() }) {
                                     Icon(Icons.AutoMirrored.Outlined.ArrowBack, tr(R.string.back))
                                 }
@@ -338,13 +361,15 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
                             } else {
                                 Column {
                                     Text(
-                                        state.current.name.ifEmpty { tr(R.string.my_files) },
+                                        if (marked) tr(R.string.favorites) else state.current.name.ifEmpty { tr(R.string.my_files) },
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )
-                                    if (listing != null) {
+                                    if (listing != null || marked) {
+                                        val folders = if (marked) entries.count { it is Entry.Folder } else listing!!.folders.size
+                                        val files = if (marked) entries.size - folders else listing!!.files.size
                                         Text(
-                                            tr(R.string.folder_counts, listing.folders.size, listing.files.size),
+                                            tr(R.string.folder_counts, folders, files),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
@@ -358,6 +383,9 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
                                     IconButton(onClick = { model.setQuery("") }) { Icon(Icons.Outlined.Close, tr(R.string.clear)) }
                                 }
                             } else {
+                                IconButton(onClick = { model.showMarked(!marked) }) {
+                                    Icon(if (marked) Icons.Filled.Star else Icons.Outlined.StarOutline, tr(R.string.favorites))
+                                }
                                 IconButton(onClick = { searching = true }) { Icon(Icons.Outlined.Search, tr(R.string.search)) }
                                 SortMenu(
                                     sort = settings.sort,
@@ -375,15 +403,16 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
                         },
                     )
                 }
-                if (state.path.size > 1 && !searching) Breadcrumbs(state.path.map { it.name }, onClick = model::goTo)
-                if (searching) SearchScope(everywhere, indexState, onChange = model::setEverywhere, onRefresh = { model.refreshIndex(force = true) })
+                if (state.path.size > 1 && !searching && !marked) Breadcrumbs(state.path.map { it.name }, onClick = model::goTo)
+                if (marked) MarkFilter(marks.values.mapTo(HashSet()) { it.color }, markColor) { markColor = it }
+                if (searching && !marked) SearchScope(everywhere, indexState, onChange = model::setEverywhere, onRefresh = { model.refreshIndex(force = true) })
                 if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 model.task?.let { TaskBar(it, onCancel = model::cancelTask) }
             }
         },
         floatingActionButton = {
             AnimatedVisibility(
-                visible = !selecting && !state.inForeignShare && model.pendingShare.isEmpty(),
+                visible = !selecting && !marked && !state.inForeignShare && model.pendingShare.isEmpty(),
                 enter = fadeIn(),
                 exit = fadeOut(),
             ) {
@@ -444,6 +473,20 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
                     is Entry.File -> BrowserDialog.FileActions(e.file)
                 }
             }
+            val onSwipe: (Entry, SwipeAction) -> Unit = { e, a ->
+                when (a) {
+                    SwipeAction.NONE -> Unit
+                    SwipeAction.FAVORITE -> model.toggleFavorite(e)
+                    SwipeAction.DOWNLOAD -> model.download(listOf(e))
+                    SwipeAction.SELECT -> model.toggle(e)
+                    SwipeAction.DELETE -> if (!readOnly(e)) dialog = BrowserDialog.Delete(listOf(e))
+                    SwipeAction.SHARE -> when (e) {
+                        is Entry.File -> shareText(context, e.file.name, e.file.url)
+                        // Einen Ordner nie nebenbei öffentlich machen: erst die Einstellungen zeigen.
+                        is Entry.Folder -> if (!readOnly(e)) dialog = BrowserDialog.ShareFolder(e.folder)
+                    }
+                }
+            }
             val header: @Composable () -> Unit = header@{
                 if (everywhere) {
                     indexState.error?.let { ErrorCard(it, onRetry = { model.refreshIndex(force = true) }) }
@@ -453,6 +496,10 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
                     return@header
                 }
                 state.error?.let { ErrorCard(it, onRetry = model::refresh) }
+                if (marked) {
+                    if (entries.isEmpty()) EmptyState(tr(if (state.query.isBlank()) R.string.favorites_empty else R.string.nothing_found))
+                    return@header
+                }
                 if (state.inForeignShare) {
                     InfoCard(Icons.Outlined.FolderShared, tr(R.string.foreign_share_info, state.current.owner ?: ""))
                 }
@@ -471,7 +518,7 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
                 ) {
                     item(span = { GridItemSpan(maxLineSpan) }) { Column { header() } }
                     items(entries, key = { it.key }, contentType = { if (it is Entry.Folder) 0 else 1 }) { e ->
-                        GridTile(e, e.key in state.selection, selecting, { onClick(e) }, { onLongClick(e) }, { onMore(e) })
+                        GridTile(e, marks[e.key], e.key in state.selection, selecting, { onClick(e) }, { onLongClick(e) }, { onMore(e) })
                     }
                 }
             } else {
@@ -481,14 +528,21 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
                 ) {
                     item { header() }
                     items(entries, key = { it.key }, contentType = { if (it is Entry.Folder) 0 else 1 }) { e ->
+                        SwipeRow(
+                            right = if (selecting) SwipeAction.NONE else settings.swipeRight,
+                            left = if (selecting) SwipeAction.NONE else settings.swipeLeft,
+                            onAction = { onSwipe(e, it) },
+                        ) {
                         EntryRow(
                             entry = e,
+                            mark = marks[e.key],
                             selected = e.key in state.selection,
                             selecting = selecting,
                             onClick = { onClick(e) },
                             onLongClick = { onLongClick(e) },
                             onMore = { onMore(e) },
                         )
+                        }
                     }
                 }
             }
@@ -556,10 +610,14 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
         )
         is BrowserDialog.FileActions -> FileSheet(
             file = d.file,
-            readOnly = state.inForeignShare,
+            readOnly = readOnly(Entry.File(d.file)),
+            hidden = settings.hiddenActions,
+            mark = marks["f:${d.file.url}"],
+            onFavorite = { model.toggleFavorite(Entry.File(d.file)) },
+            onColor = { model.setColor(Entry.File(d.file), it) },
             onDismiss = { dialog = null },
             onDownload = { dialog = null; model.downloadFiles(listOf(d.file)) },
-            onShowFolder = if (everywhere) ({ dialog = null; model.openFolderOf(d.file) { searching = false } }) else null,
+            onShowFolder = if (everywhere || marked) ({ dialog = null; model.openFolderOf(d.file) { searching = false } }) else null,
             onJd = { dialog = null; sendToJDownloader(context, listOf(d.file.url)) },
             onStats = { dialog = null; model.statsFile(d.file) { dialog = BrowserDialog.Stats(d.file.name, listOf(it)) } },
             onOpenHere = { dialog = null; model.openHere(d.file, entries.mapNotNull { (it as? Entry.File)?.file }) },
@@ -579,7 +637,14 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
         )
         is BrowserDialog.FolderActions -> FolderSheet(
             folder = d.folder,
-            readOnly = state.inForeignShare || d.folder.owner != null,
+            readOnly = readOnly(Entry.Folder(d.folder)),
+            canRename = !marked,
+            hidden = settings.hiddenActions,
+            mark = marks["d:${d.folder.id}"],
+            onFavorite = { model.toggleFavorite(Entry.Folder(d.folder)) },
+            onColor = { model.setColor(Entry.Folder(d.folder), it) },
+            isStart = model.startFolder?.id == d.folder.id,
+            onStart = { dialog = null; model.setStartFolder(if (model.startFolder?.id == d.folder.id) null else d.folder) },
             onDismiss = { dialog = null },
             onOpen = { dialog = null; model.open(d.folder) },
             onPlay = { shuffle -> dialog = null; model.playFolder(d.folder, shuffle) },
@@ -642,6 +707,59 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
 }
 
 // ---------- Bausteine ----------
+
+/** Auswahl in den Favoriten: Sterne oder eine der benutzten Farben. */
+@Composable
+private fun MarkFilter(used: Set<Int>, current: Int, onChange: (Int) -> Unit) {
+    // Letzten Eintrag einer Farbe entfernt: zurück zu den Sternen.
+    LaunchedEffect(used, current) { if (current != 0 && current !in used) onChange(0) }
+    Row(
+        Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        FilterChip(selected = current == 0, onClick = { onChange(0) }, label = { Icon(Icons.Filled.Star, tr(R.string.favorites), Modifier.size(18.dp)) })
+        Marks.COLORS.forEachIndexed { i, c ->
+            if (i + 1 in used) {
+                FilterChip(
+                    selected = current == i + 1, onClick = { onChange(i + 1) },
+                    label = { Box(Modifier.size(18.dp).background(Color(c), CircleShape)) },
+                )
+            }
+        }
+    }
+}
+
+/** Stern und Farben oben in jedem Menü. */
+@Composable
+private fun MarkRow(mark: Mark?, onFavorite: () -> Unit, onColor: (Int) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        val fav = mark?.favorite == true
+        IconButton(onClick = onFavorite) {
+            Icon(
+                if (fav) Icons.Filled.Star else Icons.Outlined.StarOutline, tr(R.string.favorite),
+                tint = if (fav) STAR else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Marks.COLORS.forEachIndexed { i, c ->
+            val on = mark?.color == i + 1
+            IconButton(onClick = { onColor(i + 1) }, Modifier.weight(1f)) {
+                Box(Modifier.size(if (on) 30.dp else 22.dp).background(Color(c), CircleShape), contentAlignment = Alignment.Center) {
+                    if (on) Icon(Icons.Outlined.CheckCircle, tr(R.string.mark_color, i + 1), Modifier.size(20.dp), tint = Color.White)
+                }
+            }
+        }
+    }
+}
+
+/** Kleiner Stern und Farbpunkt vor den Angaben einer Zeile. */
+@Composable
+private fun MarkDots(mark: Mark?) {
+    if (mark == null) return
+    if (mark.favorite) Icon(Icons.Filled.Star, tr(R.string.favorite), Modifier.size(16.dp).padding(end = 2.dp), tint = STAR)
+    if (mark.color in 1..Marks.COLORS.size) Box(Modifier.padding(end = 5.dp).size(10.dp).background(Color(Marks.COLORS[mark.color - 1]), CircleShape))
+}
+
+private val STAR = Color(0xFFF2B01E)
 
 /** Umschalter „Dieser Ordner / Ganzes Konto“ unter dem Suchfeld. */
 @Composable
@@ -776,6 +894,7 @@ private fun Breadcrumbs(names: List<String>, onClick: (Int) -> Unit) {
 @Composable
 private fun EntryRow(
     entry: Entry,
+    mark: Mark?,
     selected: Boolean,
     selecting: Boolean,
     onClick: () -> Unit,
@@ -806,6 +925,7 @@ private fun EntryRow(
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val locked = (entry as? Entry.File)?.file?.hasPassword == true || (entry as? Entry.Folder)?.folder?.hasPassword == true
+                MarkDots(mark)
                 if (locked) Icon(Icons.Outlined.Lock, tr(R.string.password), Modifier.size(14.dp).padding(end = 2.dp))
                 Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
@@ -845,7 +965,7 @@ internal fun EntryIcon(entry: Entry, selected: Boolean, big: Boolean = false) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun GridTile(entry: Entry, selected: Boolean, selecting: Boolean, onClick: () -> Unit, onLongClick: () -> Unit, onMore: () -> Unit) {
+private fun GridTile(entry: Entry, mark: Mark?, selected: Boolean, selecting: Boolean, onClick: () -> Unit, onLongClick: () -> Unit, onMore: () -> Unit) {
     val context = LocalContext.current
     Card(
         colors = CardDefaults.cardColors(containerColor = Color.Transparent),
@@ -858,6 +978,7 @@ private fun GridTile(entry: Entry, selected: Boolean, selecting: Boolean, onClic
         Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.fillMaxWidth().aspectRatio(1.6f), contentAlignment = Alignment.Center) {
                 EntryIcon(entry, selected, big = true)
+                Row(Modifier.align(Alignment.TopStart), verticalAlignment = Alignment.CenterVertically) { MarkDots(mark) }
                 if (!selecting) {
                     IconButton(onClick = onMore, modifier = Modifier.align(Alignment.TopEnd)) { Icon(Icons.Outlined.MoreVert, tr(R.string.more)) }
                 }
@@ -993,6 +1114,10 @@ private fun NewSheet(onDismiss: () -> Unit, onUpload: () -> Unit, onFolder: () -
 private fun FileSheet(
     file: RemoteFile,
     readOnly: Boolean,
+    hidden: Set<String>,
+    mark: Mark?,
+    onFavorite: () -> Unit,
+    onColor: (Int) -> Unit,
     onDismiss: () -> Unit,
     onDownload: () -> Unit,
     onShowFolder: (() -> Unit)?,
@@ -1014,6 +1139,7 @@ private fun FileSheet(
     onDescription: () -> Unit,
 ) {
     val context = LocalContext.current
+    fun show(a: MenuAction) = a.id(folder = false) !in hidden
     AppSheet(onDismiss) {
             ListItem(
                 leadingContent = { EntryIcon(Entry.File(file), false) },
@@ -1021,35 +1147,36 @@ private fun FileSheet(
                 supportingContent = { Text("${context.size(file.size)} · ${shortDate(file.date)}") },
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
             )
+            MarkRow(mark, onFavorite, onColor)
             HorizontalDivider(Modifier.padding(vertical = 4.dp))
             when {
                 file.isVideo || file.isAudio -> SheetAction(Icons.Outlined.PlayCircle, tr(R.string.play), null, onOpenHere)
                 file.isImage -> SheetAction(Icons.Outlined.Image, tr(R.string.image_view), null, onOpenHere)
             }
-            if (file.isAudio) SheetAction(Icons.AutoMirrored.Outlined.QueueMusic, tr(R.string.player_enqueue), null, onEnqueue)
-            SheetAction(Icons.Outlined.CloudDownload, tr(R.string.download), tr(R.string.download_sub), onDownload)
+            if (show(MenuAction.ENQUEUE) && file.isAudio) SheetAction(Icons.AutoMirrored.Outlined.QueueMusic, tr(R.string.player_enqueue), null, onEnqueue)
+            if (show(MenuAction.DOWNLOAD)) SheetAction(Icons.Outlined.CloudDownload, tr(R.string.download), tr(R.string.download_sub), onDownload)
             if (onShowFolder != null) SheetAction(Icons.Outlined.Folder, tr(R.string.show_folder), null, onShowFolder)
-            SheetAction(Icons.AutoMirrored.Outlined.Send, tr(R.string.send_to_jd), tr(R.string.send_to_jd_sub), onJd)
+            if (show(MenuAction.JD)) SheetAction(Icons.AutoMirrored.Outlined.Send, tr(R.string.send_to_jd), tr(R.string.send_to_jd_sub), onJd)
             if (file.isVideo || file.isAudio) {
-                SheetAction(Icons.AutoMirrored.Outlined.OpenInNew, tr(R.string.play_external), tr(R.string.play_sub), onPlay)
+                if (show(MenuAction.EXTERNAL)) SheetAction(Icons.AutoMirrored.Outlined.OpenInNew, tr(R.string.play_external), tr(R.string.play_sub), onPlay)
             }
-            SheetAction(Icons.Outlined.Share, tr(R.string.share_link), null, onShare)
-            SheetAction(Icons.Outlined.Link, tr(R.string.copy_link), null, onCopyLink)
-            SheetAction(Icons.Outlined.Info, tr(R.string.details), null, onDetails)
-            SheetAction(Icons.Outlined.QueryStats, tr(R.string.download_stats), tr(R.string.download_stats_sub), onStats)
+            if (show(MenuAction.SHARE)) SheetAction(Icons.Outlined.Share, tr(R.string.share_link), null, onShare)
+            if (show(MenuAction.COPY_LINK)) SheetAction(Icons.Outlined.Link, tr(R.string.copy_link), null, onCopyLink)
+            if (show(MenuAction.DETAILS)) SheetAction(Icons.Outlined.Info, tr(R.string.details), null, onDetails)
+            if (show(MenuAction.STATS)) SheetAction(Icons.Outlined.QueryStats, tr(R.string.download_stats), tr(R.string.download_stats_sub), onStats)
             if (!readOnly) {
-                SheetAction(Icons.Outlined.DriveFileRenameOutline, tr(R.string.rename), null, onRename)
-                SheetAction(Icons.AutoMirrored.Outlined.DriveFileMove, tr(R.string.move), null, onMove)
-                SheetAction(Icons.Outlined.ContentCopy, tr(R.string.copy), null, onCopy)
-                SheetAction(
+                if (show(MenuAction.RENAME)) SheetAction(Icons.Outlined.DriveFileRenameOutline, tr(R.string.rename), null, onRename)
+                if (show(MenuAction.MOVE)) SheetAction(Icons.AutoMirrored.Outlined.DriveFileMove, tr(R.string.move), null, onMove)
+                if (show(MenuAction.COPY)) SheetAction(Icons.Outlined.ContentCopy, tr(R.string.copy), null, onCopy)
+                if (show(MenuAction.PASSWORD)) SheetAction(
                     Icons.Outlined.Lock,
                     if (file.hasPassword) tr(R.string.password_change) else tr(R.string.password_set),
                     tr(R.string.password_sub),
                     onPassword,
                 )
-                SheetAction(Icons.Outlined.Shield, tr(R.string.access), tr(R.string.access_sub), onAccess)
-                if (file.size < SCAN_LIMIT) SheetAction(Icons.Outlined.BugReport, tr(R.string.scan), tr(R.string.scan_sub), onScan)
-                SheetAction(Icons.Outlined.EditNote, tr(R.string.description_edit), tr(R.string.description_sub), onDescription)
+                if (show(MenuAction.ACCESS)) SheetAction(Icons.Outlined.Shield, tr(R.string.access), tr(R.string.access_sub), onAccess)
+                if (show(MenuAction.SCAN) && file.size < SCAN_LIMIT) SheetAction(Icons.Outlined.BugReport, tr(R.string.scan), tr(R.string.scan_sub), onScan)
+                if (show(MenuAction.DESCRIPTION)) SheetAction(Icons.Outlined.EditNote, tr(R.string.description_edit), tr(R.string.description_sub), onDescription)
                 SheetAction(Icons.Outlined.Delete, tr(R.string.delete), null, onDelete, destructive = true)
             }
     }
@@ -1060,6 +1187,13 @@ private fun FileSheet(
 private fun FolderSheet(
     folder: RemoteFolder,
     readOnly: Boolean,
+    canRename: Boolean,
+    hidden: Set<String>,
+    mark: Mark?,
+    onFavorite: () -> Unit,
+    onColor: (Int) -> Unit,
+    isStart: Boolean,
+    onStart: () -> Unit,
     onDismiss: () -> Unit,
     onOpen: () -> Unit,
     onPlay: (shuffle: Boolean) -> Unit,
@@ -1074,6 +1208,7 @@ private fun FolderSheet(
     onMove: () -> Unit,
     onDelete: () -> Unit,
 ) {
+    fun show(a: MenuAction) = a.id(folder = true) !in hidden
     AppSheet(onDismiss) {
             ListItem(
                 leadingContent = { EntryIcon(Entry.Folder(folder), false) },
@@ -1081,19 +1216,21 @@ private fun FolderSheet(
                 supportingContent = { folder.owner?.let { Text(tr(R.string.shared_by, it)) } },
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
             )
+            MarkRow(mark, onFavorite, onColor)
             HorizontalDivider(Modifier.padding(vertical = 4.dp))
             SheetAction(Icons.Outlined.Folder, tr(R.string.open), null, onOpen)
-            SheetAction(Icons.Outlined.PlayCircle, tr(R.string.play_folder), tr(R.string.play_folder_sub), { onPlay(false) })
-            SheetAction(Icons.Outlined.Shuffle, tr(R.string.play_folder_shuffle), null, { onPlay(true) })
-            SheetAction(Icons.Outlined.CloudDownload, tr(R.string.download), tr(R.string.download_folder_sub), onDownload)
-            SheetAction(Icons.Outlined.Sync, tr(if (synced) R.string.sync_stop else R.string.sync), tr(if (synced) R.string.sync_stop_sub else R.string.sync_sub), onSync)
-            SheetAction(Icons.AutoMirrored.Outlined.Send, tr(R.string.send_to_jd), tr(R.string.send_to_jd_folder_sub), onJd)
-            SheetAction(Icons.Outlined.QueryStats, tr(R.string.download_stats), tr(R.string.download_stats_sub), onStats)
+            if (show(MenuAction.PLAY)) SheetAction(Icons.Outlined.PlayCircle, tr(R.string.play_folder), tr(R.string.play_folder_sub), { onPlay(false) })
+            if (show(MenuAction.SHUFFLE)) SheetAction(Icons.Outlined.Shuffle, tr(R.string.play_folder_shuffle), null, { onPlay(true) })
+            if (show(MenuAction.DOWNLOAD)) SheetAction(Icons.Outlined.CloudDownload, tr(R.string.download), tr(R.string.download_folder_sub), onDownload)
+            if (show(MenuAction.SYNC)) SheetAction(Icons.Outlined.Sync, tr(if (synced) R.string.sync_stop else R.string.sync), tr(if (synced) R.string.sync_stop_sub else R.string.sync_sub), onSync)
+            if (show(MenuAction.JD)) SheetAction(Icons.AutoMirrored.Outlined.Send, tr(R.string.send_to_jd), tr(R.string.send_to_jd_folder_sub), onJd)
+            if (show(MenuAction.STATS)) SheetAction(Icons.Outlined.QueryStats, tr(R.string.download_stats), tr(R.string.download_stats_sub), onStats)
+            if (show(MenuAction.START)) SheetAction(Icons.Outlined.Home, tr(if (isStart) R.string.start_folder_unset else R.string.start_folder_set), null, onStart)
             if (!readOnly) {
-                SheetAction(Icons.Outlined.Share, tr(R.string.share_folder_quick), tr(R.string.share_folder_quick_sub), onShare)
-                SheetAction(Icons.Outlined.ManageAccounts, tr(R.string.share_settings), tr(R.string.share_settings_sub), onShareSettings)
-                SheetAction(Icons.Outlined.DriveFileRenameOutline, tr(R.string.rename), null, onRename)
-                SheetAction(Icons.AutoMirrored.Outlined.DriveFileMove, tr(R.string.move), null, onMove)
+                if (show(MenuAction.SHARE)) SheetAction(Icons.Outlined.Share, tr(R.string.share_folder_quick), tr(R.string.share_folder_quick_sub), onShare)
+                if (show(MenuAction.SHARE_SETTINGS)) SheetAction(Icons.Outlined.ManageAccounts, tr(R.string.share_settings), tr(R.string.share_settings_sub), onShareSettings)
+                if (canRename && show(MenuAction.RENAME)) SheetAction(Icons.Outlined.DriveFileRenameOutline, tr(R.string.rename), null, onRename)
+                if (show(MenuAction.MOVE)) SheetAction(Icons.AutoMirrored.Outlined.DriveFileMove, tr(R.string.move), null, onMove)
                 SheetAction(Icons.Outlined.Delete, tr(R.string.delete), tr(R.string.delete_folder_sub), onDelete, destructive = true)
             }
     }

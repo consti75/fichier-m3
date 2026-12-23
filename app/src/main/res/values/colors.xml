@@ -1,4 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_background">#FFFFFFFF</color>
+    <color name="ic_launcher_background_dark">#FF1B1D26</color>
+    <color name="widget_bg">#F2F4F3FA</color>
+    <color name="widget_button">#FFDBE1FF</color>
+    <color name="widget_text">#FF1A1B21</color>
+    <color name="widget_text_soft">#FF595E72</color>
+    <color name="widget_accent">#FF3F5AA9</color>
 </resources>

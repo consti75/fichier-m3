@@ -94,6 +94,8 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import io.github.consti75.fichierm3.AppSettings
 import io.github.consti75.fichierm3.L
+import io.github.consti75.fichierm3.AppActivity
+import io.github.consti75.fichierm3.AppLock
 import io.github.consti75.fichierm3.R
 import io.github.consti75.fichierm3.ThemeMode
 import io.github.consti75.fichierm3.tr
@@ -200,6 +202,15 @@ class VideoActivity : ComponentActivity() {
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         inPip = isInPictureInPictureMode
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // Nach längerer Zeit im Hintergrund: erst entsperren.
+        if (AppLock.locked && AppLock.active(this)) {
+            startActivity(Intent(this, AppActivity::class.java))
+            finish()
+        }
     }
 
     override fun onStop() {

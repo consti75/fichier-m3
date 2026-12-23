@@ -55,6 +55,8 @@ data class BrowserState(
     val selection: Set<String> = emptySet(),
     /** Suche im ganzen Konto statt nur in diesem Ordner. */
     val everywhere: Boolean = false,
+    /** Statt eines Ordners die Favoriten und farbig markierten Einträge zeigen. */
+    val marked: Boolean = false,
 ) {
     val current get() = path.last()
     val inForeignShare get() = current.owner != null
@@ -70,6 +72,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private val listings = ListingStore.get(app)
     val index = AccountIndex.get(app)
+    val marks = Marks.get(app)
     private var loadJob: Job? = null
 
     private val _messages = Channel<String>(Channel.BUFFERED)
@@ -82,7 +85,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var loginError by mutableStateOf<String?>(null)
         private set
 
-    var browser by mutableStateOf(BrowserState())
+    var browser by mutableStateOf(startState())
         private set
 
     /** Zählt hoch, wenn „Dateien“ nochmal angetippt wird (Suche schließen usw.). */
@@ -111,6 +114,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         if (loggedIn) load()
+        if (loggedIn && StorageWidget.wantsUpdate(app)) loadAccount()
         // Änderungen am offenen Ordner (eigene Aktionen, fertige Uploads) sofort anzeigen.
         viewModelScope.launch {
             listings.changes.collect { key ->
@@ -185,9 +189,60 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------- Navigation ----------
 
+    /** Eigener Startordner bzw. Favoriten, wenn so eingestellt. */
+    private fun startState(): BrowserState {
+        if (session.demo.value) return BrowserState()
+        val s = settings.current
+        return BrowserState(path = startPath(s.startFolder), marked = s.startPage == StartPage.FAVORITES)
+    }
+
+    private fun startPath(json: String): List<FolderRef> {
+        val root = listOf(FolderRef(0, ""))
+        if (json.isEmpty()) return root
+        return runCatching {
+            val a = org.json.JSONArray(json)
+            root + (0 until a.length()).map { a.getJSONObject(it) }
+                .map { FolderRef(it.getLong("id"), it.getString("name"), it.optString("owner").ifEmpty { null }) }
+        }.getOrDefault(root)
+    }
+
+    val startFolder get() = startPath(settings.current.startFolder).last().takeIf { it.id != 0L }
+
+    /** [folder] beim Öffnen der App zeigen; null = wieder „Meine Dateien“. */
+    fun setStartFolder(folder: RemoteFolder?) {
+        val json = if (folder == null) "" else {
+            val path = (if (browser.marked) emptyList() else browser.path.drop(1)) +
+                FolderRef(folder.id, folder.name, folder.owner ?: browser.current.owner)
+            org.json.JSONArray().also { a -> path.forEach { a.put(org.json.JSONObject().put("id", it.id).put("name", it.name).put("owner", it.owner)) } }.toString()
+        }
+        settings.update { it.copy(startFolder = json, startPage = if (folder != null) StartPage.FILES else it.startPage) }
+        viewModelScope.launch { _messages.send(if (folder == null) tr(R.string.start_folder_off) else tr(R.string.start_folder_on, folder.name)) }
+    }
+
+    // ---------- Favoriten und Farben ----------
+
+    fun showMarked(on: Boolean) {
+        browser = browser.copy(marked = on, everywhere = false, query = "", selection = emptySet())
+    }
+
+    /** Eintrag so merken, dass er auch ohne seinen Ordner geöffnet werden kann. */
+    private fun markable(entry: Entry) =
+        if (entry is Entry.Folder && !browser.marked) Entry.Folder(entry.folder.copy(owner = entry.folder.owner ?: browser.current.owner)) else entry
+
+    private val markOwner get() = if (browser.marked) null else browser.current.owner
+    fun toggleFavorite(entry: Entry) = marks.toggleFavorite(markable(entry), markOwner)
+    fun setColor(entry: Entry, color: Int) = marks.setColor(markable(entry), color, markOwner)
+
+    /** Suche von außen geöffnet (Widget, Schnellzugriff). */
+    var searchWanted by mutableStateOf(false)
+
     fun open(folder: RemoteFolder) {
+        if (browser.marked) {
+            browser = BrowserState(path = listOf(FolderRef(0, ""), FolderRef(folder.id, folder.name, folder.owner)))
+            return load()
+        }
         val owner = folder.owner ?: browser.current.owner
-        browser = browser.copy(path = browser.path + FolderRef(folder.id, folder.name, owner), query = "", selection = emptySet(), everywhere = false)
+        browser = browser.copy(path = browser.path + FolderRef(folder.id, folder.name, owner), query = "", selection = emptySet(), everywhere = false, marked = false)
         load()
     }
 
@@ -196,8 +251,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             clearSelection()
             return true
         }
+        if (browser.marked) {
+            showMarked(false)
+            return true
+        }
         if (browser.path.size <= 1) return false
-        browser = browser.copy(path = browser.path.dropLast(1), query = "", selection = emptySet(), everywhere = false)
+        browser = browser.copy(path = browser.path.dropLast(1), query = "", selection = emptySet(), everywhere = false, marked = false)
         load()
         return true
     }
@@ -205,14 +264,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Zurück ins Startverzeichnis (nochmal auf „Dateien“ getippt). */
     fun goHome() {
         homeTick++
-        val atRoot = browser.path.size == 1 && browser.query.isEmpty() && browser.selection.isEmpty()
-        browser = browser.copy(path = browser.path.take(1), query = "", selection = emptySet(), everywhere = false)
+        val atRoot = !browser.marked && browser.path.size == 1 && browser.query.isEmpty() && browser.selection.isEmpty()
+        browser = browser.copy(path = browser.path.take(1), query = "", selection = emptySet(), everywhere = false, marked = false)
         if (!atRoot) load()
     }
 
     fun goTo(index: Int) {
         if (index >= browser.path.lastIndex) return
-        browser = browser.copy(path = browser.path.take(index + 1), query = "", selection = emptySet(), everywhere = false)
+        browser = browser.copy(path = browser.path.take(index + 1), query = "", selection = emptySet(), everywhere = false, marked = false)
         load()
     }
 
@@ -331,7 +390,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val root = FolderRef(0, "")
         browser = browser.copy(
             path = if (id == 0L) listOf(root) else listOf(root, FolderRef(id, name.ifEmpty { "…" })),
-            query = "", selection = emptySet(), everywhere = false,
+            query = "", selection = emptySet(), everywhere = false, marked = false,
         )
         load()
         onOpened()
@@ -356,6 +415,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val sel = browser.selection
         if (sel.isEmpty()) return emptyList()
         if (browser.everywhere) return index.state.value.files.orEmpty().map { Entry.File(it) }.filter { it.key in sel }
+        if (browser.marked) return marks.state.value.filterKeys { it in sel }.values.map { it.entry }
         val l = browser.listing ?: return emptyList()
         return l.folders.map { Entry.Folder(it) }.filter { it.key in sel } +
             l.files.map { Entry.File(it) }.filter { it.key in sel }
@@ -385,6 +445,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 is Entry.Folder -> {
                     api.renameFolder(entry.folder.id, parent, name)
                     listings.changeFolder(entry.folder.id) { it.copy(name = name) }
+                    marks.update(entry.key) { Entry.Folder((it as Entry.Folder).folder.copy(name = name)) }
                 }
                 is Entry.File -> {
                     api.renameFile(entry.file.url, name)
@@ -397,6 +458,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun changeFiles(urls: Set<String>, change: (RemoteFile) -> RemoteFile) {
         listings.changeFiles(urls, change)
         index.changeFiles(urls, change)
+        urls.forEach { marks.update("f:$it") { e -> if (e is Entry.File) Entry.File(change(e.file)) else e } }
     }
 
     fun delete(entries: List<Entry>, onDone: () -> Unit = {}) = action(if (entries.size == 1) tr(R.string.msg_deleted_one, entries[0].name) else tr(R.string.msg_deleted_many, entries.size)) { api ->
@@ -405,10 +467,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             api.deleteFiles(urls)
             listings.removeFiles(urls.toSet())
             index.remove(urls.toSet())
+            marks.remove(urls.map { "f:$it" })
         }
         entries.filterIsInstance<Entry.Folder>().forEach {
             api.deleteFolder(it.folder.id)
             listings.removeFolder(it.folder.id)
+            marks.remove(listOf(it.key))
         }
         onDone()
     }
@@ -647,7 +711,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Eine einzelne Datei für die Statistik; bei Treffern der Konto-Suche fehlt ihr Ordner noch. */
     fun statsFile(file: RemoteFile, onFile: (StatsFile) -> Unit) {
-        if (!browser.everywhere) return onFile(StatsFile(file.url, browser.current.id, file.name))
+        if (!browser.everywhere && !browser.marked) return onFile(StatsFile(file.url, browser.current.id, file.name))
         read { onFile(StatsFile(file.url, it.fileInfo(file.url).folderId ?: 0, file.name)) }
     }
 
@@ -775,6 +839,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 account = api.accountInfo()
+                if (!session.demo.value) StorageWidget.update(getApplication(), account)
                 accountError = null
             } catch (e: Exception) {
                 accountError = friendly(e)

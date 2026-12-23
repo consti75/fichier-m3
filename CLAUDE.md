@@ -24,9 +24,17 @@ ein Redmi-Smartphone (Android 16, HyperOS 3) und ein Xiaomi Pad 6.
 - `KeyVault.kt` – API-Schlüssel verschlüsselt im Android Keystore
 - `AppSettings.kt` – Einstellungen (Parallelität, WLAN, Design, Sortierung)
 - `MainViewModel.kt` – Zustand, Ordner-Cache, alle Aktionen
-- `MainActivity.kt` – Navigation (schwebende Glas-Leiste `GlassPillBar`), `GlassBackdrop`, Teilen-Menü
+- `AppActivity.kt` – Navigation (schwebende Glas-Leiste `GlassPillBar`), `GlassBackdrop`, Teilen-Menü, Links, Sperre.
+  Heißt nicht mehr `MainActivity`: Diesen Namen trägt der Standard-`activity-alias` im Manifest (App-Symbole, `AppIcon.kt`),
+  damit das Symbol auf dem Startbildschirm Updates übersteht. Alias nie umbenennen.
+- `ListingStore.kt`, `AccountIndex.kt` – gemerkte Ordnerinhalte bzw. Liste aller Dateien des Kontos (1 Abfrage/Stunde)
+- `Marks.kt` (Favoriten/Farben), `MenuAction.kt` (ausblendbare Menüpunkte), `AppLock.kt`, `StorageWidget.kt`,
+  `AccountWatch.kt` (Hinweise Premium/Speicher), `Links.kt` (1fichier-Links aus Text)
+- `player/` – `PlayerHub` (ein ExoPlayer für alles, Zustand als Flow), `PlaybackService` (Media-Sitzung),
+  `VideoActivity`, `FichierDataSource` (holt Links von 1fichier, erneuert abgelaufene genau einmal), `Lyrics`, `ImageCache`
 - `ui/GlassBar.kt` – Glas-Bausteine (`GlassPillBar`, `glassTopBar`, `glassPanel`, `GlassGroup`, `GlassFab`, `GlassBackdrop`, Haze-Unschärfe)
-- `transfer/` – Downloads/Uploads: Liste (JSON-Datei), WorkManager-Worker, Benachrichtigungen
+- `transfer/` – Downloads/Uploads: Liste (JSON-Datei), `TransferRunner` (Ablauf), `TransferJobService` (ab Android 14)
+  bzw. Worker, Benachrichtigungen, `Whirlpool` (Prüfsumme), `FolderSync` (Ordner automatisch laden, löscht nie)
 - `ui/` – Bildschirme (Login, Dateien, Übertragungen, Einstellungen, Angebote, Sichern), Dialoge, Theme
 - `backup/` – automatisches Sichern (WorkManager-Job, gemerkte Dateien in `backup_seen.json`)
 - `FichierDocumentsProvider.kt` – Dateien im Android-Dateiauswahl-Dialog anderer Apps (nur lesen,
@@ -109,6 +117,14 @@ Startverzeichnis bei erneutem Tippen auf „Dateien“ (`MainViewModel.goHome()`
 1.5.1: GPLv3 (`LICENSE`, README-Abschnitt), F-Droid-Vorbereitung: `fastlane/metadata/android/` (Texte, Symbol,
 Bilder, `changelogs/<versionCode>.txt` je Version nachpflegen), `docs/FDROID.md`, Vorlage
 `docs/fdroid/io.github.consti75.fichierm3.yml` (Anti-Feature NonFreeNet), Build ohne `dependenciesInfo`/`vcsInfo`.
+1.6.0: Ordner-Speicher, neue Übertragungs-Warteschlange, Konto-Suche, Aufräumen, ganze Ordner laden.
+1.7.0: Player auf Basis von Media3 + nextlib/FFmpeg (Besitzer will keinen selbst gebauten Player), Musik-Ansicht
+im Stil von YouTube Music, Songtexte (LRCLIB nur auf Wunsch), Bildbetrachter. APK dadurch ca. 15,6 MB.
+1.8.0: 1fichier-Links, Zugriff beschränken, Virenprüfung (1fichier löscht bei Treffer: immer vorher warnen),
+Prüfsumme nach Downloads (bei Fehler nie löschen), `FolderSync`, Statistik-Verlauf, Konto-Hinweise.
+1.9.0: Favoriten/Farben, Wischgesten, App-Sperre, Widget, Schnellzugriffe (`res/xml/shortcuts.xml`), Akzentfarben,
+echtes Schwarz, App-Symbole, Startseite/Startordner, Menüs anpassen, Einstellungs-Suche.
+Bewusst nicht: Chromecast (unfreier Google-Code, würde F-Droid ausschließen).
 0.4.2: Menüs von unten als eigenes `AppSheet` statt ModalBottomSheet (Tipps gingen weiter verloren).
 Hinweis: 1fichier.com ist aus der Claude-Umgebung nicht erreichbar, der Aufbau der Preisseite
 ist daher unbekannt; ein Zerlegen der Seite (Scraping) wäre erst mit ihrem HTML möglich.
@@ -119,6 +135,14 @@ Hot Storage ohne Limit-Anzeige.
 Erledigt (0.2): APK-Analyse (1.0.7), QR-Login, Downloads mit Pause/Fortsetzen, Uploads (auch
 Teilen-Menü), Ordner/Datei-Verwaltung, Remote-Upload, Ordnerfreigabe, Videos im externen Player,
 Suche, Speicherplatzanzeige, Gutschein.
+
+## Neue Version herausbringen (Wunsch des Besitzers)
+Jede Version sagt, was neu ist. Zu jeder Versionsnummer gehören:
+1. `versionCode`/`versionName` in `app/build.gradle.kts`
+2. `.github/releases/<version>.md`: je Zeile `- Englisch · Deutsch` (ohne diese Datei bricht `release.yml` ab;
+   `.github/release_notes.py` fasst alle Versionen seit dem letzten Release zusammen)
+3. `fastlane/metadata/android/{en-US,de-DE}/changelogs/<versionCode>.txt` (höchstens 500 Zeichen)
+4. README.md und README.de.md, wenn Funktionen dazukommen, dazu dieser Abschnitt „Aufgaben“
 
 ## Compose-Hinweise
 - Kein `ModalBottomSheet`: Auf HyperOS nahm es bei bildschirmhohen Menüs keine Tipps an (auch mit

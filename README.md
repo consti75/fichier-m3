@@ -15,8 +15,8 @@ Unofficial Android app for [1fichier.com](https://1fichier.com) in Material 3 de
 <p>
 <img src="docs/screenshots/files.png" width="200">
 <img src="docs/screenshots/file_menu.png" width="200">
-<img src="docs/screenshots/transfers.png" width="200">
-<img src="docs/screenshots/settings.png" width="200">
+<img src="docs/screenshots/player.png" width="200">
+<img src="docs/screenshots/favorites.png" width="200">
 </p>
 
 *Screenshots show the built-in demo mode with sample data.*
@@ -29,32 +29,54 @@ Android 8.0 or newer.
 
 ## Features
 
+What is new in each version: [release notes](.github/releases) and the [releases page](../../releases).
+
 **Sign in**
 - QR code like the official app (1fichier.com → Settings → Linked devices), or with an API key
 - The key is stored only on the device, encrypted with the Android Keystore
 
 **Files**
-- Browse folders, breadcrumb bar, pull to refresh, list or grid
+- Folders open instantly from the last known state and refresh in the background; list or grid
 - Folders other users shared with you
-- Sort by name, date, size or type; search in the current folder
+- Sort by name (natural order: 2 before 10), date, size or type
+- **Search the whole account** or just the current folder
+- **Favourites and colours**: star or colour files and folders and find them on their own page
+- **Swipe gestures** left and right with a freely chosen action
 - Multi-select (long press): download, send to JDownloader, move, copy, password, delete
-- New folder, rename, move, copy, delete (always with confirmation)
-- File details (size, type, date, checksum, password protection, link)
-- Share or copy links
-- Set/change/remove file passwords (also for several files), edit descriptions
+- New folder, rename, move, copy, delete (always with confirmation), details, share or copy links
+- **Clean-up**: find large, old and duplicate files across the account
+- Set/change/remove file passwords, edit descriptions
+- **Restrict access** to a file: countries, accounts, IP addresses or premium only
+- **Virus scan** by 1fichier (up to 5 GB; the app warns first, because 1fichier deletes infected files)
 - Share folders: public link (optionally with password), sharing with other 1fichier users
   (read only, write access, hide links)
-- Stream videos and music in an external player (e.g. VLC)
-- **Download statistics** for files and whole folders: total downloads and a bar chart per country
-  (most/fewest). The app reads them invisibly from the 1fichier website (the API offers no
-  statistics); you only see a native screen and, the first time, a small sign-in form
+- **Open 1fichier links**: paste, share or tap links, check them, download them or copy them to your
+  own account – also public folders and links with a password
+- **Download statistics** for files and whole folders: total downloads, a bar chart per country,
+  history since the last check and most popular files. The app reads them invisibly from the 1fichier
+  website (the API offers no statistics); the first time it asks you to sign in there
 - **Android file picker**: choose 1fichier files directly in other apps' “Attach file” dialogs,
   streamed on demand without downloading the whole file first
 - **Send to JDownloader**: files, whole folders (including subfolders) or a selection go to
   JDownloader on your PC through the MyJD app
 
+**Music, videos and images**
+- **Built-in player** based on the free engines Media3/ExoPlayer and FFmpeg, streams straight from 1fichier
+- **Music**: view with large cover in matching colours, mini player, queue, shuffle, repeat, whole folders
+  as a playlist, background playback with controls on the lock screen
+- **Lyrics** from the file or a matching `.lrc` file; optionally online from LRCLIB (off by default)
+- **Videos**: subtitles, audio tracks, picture-in-picture, gestures for brightness, volume and seeking,
+  control lock, listen in the background
+- Speed, sleep timer, A-B repeat, skip silence, soft transition between songs; long titles continue
+  where you left off
+- **Image viewer** with swiping and zoom
+- Playing in another app (e.g. VLC) is still possible
+
 **Transfers**
-- Downloads to “Download/Fichier M3” with pause and resume
+- Downloads to “Download/Fichier M3” with pause and resume, also **whole folders** with their subfolders
+- **Verified downloads**: finished files are compared with the checksum from 1fichier
+- **Automatic download**: new files in chosen 1fichier folders arrive on the phone over Wi-Fi
+  (nothing is ever deleted)
 - Uploads, also several files at once and straight from Android's share menu
 - Queue with 1–5 parallel transfers, keeps running in the background, notifications, Wi-Fi only (optional)
 - Remote upload by link, list of remote jobs
@@ -63,21 +85,32 @@ Android 8.0 or newer.
 - Uploads new files from chosen folders (e.g. camera) regularly, even when the app is closed
 - Interval, Wi-Fi only, only while charging, status display
 
-**Account and appearance**
+**Account**
 - Storage (hot/cold, extra cold storage), subscription end, CDN credit; CDN on/off for own downloads
-- Offers: current prices and promotions, read invisibly from the 1fichier price page and shown as
-  native cards (reference prices if that fails); purchases always happen on the 1fichier website
-  in your browser
+- **Notices** when premium is about to expire or storage is almost full
+- Offers: current prices and promotions, read invisibly from the 1fichier price page (reference prices
+  if that fails); purchases always happen on the 1fichier website in your browser
 - Redeem vouchers
+
+**Make it yours**
+- Glass design, light/dark/system, **pure black**, Material You or your own **accent colour**, four **app icons**
+- Choose the **start page** or a start folder, hide menu entries you don't need, search the settings
+- **App lock** with fingerprint, face or screen lock
+- **Widget** with storage and shortcuts; shortcuts when long-pressing the app icon
 - 13 languages: English, German, French, Spanish, Italian, Portuguese, Dutch, Polish, Croatian,
   Russian, Turkish, Japanese, Chinese (simplified) – selectable in the app from Android 13
-- Light/dark/system theme, Material You colors, tablet layout with navigation rail
+- Works on phones and tablets
 - Developer options (tap the version number in Settings 7×): **demo mode** with sample data for
   screenshots without personal data
 
 <p>
 <img src="docs/screenshots/files_dark.png" width="200">
-<img src="docs/screenshots/folder.png" width="200">
+<img src="docs/screenshots/lyrics.png" width="200">
+<img src="docs/screenshots/links.png" width="200">
+<img src="docs/screenshots/cleanup.png" width="200">
+</p>
+<p>
+<img src="docs/screenshots/look.png" width="200">
 <img src="docs/screenshots/offers.png" width="200">
 <img src="docs/screenshots/backup.png" width="200">
 <img src="docs/screenshots/stats.png" width="200">
@@ -87,8 +120,11 @@ Android 8.0 or newer.
 ## Privacy
 
 The app talks only to 1fichier (API, download and upload servers, and – for statistics and prices –
-the 1fichier website, loaded invisibly). Your website password is not stored, only the login cookie. No analytics, no third-party services. Your API key never leaves the device except in
-requests to the 1fichier API.
+the 1fichier website, loaded invisibly). The one exception is off by default: if you turn on online
+lyrics, the title, artist, album and length of the current song are sent to
+[LRCLIB](https://lrclib.net). Your website password is not stored, only the login cookie.
+No analytics, no tracking. Your API key never leaves the device except in requests to the 1fichier API.
+Favourites, colours and the statistics history stay on the device.
 
 ## ☕ Support
 
@@ -104,11 +140,18 @@ F-Droid preparation: [docs/FDROID.md](docs/FDROID.md).
 
 ## Building
 
-Kotlin, Jetpack Compose, Material 3, WorkManager. `./gradlew assembleRelease` (Android SDK, JDK 17+).
+Kotlin, Jetpack Compose, Material 3, Media3, WorkManager. `./gradlew assembleRelease` (Android SDK, JDK 17+).
 GitHub Actions builds a signed release APK on every push (secrets `SIGNING_KEYSTORE_BASE64` and
 `SIGNING_PASSWORD`; without them the debug key is used).
 
 - How the app talks to 1fichier: [docs/API.md](docs/API.md) (German)
 - Texts live in `tools/i18n/<language>.txt`; `python3 tools/i18n/gen_strings.py` checks them and
   writes all `strings.xml`
-- QR scanner: [zxing-android-embedded](https://github.com/journeyapps/zxing-android-embedded) (Apache 2.0)
+
+## Free software used
+
+- [AndroidX](https://github.com/androidx/androidx), Jetpack Compose and
+  [Media3/ExoPlayer](https://github.com/androidx/media) (Apache 2.0)
+- [nextlib](https://github.com/anilbeesetti/nextlib) with [FFmpeg](https://ffmpeg.org) decoders (GPLv3)
+- [Haze](https://github.com/chrisbanes/haze) for the glass blur (Apache 2.0)
+- [zxing-android-embedded](https://github.com/journeyapps/zxing-android-embedded) for QR codes (Apache 2.0)

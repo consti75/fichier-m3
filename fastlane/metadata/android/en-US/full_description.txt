@@ -9,7 +9,11 @@ Features:
 • 1fichier files in Android's file picker
 • Send files and folders to JDownloader (MyJD app)
 • Automatic backup of chosen folders
-• Stream videos in an external player
-• 13 languages, light/dark, Material You, tablet layout
+• Built-in player for music and videos with subtitles, lyrics, queue and background playback, plus an image viewer
+• Check, download or copy 1fichier links to your own account
+• Search the whole account, favourites, colours, clean up large and duplicate files
+• Download whole folders, checksum verification, automatic download of new files
+• App lock, widget, swipe gestures, accent colours, pure black
+• 13 languages, light/dark, Material You, phone and tablet
 
-The app only talks to 1fichier. Statistics and prices are read from the 1fichier website, which is loaded invisibly in the background; the website password is never stored.
+The app only talks to 1fichier (exception, off by default: lyrics from lrclib.net). Statistics and prices are read from the 1fichier website, which is loaded invisibly in the background; the website password is never stored.

@@ -229,6 +229,7 @@ fun Modifier.glassPanel(shape: Shape = MaterialTheme.shapes.large, tint: Color? 
 /** Gruppe von Einstellungen/Einträgen auf einer gemeinsamen Glas-Karte (wie in MEGA Untis). */
 @Composable
 fun GlassGroup(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    if (LocalSettingsFilter.current != null) return Column(modifier.fillMaxWidth(), content = content)
     Column(
         modifier
             .fillMaxWidth()
@@ -242,6 +243,7 @@ fun GlassGroup(modifier: Modifier = Modifier, content: @Composable ColumnScope.(
 /** Feine Trennlinie innerhalb einer [GlassGroup]. */
 @Composable
 fun GlassDivider() {
+    if (LocalSettingsFilter.current != null) return
     HorizontalDivider(
         color = GlassBarDefaults.borderColor().copy(alpha = 0.25f),
         modifier = Modifier.padding(start = 56.dp, end = 16.dp),
@@ -278,6 +280,8 @@ fun GlassFab(icon: ImageVector, text: String, haze: HazeState?, modifier: Modifi
 @Composable
 fun GlassBackdrop(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
     val dark = GlassBarDefaults.isDark()
+    // Bei echtem Schwarz bleibt der Hintergrund auch wirklich schwarz.
+    if (MaterialTheme.colorScheme.background == Color.Black) return Box(modifier.background(Color.Black), content = content)
     val primary = MaterialTheme.colorScheme.primary.copy(alpha = if (dark) 0.16f else 0.12f)
     val tertiary = MaterialTheme.colorScheme.tertiary.copy(alpha = if (dark) 0.12f else 0.09f)
     Box(

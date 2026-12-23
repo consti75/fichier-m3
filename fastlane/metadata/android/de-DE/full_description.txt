@@ -9,7 +9,11 @@ Funktionen:
 • 1fichier-Dateien im Android-Dateiauswahl-Dialog
 • Dateien und Ordner an JDownloader senden (MyJD-App)
 • Automatisches Sichern gewählter Ordner
-• Videos im externen Player streamen
-• 13 Sprachen, Hell/Dunkel, Material You, Tablet-Layout
+• Eingebauter Player für Musik und Videos mit Untertiteln, Songtexten, Warteschlange und Wiedergabe im Hintergrund, dazu ein Bildbetrachter
+• 1fichier-Links prüfen, herunterladen oder ins eigene Konto kopieren
+• Suche im ganzen Konto, Favoriten, Farben, Aufräumen von großen und doppelten Dateien
+• Ganze Ordner herunterladen, Prüfung mit Prüfsumme, automatisches Laden neuer Dateien
+• App-Sperre, Widget, Wischgesten, Akzentfarben, echtes Schwarz
+• 13 Sprachen, Hell/Dunkel, Material You, Handy und Tablet
 
-Die App spricht nur mit 1fichier. Statistik und Preise werden von der 1fichier-Webseite gelesen, die unsichtbar im Hintergrund geladen wird; das Webseiten-Passwort wird nicht gespeichert.
+Die App spricht nur mit 1fichier (Ausnahme, standardmäßig aus: Songtexte von lrclib.net). Statistik und Preise werden von der 1fichier-Webseite gelesen, die unsichtbar im Hintergrund geladen wird; das Webseiten-Passwort wird nicht gespeichert.

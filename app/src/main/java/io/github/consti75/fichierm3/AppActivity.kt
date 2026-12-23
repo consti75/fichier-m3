@@ -40,6 +40,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,6 +67,7 @@ import io.github.consti75.fichierm3.ui.LocalBottomBarSpace
 import io.github.consti75.fichierm3.ui.LocalGlassEnabled
 import io.github.consti75.fichierm3.ui.LocalGlassSaver
 import io.github.consti75.fichierm3.ui.LocalGlassHaze
+import io.github.consti75.fichierm3.ui.LockScreen
 import io.github.consti75.fichierm3.ui.LoginScreen
 import io.github.consti75.fichierm3.ui.SettingsScreen
 import io.github.consti75.fichierm3.ui.TransfersScreen
@@ -73,7 +75,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
-class MainActivity : ComponentActivity() {
+class AppActivity : ComponentActivity() {
     private val model: MainViewModel by viewModels()
 
     /** Tab, der von außen (Benachrichtigung) geöffnet werden soll. */
@@ -91,7 +93,17 @@ class MainActivity : ComponentActivity() {
             val settings by model.settings.state.collectAsState()
             FichierTheme(settings) {
                 CompositionLocalProvider(LocalGlassEnabled provides settings.glassBlur, LocalGlassSaver provides settings.blurSaver) {
-                    Surface(Modifier.fillMaxSize()) { App(model, requestedTab, requestedPlayer) }
+                    Surface(Modifier.fillMaxSize()) {
+                        // Gesperrt wird die App ganz aus dem Bild genommen (auch offene Menüs), ihr Stand bleibt gemerkt.
+                        val saved = rememberSaveableStateHolder()
+                        if (AppLock.locked) {
+                            LaunchedEffect(Unit) { AppLock.prompt(this@AppActivity, REQUEST_UNLOCK) }
+                            LockScreen { AppLock.promptFailed(); AppLock.prompt(this@AppActivity, REQUEST_UNLOCK) }
+                        } else {
+                            saved.SaveableStateProvider("app") { App(model, requestedTab, requestedPlayer) }
+                        }
+                    }
+                    LaunchedEffect(settings.appLock) { hideFromRecents(settings.appLock) }
                 }
             }
         }
@@ -113,11 +125,31 @@ class MainActivity : ComponentActivity() {
         handleIntent(intent)
     }
 
+    /** Mit App-Sperre kein Vorschaubild in der Liste der letzten Apps. */
+    private fun hideFromRecents(hide: Boolean) {
+        if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(!hide)
+        else if (hide) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+    }
+
+    @Deprecated("Nur für die Displaysperre bis Android 9")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        @Suppress("DEPRECATION")
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQUEST_UNLOCK) if (resultCode == RESULT_OK) AppLock.unlocked() else AppLock.promptFailed()
+    }
+
     private fun handleIntent(intent: Intent?) {
         intent ?: return
+        when (intent.getStringExtra(EXTRA_ACTION)) {
+            ACTION_SEARCH -> { requestedTab.value = 0; model.searchWanted = true }
+            ACTION_FAVORITES -> { requestedTab.value = 0; model.showMarked(true) }
+            ACTION_LINKS -> model.openLinks()
+            ACTION_TRANSFERS -> requestedTab.value = 1
+        }
         if (intent.getBooleanExtra(EXTRA_OPEN_TRANSFERS, false)) requestedTab.value = 1
         if (intent.getBooleanExtra(EXTRA_OPEN_PLAYER, false)) {
-            if (PlayerHub.get(this).state.value.video) startActivity(Intent(this, VideoActivity::class.java)) else requestedPlayer.value = true
+            if (PlayerHub.get(this).state.value.video && !AppLock.active(this)) startActivity(Intent(this, VideoActivity::class.java)) else requestedPlayer.value = true
         }
         // 1fichier-Link geöffnet oder als Text geteilt
         val text = when (intent.action) {
@@ -152,6 +184,14 @@ class MainActivity : ComponentActivity() {
     companion object {
         const val EXTRA_OPEN_TRANSFERS = "open_transfers"
         const val EXTRA_OPEN_PLAYER = "open_player"
+
+        /** Schnellzugriffe (Widget, langes Drücken aufs App-Symbol; Werte auch in xml/shortcuts.xml). */
+        const val EXTRA_ACTION = "action"
+        const val ACTION_SEARCH = "search"
+        const val ACTION_FAVORITES = "favorites"
+        const val ACTION_LINKS = "links"
+        const val ACTION_TRANSFERS = "transfers"
+        private const val REQUEST_UNLOCK = 41
     }
 }
 
@@ -173,7 +213,7 @@ private fun App(model: MainViewModel, requestedTab: MutableStateFlow<Int?>, requ
 
     val settings by model.settings.state.collectAsState()
     val snackbar = remember { SnackbarHostState() }
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var tab by rememberSaveable { mutableIntStateOf(if (settings.startPage == StartPage.TRANSFERS) 1 else 0) }
     var settingsSubPage by rememberSaveable { mutableStateOf(false) }
     val requested by requestedTab.collectAsState()
     LaunchedEffect(requested) {
