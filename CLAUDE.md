@@ -174,4 +174,5 @@ Jede Version sagt, was neu ist. Zu jeder Versionsnummer gehören:
 - Funktionen, die der Besitzer aus der Web-Oberfläche vermisst und die die API nicht bietet:
   bei ihm konkret nachfragen, welche das sind. Die App-Analyse hilft nur für das, was die
   offizielle App selbst kann.
-- Repo ist noch privat: vor F-Droid öffentlich machen (siehe `docs/FDROID.md`). Lizenz: GPLv3 (`LICENSE`).
+- Repo ist seit 23.12.2026 öffentlich (Verlauf vorher auf Geheimnisse geprüft), Release v1.10.0 ist da. Für F-Droid fehlt
+  nur noch der Antrag (siehe `docs/FDROID.md`). Lizenz: GPLv3 (`LICENSE`).
