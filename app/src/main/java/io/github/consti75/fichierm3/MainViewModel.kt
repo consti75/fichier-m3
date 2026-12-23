@@ -16,7 +16,9 @@ import io.github.consti75.fichierm3.player.tracksOf
 import io.github.consti75.fichierm3.ui.sortedNaturally
 import io.github.consti75.fichierm3.stats.StatsFile
 import io.github.consti75.fichierm3.transfer.TransferKind
+import io.github.consti75.fichierm3.transfer.Transfer
 import io.github.consti75.fichierm3.transfer.TransferManager
+import io.github.consti75.fichierm3.transfer.remoteFile
 import io.github.consti75.fichierm3.transfer.DownloadItem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -726,6 +728,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Kann die App diese Datei selbst öffnen? */
     fun canOpen(file: RemoteFile) = file.isVideo || file.isAudio || file.isImage
+
+    /**
+     * Datei direkt vom Server öffnen: Musik, Videos und Bilder in der App, alles andere (PDF, Dokumente …)
+     * in einer passenden App. Die liest über [FichierDocumentsProvider] nur, was sie braucht.
+     */
+    fun openFile(file: RemoteFile, around: List<RemoteFile>, onIntent: (Intent) -> Unit) {
+        if (canOpen(file)) return openHere(file, around)
+        if (session.demo.value) return
+        onIntent(FichierDocumentsProvider.viewIntent(getApplication(), file))
+    }
+
+    /** Hochgeladene Datei vom Server öffnen; [uploads]: die übrige Liste, für Wiedergabe und Blättern. */
+    fun openUpload(t: Transfer, uploads: List<Transfer>, onIntent: (Intent) -> Unit) {
+        val file = t.remoteFile() ?: return
+        openFile(file, uploads.mapNotNull { it.remoteFile() }, onIntent)
+    }
 
     /**
      * Datei in der App öffnen. [around]: die gerade sichtbaren Dateien in ihrer Reihenfolge –

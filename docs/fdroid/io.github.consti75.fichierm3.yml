@@ -19,14 +19,16 @@ RepoType: git
 Repo: https://github.com/consti75/fichier-m3.git
 
 Builds:
-  - versionName: 1.9.0
-    versionCode: 19
-    commit: v1.9.0
+  - versionName: 1.10.0
+    versionCode: 20
+    commit: v1.10.0
     subdir: app
     gradle:
       - yes
+    gradleprops:
+      - updater=false
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags
-CurrentVersion: 1.9.0
-CurrentVersionCode: 19
+CurrentVersion: 1.10.0
+CurrentVersionCode: 20

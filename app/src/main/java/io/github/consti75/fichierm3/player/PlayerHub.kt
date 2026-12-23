@@ -123,6 +123,27 @@ class PlayerHub private constructor(private val context: Context) {
             if (value && _state.value.lyrics == null) loadExtras()
         }
 
+    private val online = OnlineLyrics(context)
+
+    /** Genaue Stelle jetzt (für mitlaufende Songtexte), nicht nur alle 200 ms wie [position]. */
+    fun positionNow(): Long = exo?.currentPosition ?: _position.value
+
+    // Anzeige der Songtexte: Schriftgröße (0…2), Lautschrift, Übersetzung, Zeitversatz je Titel
+    private val lyricPrefs = context.getSharedPreferences("lyrics", Context.MODE_PRIVATE)
+    var lyricSize: Int
+        get() = lyricPrefs.getInt("size", 1)
+        set(value) = lyricPrefs.edit().putInt("size", value).apply()
+    var lyricRoman: Boolean
+        get() = lyricPrefs.getBoolean("roman", true)
+        set(value) = lyricPrefs.edit().putBoolean("roman", value).apply()
+    var lyricTranslation: Boolean
+        get() = lyricPrefs.getBoolean("translation", true)
+        set(value) = lyricPrefs.edit().putBoolean("translation", value).apply()
+
+    /** Um so viele Millisekunden erscheint der Text früher (positiv) oder später. */
+    fun lyricShift(track: Track): Long = lyricPrefs.getLong("shift:" + track.file.url, 0)
+    fun setLyricShift(track: Track, ms: Long) = lyricPrefs.edit().apply { if (ms == 0L) remove("shift:" + track.file.url) else putLong("shift:" + track.file.url, ms) }.apply()
+
     fun player(): ExoPlayer = exo ?: create().also { exo = it }
 
     private fun create(): ExoPlayer {
@@ -337,6 +358,8 @@ class PlayerHub private constructor(private val context: Context) {
     fun forget() {
         stop()
         positions.clear()
+        online.clear()
+        lyricPrefs.edit().clear().apply()
     }
 
     // ---------- Beobachten ----------
@@ -468,7 +491,7 @@ class PlayerHub private constructor(private val context: Context) {
                 }
                 val s = _state.value
                 val found = sidecar ?: fromFile() ?: if (onlineLyrics && s.title.isNotBlank()) {
-                    runCatching { LrcLib.find(s.title, s.artist, s.album, s.duration) }.getOrNull()
+                    runCatching { online.find(s.title, s.artist, s.album, s.duration) }.getOrNull()
                 } else null
                 _state.update { if (it.current?.id == track.id) it.copy(lyrics = found) else it }
             } catch (e: CancellationException) {
@@ -597,11 +620,12 @@ internal class PlaybackPositions(context: Context) {
 }
 
 private val COVER_NAMES = listOf("cover", "folder", "front", "album", "albumart")
+private val LYRIC_FILES = setOf("lrc", "elrc", "ttml")
 private val SUBTITLES = setOf("srt", "vtt", "ass", "ssa")
 
 /** Zu jedem Titel Songtext, Untertitel und Titelbild aus denselben Ordner-Dateien [siblings] suchen. */
 fun tracksOf(files: List<RemoteFile>, siblings: List<RemoteFile>): List<Track> {
-    val lyrics = siblings.filter { it.extension == "lrc" }.associateBy { it.name.substringBeforeLast('.').lowercase() }
+    val lyrics = siblings.filter { it.extension in LYRIC_FILES }.sortedBy { it.extension == "ttml" }.associateBy { it.name.substringBeforeLast('.').lowercase() }
     val subs = siblings.filter { it.extension in SUBTITLES }
     val images = siblings.filter { it.isImage && it.size < 15_000_000 }
     val cover = COVER_NAMES.firstNotNullOfOrNull { n -> images.firstOrNull { it.name.substringBeforeLast('.').lowercase() == n } }

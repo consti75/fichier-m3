@@ -1,27 +1,9 @@
 package io.github.consti75.fichierm3.ui
 
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.QueryStats
 import androidx.compose.material.icons.automirrored.outlined.Send
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.runtime.SideEffect
-import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.window.DialogWindowProvider
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.clickable
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.Dialog
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.ColumnScope
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Intent
@@ -41,8 +23,6 @@ import io.github.consti75.fichierm3.AccessRules
 import io.github.consti75.fichierm3.AccountIndex
 import io.github.consti75.fichierm3.transfer.FolderSync
 import io.github.consti75.fichierm3.TaskState
-import android.os.Build
-import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -74,7 +54,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -101,6 +80,7 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.ManageAccounts
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.outlined.Public
@@ -110,7 +90,6 @@ import androidx.compose.material.icons.outlined.SelectAll
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -118,7 +97,6 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -130,7 +108,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -150,10 +127,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -552,7 +527,7 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
     // ---------- Dialoge ----------
     when (val d = dialog) {
         null -> Unit
-        BrowserDialog.NewMenu -> NewSheet(
+        BrowserDialog.NewMenu -> NewMenu(
             onDismiss = { dialog = null },
             onUpload = { dialog = null; picker.launch(arrayOf("*/*")) },
             onFolder = { dialog = BrowserDialog.NewFolder },
@@ -608,7 +583,7 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
             onDismiss = { dialog = null },
             onPick = { dialog = null; model.copy(d.entries, it) },
         )
-        is BrowserDialog.FileActions -> FileSheet(
+        is BrowserDialog.FileActions -> FileMenu(
             file = d.file,
             readOnly = readOnly(Entry.File(d.file)),
             hidden = settings.hiddenActions,
@@ -620,7 +595,7 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
             onShowFolder = if (everywhere || marked) ({ dialog = null; model.openFolderOf(d.file) { searching = false } }) else null,
             onJd = { dialog = null; sendToJDownloader(context, listOf(d.file.url)) },
             onStats = { dialog = null; model.statsFile(d.file) { dialog = BrowserDialog.Stats(d.file.name, listOf(it)) } },
-            onOpenHere = { dialog = null; model.openHere(d.file, entries.mapNotNull { (it as? Entry.File)?.file }) },
+            onOpenHere = { dialog = null; model.openFile(d.file, entries.mapNotNull { (it as? Entry.File)?.file }, ::startIntent) },
             onEnqueue = { dialog = null; model.enqueue(listOf(d.file)) },
             onPlay = { dialog = null; model.play(d.file, ::startIntent) },
             onShare = { dialog = null; shareText(context, d.file.name, d.file.url) },
@@ -635,7 +610,7 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
             onScan = { dialog = BrowserDialog.Scan(d.file) },
             onDescription = { model.fileInfo(d.file) { info -> dialog = BrowserDialog.Description(d.file, info.description) } },
         )
-        is BrowserDialog.FolderActions -> FolderSheet(
+        is BrowserDialog.FolderActions -> FolderMenu(
             folder = d.folder,
             readOnly = readOnly(Entry.Folder(d.folder)),
             canRename = !marked,
@@ -743,7 +718,7 @@ private fun MarkRow(mark: Mark?, onFavorite: () -> Unit, onColor: (Int) -> Unit)
         Marks.COLORS.forEachIndexed { i, c ->
             val on = mark?.color == i + 1
             IconButton(onClick = { onColor(i + 1) }, Modifier.weight(1f)) {
-                Box(Modifier.size(if (on) 30.dp else 22.dp).background(Color(c), CircleShape), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(if (on) 28.dp else 20.dp).background(Color(c), CircleShape), contentAlignment = Alignment.Center) {
                     if (on) Icon(Icons.Outlined.CheckCircle, tr(R.string.mark_color, i + 1), Modifier.size(20.dp), tint = Color.White)
                 }
             }
@@ -1043,14 +1018,14 @@ fun InfoCard(icon: ImageVector, text: String) {
 @Composable
 fun EmptyState(text: String) {
     Column(
-        Modifier.fillMaxWidth().padding(vertical = 64.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 64.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Box(Modifier.size(88.dp).glassPanel(CircleShape), contentAlignment = Alignment.Center) {
             Icon(Icons.Outlined.Folder, null, Modifier.size(44.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Text(text, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(text, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
 
@@ -1099,19 +1074,18 @@ private fun PendingShareBar(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun NewSheet(onDismiss: () -> Unit, onUpload: () -> Unit, onFolder: () -> Unit, onRemote: () -> Unit, onLinks: () -> Unit) {
-    AppSheet(onDismiss) {
-            Text(tr(R.string.add), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
-            SheetAction(Icons.Outlined.UploadFile, tr(R.string.upload_files), tr(R.string.upload_files_sub), onUpload)
-            SheetAction(Icons.Outlined.CreateNewFolder, tr(R.string.new_folder), null, onFolder)
-            SheetAction(Icons.Outlined.Public, tr(R.string.remote_upload), tr(R.string.remote_upload_sub), onRemote)
-            SheetAction(Icons.Outlined.AddLink, tr(R.string.links_title), tr(R.string.links_sub), onLinks)
+private fun NewMenu(onDismiss: () -> Unit, onUpload: () -> Unit, onFolder: () -> Unit, onRemote: () -> Unit, onLinks: () -> Unit) {
+    AppMenu(onDismiss) {
+        MenuItem(Icons.Outlined.UploadFile, tr(R.string.upload_files), tr(R.string.upload_files_sub), onClick = onUpload)
+        MenuItem(Icons.Outlined.CreateNewFolder, tr(R.string.new_folder), onClick = onFolder)
+        MenuItem(Icons.Outlined.Public, tr(R.string.remote_upload), tr(R.string.remote_upload_sub), onClick = onRemote)
+        MenuItem(Icons.Outlined.AddLink, tr(R.string.links_title), tr(R.string.links_sub), onClick = onLinks)
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun FileSheet(
+private fun FileMenu(
     file: RemoteFile,
     readOnly: Boolean,
     hidden: Set<String>,
@@ -1140,51 +1114,54 @@ private fun FileSheet(
 ) {
     val context = LocalContext.current
     fun show(a: MenuAction) = a.id(folder = false) !in hidden
-    AppSheet(onDismiss) {
-            ListItem(
-                leadingContent = { EntryIcon(Entry.File(file), false) },
-                headlineContent = { Text(file.name, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis) },
-                supportingContent = { Text("${context.size(file.size)} · ${shortDate(file.date)}") },
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-            )
-            MarkRow(mark, onFavorite, onColor)
-            HorizontalDivider(Modifier.padding(vertical = 4.dp))
-            when {
-                file.isVideo || file.isAudio -> SheetAction(Icons.Outlined.PlayCircle, tr(R.string.play), null, onOpenHere)
-                file.isImage -> SheetAction(Icons.Outlined.Image, tr(R.string.image_view), null, onOpenHere)
-            }
-            if (show(MenuAction.ENQUEUE) && file.isAudio) SheetAction(Icons.AutoMirrored.Outlined.QueueMusic, tr(R.string.player_enqueue), null, onEnqueue)
-            if (show(MenuAction.DOWNLOAD)) SheetAction(Icons.Outlined.CloudDownload, tr(R.string.download), tr(R.string.download_sub), onDownload)
-            if (onShowFolder != null) SheetAction(Icons.Outlined.Folder, tr(R.string.show_folder), null, onShowFolder)
-            if (show(MenuAction.JD)) SheetAction(Icons.AutoMirrored.Outlined.Send, tr(R.string.send_to_jd), tr(R.string.send_to_jd_sub), onJd)
-            if (file.isVideo || file.isAudio) {
-                if (show(MenuAction.EXTERNAL)) SheetAction(Icons.AutoMirrored.Outlined.OpenInNew, tr(R.string.play_external), tr(R.string.play_sub), onPlay)
-            }
-            if (show(MenuAction.SHARE)) SheetAction(Icons.Outlined.Share, tr(R.string.share_link), null, onShare)
-            if (show(MenuAction.COPY_LINK)) SheetAction(Icons.Outlined.Link, tr(R.string.copy_link), null, onCopyLink)
-            if (show(MenuAction.DETAILS)) SheetAction(Icons.Outlined.Info, tr(R.string.details), null, onDetails)
-            if (show(MenuAction.STATS)) SheetAction(Icons.Outlined.QueryStats, tr(R.string.download_stats), tr(R.string.download_stats_sub), onStats)
-            if (!readOnly) {
-                if (show(MenuAction.RENAME)) SheetAction(Icons.Outlined.DriveFileRenameOutline, tr(R.string.rename), null, onRename)
-                if (show(MenuAction.MOVE)) SheetAction(Icons.AutoMirrored.Outlined.DriveFileMove, tr(R.string.move), null, onMove)
-                if (show(MenuAction.COPY)) SheetAction(Icons.Outlined.ContentCopy, tr(R.string.copy), null, onCopy)
-                if (show(MenuAction.PASSWORD)) SheetAction(
-                    Icons.Outlined.Lock,
-                    if (file.hasPassword) tr(R.string.password_change) else tr(R.string.password_set),
-                    tr(R.string.password_sub),
-                    onPassword,
+    val media = file.isVideo || file.isAudio
+    val more = !readOnly && listOf(MenuAction.COPY, MenuAction.PASSWORD, MenuAction.ACCESS, MenuAction.DESCRIPTION).any(::show) ||
+        !readOnly && show(MenuAction.SCAN) && file.size < SCAN_LIMIT
+    AppMenu(onDismiss) {
+        MenuPages(
+            main = { openMore ->
+                MenuHeader(file.name, "${context.size(file.size)} · ${shortDate(file.date)}") { EntryIcon(Entry.File(file), false) }
+                MarkRow(mark, onFavorite, onColor)
+                MenuTiles {
+                    when {
+                        media -> MenuTile(Icons.Outlined.PlayCircle, tr(R.string.play), onOpenHere)
+                        file.isImage -> MenuTile(Icons.Outlined.Image, tr(R.string.image_view), onOpenHere)
+                        else -> MenuTile(Icons.AutoMirrored.Outlined.OpenInNew, tr(R.string.open), onOpenHere)
+                    }
+                    if (show(MenuAction.DOWNLOAD)) MenuTile(Icons.Outlined.CloudDownload, tr(R.string.download), onDownload)
+                    if (show(MenuAction.SHARE)) MenuTile(Icons.Outlined.Share, tr(R.string.share_link), onShare)
+                    if (show(MenuAction.COPY_LINK)) MenuTile(Icons.Outlined.Link, tr(R.string.copy_link), onCopyLink)
+                }
+                if (show(MenuAction.ENQUEUE) && file.isAudio) MenuItem(Icons.AutoMirrored.Outlined.QueueMusic, tr(R.string.player_enqueue), onClick = onEnqueue)
+                if (show(MenuAction.EXTERNAL) && media) MenuItem(Icons.AutoMirrored.Outlined.OpenInNew, tr(R.string.play_external), onClick = onPlay)
+                if (onShowFolder != null) MenuItem(Icons.Outlined.Folder, tr(R.string.show_folder), onClick = onShowFolder)
+                if (show(MenuAction.JD)) MenuItem(Icons.AutoMirrored.Outlined.Send, tr(R.string.send_to_jd), onClick = onJd)
+                if (show(MenuAction.STATS)) MenuItem(Icons.Outlined.QueryStats, tr(R.string.download_stats), onClick = onStats)
+                if (show(MenuAction.DETAILS)) MenuItem(Icons.Outlined.Info, tr(R.string.details), onClick = onDetails)
+                if (!readOnly) {
+                    MenuDivider()
+                    if (show(MenuAction.RENAME)) MenuItem(Icons.Outlined.DriveFileRenameOutline, tr(R.string.rename), onClick = onRename)
+                    if (show(MenuAction.MOVE)) MenuItem(Icons.AutoMirrored.Outlined.DriveFileMove, tr(R.string.move), onClick = onMove)
+                    if (more) MenuItem(Icons.Outlined.MoreHoriz, tr(R.string.more), opensPage = true, onClick = openMore)
+                    MenuItem(Icons.Outlined.Delete, tr(R.string.delete), destructive = true, onClick = onDelete)
+                }
+            },
+            more = {
+                if (show(MenuAction.COPY)) MenuItem(Icons.Outlined.ContentCopy, tr(R.string.copy), onClick = onCopy)
+                if (show(MenuAction.PASSWORD)) MenuItem(
+                    Icons.Outlined.Lock, tr(if (file.hasPassword) R.string.password_change else R.string.password_set), tr(R.string.password_sub), onClick = onPassword,
                 )
-                if (show(MenuAction.ACCESS)) SheetAction(Icons.Outlined.Shield, tr(R.string.access), tr(R.string.access_sub), onAccess)
-                if (show(MenuAction.SCAN) && file.size < SCAN_LIMIT) SheetAction(Icons.Outlined.BugReport, tr(R.string.scan), tr(R.string.scan_sub), onScan)
-                if (show(MenuAction.DESCRIPTION)) SheetAction(Icons.Outlined.EditNote, tr(R.string.description_edit), tr(R.string.description_sub), onDescription)
-                SheetAction(Icons.Outlined.Delete, tr(R.string.delete), null, onDelete, destructive = true)
-            }
+                if (show(MenuAction.ACCESS)) MenuItem(Icons.Outlined.Shield, tr(R.string.access), tr(R.string.access_sub), onClick = onAccess)
+                if (show(MenuAction.SCAN) && file.size < SCAN_LIMIT) MenuItem(Icons.Outlined.BugReport, tr(R.string.scan), tr(R.string.scan_sub), onClick = onScan)
+                if (show(MenuAction.DESCRIPTION)) MenuItem(Icons.Outlined.EditNote, tr(R.string.description_edit), tr(R.string.description_sub), onClick = onDescription)
+            },
+        )
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun FolderSheet(
+private fun FolderMenu(
     folder: RemoteFolder,
     readOnly: Boolean,
     canRename: Boolean,
@@ -1209,127 +1186,42 @@ private fun FolderSheet(
     onDelete: () -> Unit,
 ) {
     fun show(a: MenuAction) = a.id(folder = true) !in hidden
-    AppSheet(onDismiss) {
-            ListItem(
-                leadingContent = { EntryIcon(Entry.Folder(folder), false) },
-                headlineContent = { Text(folder.name, fontWeight = FontWeight.SemiBold) },
-                supportingContent = { folder.owner?.let { Text(tr(R.string.shared_by, it)) } },
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-            )
-            MarkRow(mark, onFavorite, onColor)
-            HorizontalDivider(Modifier.padding(vertical = 4.dp))
-            SheetAction(Icons.Outlined.Folder, tr(R.string.open), null, onOpen)
-            if (show(MenuAction.PLAY)) SheetAction(Icons.Outlined.PlayCircle, tr(R.string.play_folder), tr(R.string.play_folder_sub), { onPlay(false) })
-            if (show(MenuAction.SHUFFLE)) SheetAction(Icons.Outlined.Shuffle, tr(R.string.play_folder_shuffle), null, { onPlay(true) })
-            if (show(MenuAction.DOWNLOAD)) SheetAction(Icons.Outlined.CloudDownload, tr(R.string.download), tr(R.string.download_folder_sub), onDownload)
-            if (show(MenuAction.SYNC)) SheetAction(Icons.Outlined.Sync, tr(if (synced) R.string.sync_stop else R.string.sync), tr(if (synced) R.string.sync_stop_sub else R.string.sync_sub), onSync)
-            if (show(MenuAction.JD)) SheetAction(Icons.AutoMirrored.Outlined.Send, tr(R.string.send_to_jd), tr(R.string.send_to_jd_folder_sub), onJd)
-            if (show(MenuAction.STATS)) SheetAction(Icons.Outlined.QueryStats, tr(R.string.download_stats), tr(R.string.download_stats_sub), onStats)
-            if (show(MenuAction.START)) SheetAction(Icons.Outlined.Home, tr(if (isStart) R.string.start_folder_unset else R.string.start_folder_set), null, onStart)
-            if (!readOnly) {
-                if (show(MenuAction.SHARE)) SheetAction(Icons.Outlined.Share, tr(R.string.share_folder_quick), tr(R.string.share_folder_quick_sub), onShare)
-                if (show(MenuAction.SHARE_SETTINGS)) SheetAction(Icons.Outlined.ManageAccounts, tr(R.string.share_settings), tr(R.string.share_settings_sub), onShareSettings)
-                if (canRename && show(MenuAction.RENAME)) SheetAction(Icons.Outlined.DriveFileRenameOutline, tr(R.string.rename), null, onRename)
-                if (show(MenuAction.MOVE)) SheetAction(Icons.AutoMirrored.Outlined.DriveFileMove, tr(R.string.move), null, onMove)
-                SheetAction(Icons.Outlined.Delete, tr(R.string.delete), tr(R.string.delete_folder_sub), onDelete, destructive = true)
-            }
-    }
-}
-
-/**
- * Eigenes Menü von unten statt ModalBottomSheet. Dessen Zieh-Mechanismus und der von der
- * Menüposition abhängige Abstand zur Statusleiste haben auf HyperOS bei bildschirmhohen Menüs alle
- * Tipps verschluckt. Hier: einfacher Dialog, feste Abstände, Inhalt scrollbar, Schließen durch
- * Tippen daneben oder Zurück.
- */
-@Composable
-internal fun AppSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    val glassEnabled = LocalGlassEnabled.current
-    val context = LocalContext.current
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
-    ) {
-        // Eigene Abdunklung statt der des Fensters (die würde die Statusleiste nicht einschließen).
-        // Ab Android 12 verschwimmt der Hintergrund hinter dem Menü echt, wenn Glas-Unschärfe aktiv ist.
-        val window = (LocalView.current.parent as? DialogWindowProvider)?.window
-        val crossWindowBlur = glassEnabled &&
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-            context.getSystemService(WindowManager::class.java)?.isCrossWindowBlurEnabled == true
-        SideEffect {
-            window?.setDimAmount(0f)
-            if (window != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                if (glassEnabled) {
-                    window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                    window.attributes = window.attributes.apply { blurBehindRadius = 40 }
-                } else {
-                    window.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+    AppMenu(onDismiss) {
+        MenuPages(
+            main = { openMore ->
+                MenuHeader(folder.name, folder.owner?.let { tr(R.string.shared_by, it) }) { EntryIcon(Entry.Folder(folder), false) }
+                MarkRow(mark, onFavorite, onColor)
+                MenuTiles {
+                    MenuTile(Icons.Outlined.Folder, tr(R.string.open), onOpen)
+                    if (show(MenuAction.PLAY)) MenuTile(Icons.Outlined.PlayCircle, tr(R.string.play)) { onPlay(false) }
+                    if (show(MenuAction.DOWNLOAD)) MenuTile(Icons.Outlined.CloudDownload, tr(R.string.download), onDownload)
                 }
-            }
-        }
-        val shown = remember { MutableTransitionState(false) }.apply { targetState = true }
-        val scrim by animateFloatAsState(if (shown.targetState) 0.28f else 0f, label = "scrim")
-        val dark = GlassBarDefaults.isDark()
-        val sheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
-        val sheetAlpha = if (crossWindowBlur) (if (dark) 0.74f else 0.84f) else (if (dark) 0.94f else 0.96f)
-        val shine = Brush.verticalGradient(
-            listOf(Color.White.copy(alpha = if (dark) 0.08f else 0.35f), Color.Transparent),
+                if (!readOnly) {
+                    if (show(MenuAction.SHARE)) MenuItem(Icons.Outlined.Share, tr(R.string.share_folder_quick), tr(R.string.share_folder_quick_sub), onClick = onShare)
+                    if (show(MenuAction.SHARE_SETTINGS)) MenuItem(Icons.Outlined.ManageAccounts, tr(R.string.share_settings), onClick = onShareSettings)
+                }
+                if (show(MenuAction.STATS)) MenuItem(Icons.Outlined.QueryStats, tr(R.string.download_stats), onClick = onStats)
+                if (listOf(MenuAction.SHUFFLE, MenuAction.SYNC, MenuAction.JD, MenuAction.START).any(::show)) {
+                    MenuItem(Icons.Outlined.MoreHoriz, tr(R.string.more), opensPage = true, onClick = openMore)
+                }
+                if (!readOnly) {
+                    MenuDivider()
+                    if (canRename && show(MenuAction.RENAME)) MenuItem(Icons.Outlined.DriveFileRenameOutline, tr(R.string.rename), onClick = onRename)
+                    if (show(MenuAction.MOVE)) MenuItem(Icons.AutoMirrored.Outlined.DriveFileMove, tr(R.string.move), onClick = onMove)
+                    MenuItem(Icons.Outlined.Delete, tr(R.string.delete), destructive = true, onClick = onDelete)
+                }
+            },
+            more = {
+                if (show(MenuAction.SHUFFLE)) MenuItem(Icons.Outlined.Shuffle, tr(R.string.play_folder_shuffle)) { onPlay(true) }
+                if (show(MenuAction.SYNC)) MenuItem(
+                    Icons.Outlined.Sync, tr(if (synced) R.string.sync_stop else R.string.sync), tr(if (synced) R.string.sync_stop_sub else R.string.sync_sub), onClick = onSync,
+                )
+                if (show(MenuAction.JD)) MenuItem(Icons.AutoMirrored.Outlined.Send, tr(R.string.send_to_jd), tr(R.string.send_to_jd_folder_sub), onClick = onJd)
+                if (show(MenuAction.START)) MenuItem(Icons.Outlined.Home, tr(if (isStart) R.string.start_folder_unset else R.string.start_folder_set), onClick = onStart)
+            },
         )
-        Box(
-            Modifier.fillMaxSize()
-                .background(Color.Black.copy(alpha = scrim))
-                .clickable(interactionSource = null, indication = null, onClick = onDismiss),
-            contentAlignment = Alignment.BottomCenter,
-        ) {
-            AnimatedVisibility(
-                visibleState = shown,
-                enter = slideInVertically { it } + fadeIn(),
-                modifier = Modifier.statusBarsPadding().padding(top = 24.dp),
-            ) {
-                Surface(
-                    modifier = Modifier
-                        .widthIn(max = 640.dp)
-                        .fillMaxWidth()
-                        .clip(sheetShape)
-                        .border(GlassBarDefaults.EdgeWidth, GlassBarDefaults.borderColor(), sheetShape)
-                        // Tipps auf freie Flächen des Menüs schließen es nicht.
-                        .clickable(interactionSource = null, indication = null) {},
-                    shape = sheetShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = sheetAlpha),
-                ) {
-                    Column(
-                        Modifier
-                            .background(shine)
-                            .navigationBarsPadding()
-                            .verticalScroll(rememberScrollState())
-                            .padding(top = 8.dp, bottom = 16.dp),
-                    ) {
-                        Box(
-                            Modifier.align(Alignment.CenterHorizontally).padding(vertical = 8.dp).size(36.dp, 4.dp)
-                                .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f), RoundedCornerShape(2.dp)),
-                        )
-                        content()
-                    }
-                }
-            }
-        }
     }
 }
-
-@Composable
-internal fun SheetAction(icon: ImageVector, title: String, subtitle: String?, onClick: () -> Unit, destructive: Boolean = false) {
-    val color = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
-    ListItem(
-        modifier = Modifier.combinedClickableCompat(onClick),
-        leadingContent = { Icon(icon, null, tint = if (destructive) color else MaterialTheme.colorScheme.onSurfaceVariant) },
-        headlineContent = { Text(title, color = color) },
-        supportingContent = subtitle?.let { { Text(it) } },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-    )
-}
-
-@OptIn(ExperimentalFoundationApi::class)
-private fun Modifier.combinedClickableCompat(onClick: () -> Unit) = this.combinedClickable(onClick = onClick)
 
 @Composable
 private fun DetailsDialog(info: FileInfo, onDismiss: () -> Unit, onCopy: (String) -> Unit) {

@@ -16,7 +16,7 @@ Inoffizielle Android-App für [1fichier.com](https://1fichier.com) im Material-3
 <img src="docs/screenshots/files.png" width="200">
 <img src="docs/screenshots/file_menu.png" width="200">
 <img src="docs/screenshots/player.png" width="200">
-<img src="docs/screenshots/favorites.png" width="200">
+<img src="docs/screenshots/lyrics.png" width="200">
 </p>
 
 *Die Bilder zeigen den eingebauten Demo-Modus mit Beispieldaten (App-Sprache Englisch).*
@@ -25,6 +25,9 @@ Inoffizielle Android-App für [1fichier.com](https://1fichier.com) im Material-3
 
 Die APK gibt es beim [neuesten Release](../../releases/latest). Updates einfach über die alte
 Version installieren (alle Versionen haben denselben Signaturschlüssel). Ab Android 8.0.
+
+Ab Version 1.10 **aktualisiert sich die App selbst**: Sie schlägt neue Versionen vor, zeigt die Neuigkeiten
+und installiert sie, ohne dass man die App verlassen muss (in den Einstellungen abschaltbar).
 
 ## Funktionen
 
@@ -63,7 +66,9 @@ Was in welcher Version neu ist: [Neuigkeiten je Version](.github/releases) und [
 - **Eingebauter Player** auf Basis der freien Player Media3/ExoPlayer und FFmpeg, spielt direkt von 1fichier
 - **Musik**: Ansicht mit großem Titelbild und passenden Farben, Mini-Player, Warteschlange, Zufall,
   Wiederholen, ganze Ordner als Wiedergabeliste, Wiedergabe im Hintergrund und auf dem Sperrbildschirm
-- **Songtexte** aus der Datei oder einer passenden `.lrc`-Datei; auf Wunsch online von LRCLIB (standardmäßig aus)
+- **Songtexte Wort für Wort**: Die Wörter füllen sich im Takt, mit Vollbild, Duetten, Hintergrundgesang,
+  Übersetzung und Sprung zur angetippten Zeile. Aus der Datei, einer passenden `.lrc`- oder `.ttml`-Datei oder
+  auf Wunsch online von LRCLIB und der AMLL TTML DB (standardmäßig aus)
 - **Videos**: Untertitel, Tonspuren, kleines Fenster (Bild-in-Bild), Gesten für Helligkeit, Lautstärke und
   Spulen, Bediensperre, im Hintergrund weiterhören
 - Tempo, Einschlaf-Timer, A-B-Wiederholung, Stille überspringen, weicher Übergang zwischen Liedern;
@@ -76,7 +81,7 @@ Was in welcher Version neu ist: [Neuigkeiten je Version](.github/releases) und [
 - **Geprüfte Downloads**: fertige Dateien werden mit der Prüfsumme von 1fichier verglichen
 - **Automatisch herunterladen**: neue Dateien in gewählten 1fichier-Ordnern landen im WLAN auf dem Handy
   (gelöscht wird nie etwas)
-- Uploads, auch mehrere Dateien und direkt aus dem Android-Teilen-Menü
+- Uploads, auch mehrere Dateien und direkt aus dem Android-Teilen-Menü; fertige Uploads öffnen sich beim Antippen
 - Warteschlange, 1–5 gleichzeitig, läuft im Hintergrund weiter, Benachrichtigungen, optional nur über WLAN
 - Remote-Upload per Link und Liste der Remote-Aufträge
 
@@ -104,7 +109,7 @@ Was in welcher Version neu ist: [Neuigkeiten je Version](.github/releases) und [
 
 <p>
 <img src="docs/screenshots/files_dark.png" width="200">
-<img src="docs/screenshots/lyrics.png" width="200">
+<img src="docs/screenshots/favorites.png" width="200">
 <img src="docs/screenshots/links.png" width="200">
 <img src="docs/screenshots/cleanup.png" width="200">
 </p>
@@ -119,9 +124,14 @@ Was in welcher Version neu ist: [Neuigkeiten je Version](.github/releases) und [
 ## Datenschutz
 
 Die App spricht nur mit 1fichier (API, Download- und Upload-Server und – für Statistik und Preise –
-die 1fichier-Webseite, unsichtbar geladen). Die einzige Ausnahme ist standardmäßig aus: Wer Songtexte
-aus dem Internet einschaltet, sendet Titel, Interpret, Album und Länge des laufenden Lieds an
-[LRCLIB](https://lrclib.net). Das Webseiten-Passwort wird nicht gespeichert, nur das Anmelde-Cookie.
+die 1fichier-Webseite, unsichtbar geladen), mit zwei Ausnahmen:
+
+- **Updates**: Höchstens einmal am Tag fragt die App bei GitHub nach neuen Versionen (in den Einstellungen abschaltbar).
+- **Songtexte aus dem Internet** (standardmäßig aus): Titel, Interpret, Album und Länge des laufenden Lieds gehen an
+  [LRCLIB](https://lrclib.net). Die Liste der [AMLL TTML DB](https://github.com/amll-dev/amll-ttml-db) wird von
+  GitHub geladen und auf dem Gerät durchsucht; danach wird nur der passende Songtext geladen.
+
+Das Webseiten-Passwort wird nicht gespeichert, nur das Anmelde-Cookie.
 Keine Analyse-Dienste, kein Tracking. Der API-Schlüssel verlässt das Gerät nur in Anfragen an die
 1fichier-API. Favoriten, Farben und der Statistik-Verlauf bleiben auf dem Gerät.
 

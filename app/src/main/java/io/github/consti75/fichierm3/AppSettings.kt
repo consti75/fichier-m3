@@ -43,6 +43,8 @@ data class Settings(
     val swipeRight: SwipeAction = SwipeAction.FAVORITE,
     val swipeLeft: SwipeAction = SwipeAction.NONE,
     val appLock: Boolean = false,
+    /** Beim Öffnen nach neuen Versionen auf GitHub schauen ([Updater]). */
+    val updateCheck: Boolean = true,
 )
 
 /** Einfache Einstellungen in SharedPreferences, als StateFlow für die Oberfläche. */
@@ -83,6 +85,7 @@ class AppSettings private constructor(context: Context) {
             .putString("swipe_right", next.swipeRight.name)
             .putString("swipe_left", next.swipeLeft.name)
             .putBoolean("app_lock", next.appLock)
+            .putBoolean("update_check", next.updateCheck)
             .apply()
     }
 
@@ -109,6 +112,7 @@ class AppSettings private constructor(context: Context) {
         swipeRight = enumOr(prefs.getString("swipe_right", null), SwipeAction.FAVORITE),
         swipeLeft = enumOr(prefs.getString("swipe_left", null), SwipeAction.NONE),
         appLock = prefs.getBoolean("app_lock", false),
+        updateCheck = prefs.getBoolean("update_check", true),
     )
 
     private inline fun <reified E : Enum<E>> enumOr(name: String?, default: E): E =

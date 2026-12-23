@@ -70,7 +70,9 @@ import io.github.consti75.fichierm3.ui.LocalGlassHaze
 import io.github.consti75.fichierm3.ui.LockScreen
 import io.github.consti75.fichierm3.ui.LoginScreen
 import io.github.consti75.fichierm3.ui.SettingsScreen
+import io.github.consti75.fichierm3.ui.TouchPoint
 import io.github.consti75.fichierm3.ui.TransfersScreen
+import io.github.consti75.fichierm3.ui.UpdateHost
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -107,6 +109,11 @@ class AppActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        TouchPoint.record(ev)
+        return super.dispatchTouchEvent(ev)
     }
 
     override fun onStart() {
@@ -267,7 +274,7 @@ private fun App(model: MainViewModel, requestedTab: MutableStateFlow<Int?>, requ
             ) { currentTab ->
                 when (currentTab) {
                     0 -> BrowserScreen(model, snackbar)
-                    1 -> TransfersScreen(model, snackbar)
+                    1 -> TransfersScreen(model, snackbar, onShowFiles = { tab = 0 })
                     else -> SettingsScreen(model, snackbar, onSubPageChange = { settingsSubPage = it })
                 }
             }
@@ -311,6 +318,7 @@ private fun App(model: MainViewModel, requestedTab: MutableStateFlow<Int?>, requ
                 onDownload = { model.downloadFiles(listOf(it)) },
             )
         }
+        if (BuildConfig.UPDATER) UpdateHost(auto = !model.demo.collectAsState().value)
         if (model.linksText != null) LinksScreen(model, snackbar)
         model.viewer?.let { ImageViewer(it, onClose = { model.viewer = null }, onDownload = { f -> model.downloadFiles(listOf(f)) }) }
     }

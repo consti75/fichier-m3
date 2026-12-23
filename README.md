@@ -16,7 +16,7 @@ Unofficial Android app for [1fichier.com](https://1fichier.com) in Material 3 de
 <img src="docs/screenshots/files.png" width="200">
 <img src="docs/screenshots/file_menu.png" width="200">
 <img src="docs/screenshots/player.png" width="200">
-<img src="docs/screenshots/favorites.png" width="200">
+<img src="docs/screenshots/lyrics.png" width="200">
 </p>
 
 *Screenshots show the built-in demo mode with sample data.*
@@ -26,6 +26,9 @@ Unofficial Android app for [1fichier.com](https://1fichier.com) in Material 3 de
 Get the APK from the [latest release](../../releases/latest) and install it. Updates can simply be
 installed over the previous version (all builds share the same signing key).
 Android 8.0 or newer.
+
+From version 1.10 the app **updates itself**: it suggests new releases, shows what is new and installs them
+without leaving the app (can be turned off in the settings).
 
 ## Features
 
@@ -64,7 +67,9 @@ What is new in each version: [release notes](.github/releases) and the [releases
 - **Built-in player** based on the free engines Media3/ExoPlayer and FFmpeg, streams straight from 1fichier
 - **Music**: view with large cover in matching colours, mini player, queue, shuffle, repeat, whole folders
   as a playlist, background playback with controls on the lock screen
-- **Lyrics** from the file or a matching `.lrc` file; optionally online from LRCLIB (off by default)
+- **Word-by-word lyrics**: words fill in time with the music, full screen, duets, backing vocals, translation,
+  tap a line to jump there. From the file, a matching `.lrc` or `.ttml` file, or optionally online from LRCLIB
+  and the AMLL TTML DB (off by default)
 - **Videos**: subtitles, audio tracks, picture-in-picture, gestures for brightness, volume and seeking,
   control lock, listen in the background
 - Speed, sleep timer, A-B repeat, skip silence, soft transition between songs; long titles continue
@@ -77,7 +82,7 @@ What is new in each version: [release notes](.github/releases) and the [releases
 - **Verified downloads**: finished files are compared with the checksum from 1fichier
 - **Automatic download**: new files in chosen 1fichier folders arrive on the phone over Wi-Fi
   (nothing is ever deleted)
-- Uploads, also several files at once and straight from Android's share menu
+- Uploads, also several files at once and straight from Android's share menu; tap a finished upload to open it
 - Queue with 1–5 parallel transfers, keeps running in the background, notifications, Wi-Fi only (optional)
 - Remote upload by link, list of remote jobs
 
@@ -105,7 +110,7 @@ What is new in each version: [release notes](.github/releases) and the [releases
 
 <p>
 <img src="docs/screenshots/files_dark.png" width="200">
-<img src="docs/screenshots/lyrics.png" width="200">
+<img src="docs/screenshots/favorites.png" width="200">
 <img src="docs/screenshots/links.png" width="200">
 <img src="docs/screenshots/cleanup.png" width="200">
 </p>
@@ -120,9 +125,14 @@ What is new in each version: [release notes](.github/releases) and the [releases
 ## Privacy
 
 The app talks only to 1fichier (API, download and upload servers, and – for statistics and prices –
-the 1fichier website, loaded invisibly). The one exception is off by default: if you turn on online
-lyrics, the title, artist, album and length of the current song are sent to
-[LRCLIB](https://lrclib.net). Your website password is not stored, only the login cookie.
+the 1fichier website, loaded invisibly), with two exceptions:
+
+- **Updates**: at most once a day the app asks GitHub for new releases (can be turned off in the settings).
+- **Online lyrics** (off by default): the title, artist, album and length of the current song are sent to
+  [LRCLIB](https://lrclib.net). The list of the [AMLL TTML DB](https://github.com/amll-dev/amll-ttml-db) is
+  loaded from GitHub and searched on the device; only the matching lyrics file is then downloaded.
+
+Your website password is not stored, only the login cookie.
 No analytics, no tracking. Your API key never leaves the device except in requests to the 1fichier API.
 Favourites, colours and the statistics history stay on the device.
 

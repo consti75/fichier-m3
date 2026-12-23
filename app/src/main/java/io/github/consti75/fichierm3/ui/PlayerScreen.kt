@@ -73,8 +73,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -195,7 +193,10 @@ fun NowPlayingScreen(hub: PlayerHub, onClose: () -> Unit, onDownload: (RemoteFil
     val s by hub.state.collectAsState()
     var panel by rememberSaveable { mutableStateOf(Panel.COVER) }
     var menu by remember { mutableStateOf(false) }
-    BackHandler { if (panel != Panel.COVER) panel = Panel.COVER else onClose() }
+    var full by rememberSaveable { mutableStateOf(false) }
+    // Songtext über den ganzen Bildschirm
+    val big = full && panel == Panel.LYRICS && s.lyrics != null
+    BackHandler { if (big) full = false else if (panel != Panel.COVER) panel = Panel.COVER else onClose() }
 
     val base = Color(0xFF101114)
     val tone by animateColorAsState(s.color ?: Color(0xFF3B4366), tween(600), label = "tone")
@@ -221,7 +222,7 @@ fun NowPlayingScreen(hub: PlayerHub, onClose: () -> Unit, onDownload: (RemoteFil
             ) {
                 val wide = maxWidth > maxHeight
                 Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 20.dp)) {
-                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (big) SmallHeader(s, hub) else Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = onClose) { Icon(Icons.Outlined.KeyboardArrowDown, tr(R.string.close)) }
                         Text(
                             tr(R.string.player_track_of, s.index + 1, s.queue.size),
@@ -232,16 +233,18 @@ fun NowPlayingScreen(hub: PlayerHub, onClose: () -> Unit, onDownload: (RemoteFil
                         )
                         IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, tr(R.string.more)) }
                     }
-                    if (wide) {
+                    if (big) {
+                        Box(Modifier.weight(1f).fillMaxWidth()) { PanelContent(panel, s, hub, true) { full = it } }
+                    } else if (wide) {
                         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(32.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) { PanelContent(panel, s, hub) }
+                            Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) { PanelContent(panel, s, hub, big) { full = it } }
                             Column(Modifier.weight(1f)) {
                                 Controls(s, hub)
                                 PanelTabs(panel) { panel = if (panel == it) Panel.COVER else it }
                             }
                         }
                     } else {
-                        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { PanelContent(panel, s, hub) }
+                        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { PanelContent(panel, s, hub, big) { full = it } }
                         Controls(s, hub)
                         PanelTabs(panel) { panel = if (panel == it) Panel.COVER else it }
                     }
@@ -252,8 +255,23 @@ fun NowPlayingScreen(hub: PlayerHub, onClose: () -> Unit, onDownload: (RemoteFil
     }
 }
 
+/** Beim Songtext im Vollbild: nur Bild, Titel und Pause. */
 @Composable
-private fun PanelContent(panel: Panel, s: PlayerState, hub: PlayerHub) {
+private fun SmallHeader(s: PlayerState, hub: PlayerHub) = Row(
+    Modifier.fillMaxWidth().padding(vertical = 8.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(12.dp),
+) {
+    Cover(s.art, 48.dp, 10.dp)
+    Column(Modifier.weight(1f)) {
+        Text(s.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        if (s.artist.isNotEmpty()) Text(s.artist, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.7f))
+    }
+    IconButton(onClick = hub::toggle) { Icon(if (s.playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, tr(if (s.playing) R.string.pause else R.string.play)) }
+}
+
+@Composable
+private fun PanelContent(panel: Panel, s: PlayerState, hub: PlayerHub, full: Boolean, onFull: (Boolean) -> Unit) {
     Crossfade(panel, label = "panel") { p ->
         when (p) {
             Panel.COVER -> BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -273,7 +291,7 @@ private fun PanelContent(panel: Panel, s: PlayerState, hub: PlayerHub) {
                 )
             }
             Panel.QUEUE -> QueueList(s, hub)
-            Panel.LYRICS -> LyricsView(s, hub)
+            Panel.LYRICS -> LyricsView(s, hub, full, onFull)
         }
     }
 }
@@ -401,42 +419,6 @@ private fun QueueList(s: PlayerState, hub: PlayerHub) {
     }
 }
 
-@Composable
-private fun LyricsView(s: PlayerState, hub: PlayerHub) {
-    val lyrics: Lyrics = s.lyrics ?: return Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        if (s.lyricsLoading) CircularProgressIndicator()
-        else Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(tr(R.string.lyrics_none), style = MaterialTheme.typography.titleMedium)
-            Text(tr(R.string.lyrics_none_sub), textAlign = TextAlign.Center, color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.bodyMedium)
-            if (!hub.onlineLyrics) {
-                FilterChip(false, onClick = { hub.onlineLyrics = true }, label = { Text(tr(R.string.lyrics_search_online)) })
-                Text(tr(R.string.lyrics_online_sub), textAlign = TextAlign.Center, color = Color.White.copy(alpha = 0.55f), style = MaterialTheme.typography.bodySmall)
-            }
-        }
-    }
-    val position = hub.position.collectAsState()
-    val line by remember(lyrics) { derivedStateOf { lyrics.lineAt(position.value + 150) } }
-    val list = rememberLazyListState()
-    LaunchedEffect(line, lyrics) {
-        if (lyrics.synced && line >= 0 && !list.isScrollInProgress) list.animateScrollToItem((line - 2).coerceAtLeast(0))
-    }
-    LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(vertical = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        itemsIndexed(lyrics.lines) { i, l ->
-            val on = !lyrics.synced || i == line
-            Text(
-                l.text.ifBlank { "♪" },
-                Modifier.fillMaxWidth().then(if (lyrics.synced) Modifier.clickable(interactionSource = null, indication = null) { hub.seek(l.timeMs) } else Modifier),
-                style = if (lyrics.synced) MaterialTheme.typography.titleLarge else MaterialTheme.typography.bodyLarge,
-                fontWeight = if (lyrics.synced) FontWeight.Bold else null,
-                color = Color.White.copy(alpha = if (on) 1f else 0.4f),
-            )
-        }
-        if (lyrics.source.isNotEmpty()) {
-            item { Text(tr(R.string.lyrics_source, lyrics.source), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.5f)) }
-        }
-    }
-}
-
 val SPEEDS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
 val SLEEP_MINUTES = listOf(10, 20, 30, 45, 60, 90)
 
@@ -444,7 +426,7 @@ val SLEEP_MINUTES = listOf(10, 20, 30, 45, 60, 90)
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PlayerMenu(hub: PlayerHub, s: PlayerState, onDismiss: () -> Unit, onDownload: ((RemoteFile) -> Unit)?, extra: @Composable () -> Unit = {}) {
-    AppSheet(onDismiss) {
+    AppMenu(onDismiss, width = 340.dp) {
         extra()
         MenuTitle(tr(R.string.player_speed))
         ChipRow { SPEEDS.forEach { v -> FilterChip(s.speed == v, onClick = { hub.setSpeed(v) }, label = { Text(speedLabel(v)) }) } }
@@ -485,9 +467,9 @@ fun PlayerMenu(hub: PlayerHub, s: PlayerState, onDismiss: () -> Unit, onDownload
             MenuSwitch(tr(R.string.lyrics_search_online), tr(R.string.lyrics_online_sub), online) { online = it; hub.onlineLyrics = it }
         }
         s.current?.file?.let { f ->
-            if (onDownload != null) SheetAction(Icons.Outlined.CloudDownload, tr(R.string.download), null, { onDismiss(); onDownload(f) })
+            if (onDownload != null) MenuItem(Icons.Outlined.CloudDownload, tr(R.string.download)) { onDismiss(); onDownload(f) }
         }
-        if (!s.video) SheetAction(Icons.Outlined.StopCircle, tr(R.string.player_stop), null, { onDismiss(); hub.stop() })
+        if (!s.video) MenuItem(Icons.Outlined.StopCircle, tr(R.string.player_stop)) { onDismiss(); hub.stop() }
     }
 }
 
@@ -501,10 +483,10 @@ fun ChipRow(content: @Composable () -> Unit) =
     FlowRow(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) { content() }
 
 @Composable
-private fun MenuSwitch(title: String, sub: String, on: Boolean, onChange: (Boolean) -> Unit) = ListItem(
+internal fun MenuSwitch(title: String, sub: String?, on: Boolean, onChange: (Boolean) -> Unit) = ListItem(
     modifier = Modifier.padding(top = 6.dp).clickable { onChange(!on) },
     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
     headlineContent = { Text(title) },
-    supportingContent = { Text(sub) },
+    supportingContent = sub?.let { { Text(it) } },
     trailingContent = { Switch(on, onChange) },
 )

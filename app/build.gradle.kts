@@ -3,6 +3,9 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// Updates in der App (GitHub-Releases). Für F-Droid mit -Pupdater=false bauen.
+val updater = providers.gradleProperty("updater").orNull != "false"
+
 android {
     namespace = "io.github.consti75.fichierm3"
     compileSdk {
@@ -13,8 +16,9 @@ android {
         applicationId = "io.github.consti75.fichierm3"
         minSdk = 26
         targetSdk = 36
-        versionCode = 19
-        versionName = "1.9.0"
+        versionCode = 20
+        versionName = "1.10.0"
+        buildConfigField("boolean", "UPDATER", "$updater")
         // FFmpeg-Bibliotheken nur für echte Handys und Tablets
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
@@ -45,6 +49,11 @@ android {
         debug {
             signingConfigs.findByName("fixed")?.let { signingConfig = it }
         }
+    }
+
+    if (updater) sourceSets {
+        getByName("release").manifest.srcFile("src/updater/AndroidManifest.xml")
+        getByName("debug").manifest.srcFile("src/updater/AndroidManifest.xml")
     }
 
     compileOptions {

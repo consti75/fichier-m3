@@ -1,0 +1,6 @@
+- Songtexte Wort für Wort mit Vollbild, Duetten und Sprung zur Zeile
+- Bessere Songtext-Suche, erkennt Lieder am Dateinamen
+- Schlägt Updates vor und installiert sie in der App
+- Neue Menüs: öffnen sich am Finger und lassen sich wegwischen
+- Fertige Uploads direkt vom Server öffnen
+- Behoben: Wischen zu Favoriten blieb hängen

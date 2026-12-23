@@ -30,8 +30,13 @@ ein Redmi-Smartphone (Android 16, HyperOS 3) und ein Xiaomi Pad 6.
 - `ListingStore.kt`, `AccountIndex.kt` – gemerkte Ordnerinhalte bzw. Liste aller Dateien des Kontos (1 Abfrage/Stunde)
 - `Marks.kt` (Favoriten/Farben), `MenuAction.kt` (ausblendbare Menüpunkte), `AppLock.kt`, `StorageWidget.kt`,
   `AccountWatch.kt` (Hinweise Premium/Speicher), `Links.kt` (1fichier-Links aus Text)
+- `Updater.kt` + `ui/UpdateDialog.kt` – Updates in der App (GitHub-Releases, höchstens 1×/Tag, prüft Größe, SHA-256, Paketname).
+  Geht nur, wenn das Repo öffentlich ist. Berechtigung in `app/src/updater/AndroidManifest.xml`; F-Droid baut mit `-Pupdater=false`
 - `player/` – `PlayerHub` (ein ExoPlayer für alles, Zustand als Flow), `PlaybackService` (Media-Sitzung),
   `VideoActivity`, `FichierDataSource` (holt Links von 1fichier, erneuert abgelaufene genau einmal), `Lyrics`, `ImageCache`
+- `player/Lyrics.kt` – Songtexte: liest LRC (auch mit Wort-Zeiten), TTML, Lyricsfile (YAML von LRCLIB); `OnlineLyrics` sucht
+  bei lrclib.net und in der AMLL TTML DB (Liste auf dem Gerät), nur auf Wunsch. `ui/LyricsView.kt` zeichnet sie Wort für Wort
+- `ui/AppMenu.kt` – alle Menüs (`AppMenu`, `MenuItem`, `MenuTiles`, `MenuPages`): öffnen sich an der Berührung (`TouchPoint`)
 - `ui/GlassBar.kt` – Glas-Bausteine (`GlassPillBar`, `glassTopBar`, `glassPanel`, `GlassGroup`, `GlassFab`, `GlassBackdrop`, Haze-Unschärfe)
 - `transfer/` – Downloads/Uploads: Liste (JSON-Datei), `TransferRunner` (Ablauf), `TransferJobService` (ab Android 14)
   bzw. Worker, Benachrichtigungen, `Whirlpool` (Prüfsumme), `FolderSync` (Ordner automatisch laden, löscht nie)
@@ -124,6 +129,8 @@ im Stil von YouTube Music, Songtexte (LRCLIB nur auf Wunsch), Bildbetrachter. AP
 Prüfsumme nach Downloads (bei Fehler nie löschen), `FolderSync`, Statistik-Verlauf, Konto-Hinweise.
 1.9.0: Favoriten/Farben, Wischgesten, App-Sperre, Widget, Schnellzugriffe (`res/xml/shortcuts.xml`), Akzentfarben,
 echtes Schwarz, App-Symbole, Startseite/Startordner, Menüs anpassen, Einstellungs-Suche.
+1.10.0: Songtexte Wort für Wort (Vorbild YouTube Music Morphe), Updates in der App, `AppMenu` statt `AppSheet`,
+fertige Uploads vom Server öffnen, Wischgesten repariert.
 Bewusst nicht: Chromecast (unfreier Google-Code, würde F-Droid ausschließen).
 0.4.2: Menüs von unten als eigenes `AppSheet` statt ModalBottomSheet (Tipps gingen weiter verloren).
 Hinweis: 1fichier.com ist aus der Claude-Umgebung nicht erreichbar, der Aufbau der Preisseite
@@ -146,8 +153,11 @@ Jede Version sagt, was neu ist. Zu jeder Versionsnummer gehören:
 
 ## Compose-Hinweise
 - Kein `ModalBottomSheet`: Auf HyperOS nahm es bei bildschirmhohen Menüs keine Tipps an (auch mit
-  scrollbarem Inhalt, 0.4/0.4.1). Menüs von unten nutzen `AppSheet` in `BrowserScreen.kt`
-  (eigener Dialog ohne Zieh-Mechanismus, feste Abstände, Inhalt scrollbar).
+  scrollbarem Inhalt, 0.4/0.4.1). Der Besitzer mag keine
+  Menüs, die von unten hochfahren: immer `AppMenu` (`ui/AppMenu.kt`, eigener Dialog) nehmen.
+- Bewegungen (Wischen) nie über `scope.launch { snapTo }` je Ereignis verschieben: Ein verspätetes `snapTo` bricht die
+  Animation danach ab (Fehler „Wischen zu Favoriten“ in 1.9.0). Wert direkt setzen, Aktion vor der Animation ausführen.
+  Test dafür nur mit `createComposeRule(StandardTestDispatcher())` aussagekräftig.
 - Dialoge mit Textfeld lassen sich in Robolectric nicht abbilden (Compose wird nie „idle“).
 
 ## Texte und Übersetzungen

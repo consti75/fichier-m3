@@ -1,5 +1,6 @@
 package io.github.consti75.fichierm3.transfer
 
+import io.github.consti75.fichierm3.RemoteFile
 import android.content.Context
 import io.github.consti75.fichierm3.writeAtomically
 import kotlinx.coroutines.CoroutineScope
@@ -169,3 +170,7 @@ class TransferStore private constructor(context: Context) {
             }
     }
 }
+
+/** Fertig hochgeladene Datei, wie sie bei 1fichier liegt; null, solange es dort noch nichts gibt. */
+fun Transfer.remoteFile(): RemoteFile? =
+    if (kind == TransferKind.UPLOAD && status == TransferStatus.DONE && fileUrl != null) RemoteFile(name, total.coerceAtLeast(done), fileUrl, "", contentType) else null

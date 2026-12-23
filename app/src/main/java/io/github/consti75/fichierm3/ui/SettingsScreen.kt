@@ -56,6 +56,8 @@ import androidx.compose.material.icons.outlined.CleaningServices
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.outlined.Sync
+import androidx.compose.material.icons.outlined.SystemUpdate
+import androidx.compose.material.icons.outlined.Update
 import androidx.compose.material.icons.outlined.Verified
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material.icons.outlined.BlurOn
@@ -116,6 +118,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.consti75.fichierm3.AccountInfo
 import io.github.consti75.fichierm3.BuildConfig
+import io.github.consti75.fichierm3.Updater
 import io.github.consti75.fichierm3.L
 import io.github.consti75.fichierm3.MainViewModel
 import io.github.consti75.fichierm3.AccountWatch
@@ -456,6 +459,14 @@ private fun SettingsMain(model: MainViewModel, snackbar: SnackbarHostState, onOp
                         }
                     }
                     GlassDivider()
+                    if (BuildConfig.UPDATER) {
+                        ClickSetting(Icons.Outlined.SystemUpdate, tr(R.string.update_search), tr(R.string.update_search_sub)) { Updater.get(context).checkNow() }
+                        GlassDivider()
+                        SwitchSetting(Icons.Outlined.Update, tr(R.string.update_auto), tr(R.string.update_auto_sub), settings.updateCheck) { v ->
+                            model.settings.update { it.copy(updateCheck = v) }
+                        }
+                        GlassDivider()
+                    }
                     ClickSetting(Icons.Outlined.Code, tr(R.string.source_code), "github.com/consti75/fichier-m3") {
                         runCatching {
                             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/consti75/fichier-m3")))

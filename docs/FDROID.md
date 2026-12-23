@@ -7,7 +7,7 @@ in `fastlane/metadata/android/<sprache>/` (F-Droid liest sie von dort). Für jed
 ## Was noch nötig ist
 
 1. **Repo öffentlich machen** (GitHub: Settings → Danger Zone → Change visibility).
-2. **Git-Tag je Version**, z. B. `v1.9.0`. Der Release-Workflow legt ihn an (Actions → Release →
+2. **Git-Tag je Version**, z. B. `v1.10.0`. Der Release-Workflow legt ihn an (Actions → Release →
    „Run workflow“). F-Droid baut genau diesen Stand.
 3. **Antrag bei F-Droid**: `docs/fdroid/io.github.consti75.fichierm3.yml` als
    `metadata/io.github.consti75.fichierm3.yml` in einem Fork von
@@ -35,4 +35,9 @@ F-Droid stattdessen die Signatur der Release-APK:
   kann trotzdem verlangen, sie selbst zu bauen. Vergleichsfall: *Next Player* (gleicher Entwickler,
   gleiche Bibliothek) ist bei F-Droid gelistet. Notfalls lässt sich die Abhängigkeit weglassen: Der
   Player nutzt dann nur die Decoder des Geräts (`player/PlayerHub.kt`).
-- Songtexte von lrclib.net sind standardmäßig aus und werden erst nach Einschalten abgefragt.
+- Songtexte aus dem Internet (lrclib.net, AMLL TTML DB auf GitHub) sind standardmäßig aus und werden erst nach
+  Einschalten abgefragt.
+- **Updates in der App** sind bei F-Droid nicht erwünscht, F-Droid aktualisiert selbst. Die Vorlage baut deshalb mit
+  `-Pupdater=false`: ohne Update-Abfrage und ohne die Berechtigung `REQUEST_INSTALL_PACKAGES`.
+  Folge für „Eigene Signatur behalten“: Die normale Release-APK (mit Updater) ist dann nicht byte-gleich. Dafür
+  bräuchte jedes Release zusätzlich eine APK, die mit `-Pupdater=false` gebaut ist.

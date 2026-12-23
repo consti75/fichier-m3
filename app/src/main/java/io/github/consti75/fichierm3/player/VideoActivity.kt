@@ -99,7 +99,8 @@ import io.github.consti75.fichierm3.AppLock
 import io.github.consti75.fichierm3.R
 import io.github.consti75.fichierm3.ThemeMode
 import io.github.consti75.fichierm3.tr
-import io.github.consti75.fichierm3.ui.AppSheet
+import io.github.consti75.fichierm3.ui.AppMenu
+import io.github.consti75.fichierm3.ui.TouchPoint
 import io.github.consti75.fichierm3.ui.ChipRow
 import io.github.consti75.fichierm3.ui.FichierTheme
 import io.github.consti75.fichierm3.ui.MenuTitle
@@ -158,6 +159,11 @@ class VideoActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        TouchPoint.record(ev)
+        return super.dispatchTouchEvent(ev)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -427,7 +433,7 @@ private fun TracksMenu(hub: PlayerHub, onDismiss: () -> Unit) {
         player.addListener(l)
         onDispose { player.removeListener(l) }
     }
-    AppSheet(onDismiss) {
+    AppMenu(onDismiss, width = 340.dp) {
         for ((type, title) in listOf(C.TRACK_TYPE_TEXT to R.string.video_subtitles, C.TRACK_TYPE_AUDIO to R.string.video_audio)) {
             val groups = tracks.groups.filter { it.type == type }
             MenuTitle(tr(title))

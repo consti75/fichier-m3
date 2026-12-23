@@ -1,0 +1,6 @@
+- Word-by-word lyrics with full screen, duets and jump to line
+- Better lyrics search, recognises songs by file name
+- Suggests updates and installs them in the app
+- New menus that open where you tap and can be swiped away
+- Open finished uploads straight from the server
+- Fixed: swiping to favourites got stuck

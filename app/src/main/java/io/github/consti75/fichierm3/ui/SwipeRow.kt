@@ -1,6 +1,6 @@
 package io.github.consti75.fichierm3.ui
 
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animate
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
@@ -18,9 +18,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -31,7 +32,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import io.github.consti75.fichierm3.R
 import io.github.consti75.fichierm3.SwipeAction
-import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -61,8 +61,9 @@ private val SwipeAction.icon: ImageVector
 @Composable
 fun SwipeRow(right: SwipeAction, left: SwipeAction, onAction: (SwipeAction) -> Unit, content: @Composable () -> Unit) {
     if (right == SwipeAction.NONE && left == SwipeAction.NONE) return content()
-    val offset = remember { Animatable(0f) }
-    val scope = rememberCoroutineScope()
+    // Die Verschiebung wird sofort gesetzt, nicht erst in einer Coroutine: Sonst konnte eine noch wartende
+    // Bewegung das Zurückfedern nach dem Loslassen abbrechen – die Zeile blieb hängen, die Aktion fiel aus.
+    var offset by remember { mutableFloatStateOf(0f) }
     val haptic = LocalHapticFeedback.current
     val action by rememberUpdatedState(onAction)
     val trigger = with(LocalDensity.current) { 88.dp.toPx() }
@@ -70,22 +71,22 @@ fun SwipeRow(right: SwipeAction, left: SwipeAction, onAction: (SwipeAction) -> U
     val min = if (left == SwipeAction.NONE) 0f else -max
     val top = if (right == SwipeAction.NONE) 0f else max
     val state = rememberDraggableState { d ->
-        val before = abs(offset.value) >= trigger
-        val next = (offset.value + d).coerceIn(min, top)
-        if (!before && abs(next) >= trigger) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-        scope.launch { offset.snapTo(next) }
+        val next = (offset + d).coerceIn(min, top)
+        if (abs(offset) < trigger && abs(next) >= trigger) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        offset = next
     }
     Box(
         Modifier.draggable(
             state, Orientation.Horizontal,
             onDragStopped = {
-                val x = offset.value
-                offset.animateTo(0f)
+                val x = offset
+                // Erst die Aktion, dann die Bewegung: Eine neue Berührung darf sie nicht mehr verhindern.
                 if (x >= trigger) action(right) else if (x <= -trigger) action(left)
+                state.drag { animate(x, 0f) { v, _ -> offset = v } }
             },
         ),
     ) {
-        val x = offset.value
+        val x = offset
         if (x != 0f) {
             val a = if (x > 0) right else left
             val color = if (a == SwipeAction.DELETE) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primaryContainer
@@ -100,6 +101,6 @@ fun SwipeRow(right: SwipeAction, left: SwipeAction, onAction: (SwipeAction) -> U
                 )
             }
         }
-        Box(Modifier.offset { IntOffset(offset.value.roundToInt(), 0) }) { content() }
+        Box(Modifier.offset { IntOffset(offset.roundToInt(), 0) }) { content() }
     }
 }

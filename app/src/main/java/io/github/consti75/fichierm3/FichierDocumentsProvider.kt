@@ -1,6 +1,7 @@
 package io.github.consti75.fichierm3
 
 import android.content.Context
+import android.content.Intent
 import android.database.Cursor
 import android.database.MatrixCursor
 import android.os.CancellationSignal
@@ -158,11 +159,6 @@ class FichierDocumentsProvider : DocumentsProvider() {
         }
     }
 
-    private fun mimeOf(f: RemoteFile): String =
-        f.contentType.takeIf { it.contains('/') && it != "application/octet-stream" }
-            ?: MimeTypeMap.getSingleton().getMimeTypeFromExtension(f.extension)
-            ?: "application/octet-stream"
-
     private fun parseDate(raw: String): Long? = runCatching {
         java.time.LocalDateTime.parse(raw.trim().replace(' ', 'T'))
             .atZone(java.time.ZoneId.of("Europe/Paris")).toInstant().toEpochMilli()
@@ -178,6 +174,20 @@ class FichierDocumentsProvider : DocumentsProvider() {
                 context.contentResolver.notifyChange(DocumentsContract.buildRootsUri(authority(context)), null)
             }
         }
+
+        /** [file] in einer anderen App ansehen (nur diese eine Datei wird freigegeben, nur lesen). */
+        fun viewIntent(context: Context, file: RemoteFile): Intent {
+            files[file.url] = file
+            return Intent(Intent.ACTION_VIEW)
+                .setDataAndType(DocumentsContract.buildDocumentUri(authority(context), "f:" + file.url), mimeOf(file))
+                .putExtra(Intent.EXTRA_TITLE, file.name)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+
+        private fun mimeOf(f: RemoteFile): String =
+            f.contentType.takeIf { it.contains('/') && it != "application/octet-stream" }
+                ?: MimeTypeMap.getSingleton().getMimeTypeFromExtension(f.extension)
+                ?: "application/octet-stream"
 
         private val files = ConcurrentHashMap<String, RemoteFile>()
         private val folderNames = ConcurrentHashMap<String, String>()

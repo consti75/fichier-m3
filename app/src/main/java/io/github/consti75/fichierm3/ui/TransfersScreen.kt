@@ -1,8 +1,12 @@
 package io.github.consti75.fichierm3.ui
 
 import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,7 +31,12 @@ import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Pause
+import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.outlined.PauseCircle
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Public
@@ -61,12 +70,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -79,13 +90,14 @@ import io.github.consti75.fichierm3.transfer.CheckResult
 import io.github.consti75.fichierm3.transfer.Transfer
 import io.github.consti75.fichierm3.transfer.TransferKind
 import io.github.consti75.fichierm3.transfer.TransferStatus
+import io.github.consti75.fichierm3.transfer.remoteFile
 import kotlinx.coroutines.launch
 import io.github.consti75.fichierm3.R
 import io.github.consti75.fichierm3.tr
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TransfersScreen(model: MainViewModel, snackbar: SnackbarHostState) {
+fun TransfersScreen(model: MainViewModel, snackbar: SnackbarHostState, onShowFiles: () -> Unit = {}) {
     val real by model.transfers.store.items.collectAsState()
     val demo by model.demo.collectAsState()
     val all = if (demo) io.github.consti75.fichierm3.Demo.transfers else real
@@ -153,7 +165,7 @@ fun TransfersScreen(model: MainViewModel, snackbar: SnackbarHostState) {
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.fillMaxSize(),
                 ) {
-                    items(items, key = { it.id }) { TransferCard(it, model, snackbar) }
+                    items(items, key = { it.id }) { TransferCard(it, items, model, snackbar, onShowFiles) }
                 }
             }
         }
@@ -173,15 +185,31 @@ private fun TabWithBadge(selected: Boolean, text: String, icon: ImageVector, cou
 }
 
 @Composable
-private fun TransferCard(t: Transfer, model: MainViewModel, snackbar: SnackbarHostState) {
+private fun TransferCard(t: Transfer, all: List<Transfer>, model: MainViewModel, snackbar: SnackbarHostState, onShowFiles: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val manager = model.transfers
     val shape = RoundedCornerShape(24.dp)
+    var menu by remember { mutableStateOf(false) }
+    fun start(intent: Intent) {
+        try {
+            context.startActivity(intent)
+        } catch (_: ActivityNotFoundException) {
+            scope.launch { snackbar.showSnackbar(tr(R.string.no_app)) }
+        }
+    }
+    // Antippen öffnet Fertiges: Downloads vom Gerät, Uploads direkt vom Server.
+    val local = remember(t.id, t.status, t.check) { if (t.kind == TransferKind.DOWNLOAD && t.status == TransferStatus.DONE && t.check != CheckResult.BAD) manager.openIntent(t) else null }
+    val remote = t.remoteFile()
+    val open: (() -> Unit)? = when {
+        remote != null -> ({ model.openUpload(t, all) { start(Intent.createChooser(it, tr(R.string.open_with))) } })
+        local != null -> ({ start(local) })
+        else -> null
+    }
     Card(
         colors = CardDefaults.cardColors(containerColor = Color.Transparent),
         shape = shape,
-        modifier = Modifier.fillMaxWidth().glassPanel(shape),
+        modifier = Modifier.fillMaxWidth().glassPanel(shape).clip(shape).then(if (open != null) Modifier.clickable(onClickLabel = tr(R.string.open), onClick = open) else Modifier),
     ) {
         Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -206,22 +234,23 @@ private fun TransferCard(t: Transfer, model: MainViewModel, snackbar: SnackbarHo
                     TransferStatus.DONE -> when (t.kind) {
                         TransferKind.DOWNLOAD -> if (t.check == CheckResult.BAD) {
                             IconButton(onClick = { manager.downloadAgain(t) }) { Icon(Icons.Outlined.Refresh, tr(R.string.check_again)) }
-                        } else manager.openIntent(t)?.let { intent ->
-                            IconButton(onClick = {
-                                try {
-                                    context.startActivity(intent)
-                                } catch (_: ActivityNotFoundException) {
-                                    scope.launch { snackbar.showSnackbar(tr(R.string.no_app)) }
-                                }
-                            }) { Icon(Icons.AutoMirrored.Outlined.OpenInNew, tr(R.string.open)) }
-                        }
-                        TransferKind.UPLOAD -> t.fileUrl?.let { link ->
-                            IconButton(onClick = { shareText(context, t.name, link) }) { Icon(Icons.Outlined.Share, tr(R.string.share_link)) }
+                        } else if (open != null) IconButton(onClick = open) { Icon(Icons.AutoMirrored.Outlined.OpenInNew, tr(R.string.open)) }
+                        TransferKind.UPLOAD -> if (open != null) IconButton(onClick = open) {
+                            Icon(
+                                when {
+                                    remote?.isVideo == true || remote?.isAudio == true -> Icons.Outlined.PlayCircle
+                                    remote?.isImage == true -> Icons.Outlined.Image
+                                    else -> Icons.AutoMirrored.Outlined.OpenInNew
+                                },
+                                tr(R.string.open),
+                            )
                         }
                     }
                     TransferStatus.CANCELED -> Unit
                 }
-                IconButton(onClick = {
+                if (remote != null) {
+                    IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, tr(R.string.more)) }
+                } else IconButton(onClick = {
                     if (t.status.finished) manager.remove(t.id) else manager.cancel(t.id)
                 }) { Icon(Icons.Outlined.Close, if (t.status.finished) tr(R.string.remove) else tr(R.string.cancel)) }
             }
@@ -239,6 +268,19 @@ private fun TransferCard(t: Transfer, model: MainViewModel, snackbar: SnackbarHo
                 }
             }
         }
+    }
+    if (menu && remote != null) AppMenu({ menu = false }) {
+        MenuItem(Icons.AutoMirrored.Outlined.OpenInNew, tr(R.string.open)) { menu = false; open?.invoke() }
+        MenuItem(Icons.Outlined.Folder, tr(R.string.show_folder)) { menu = false; model.openFolderOf(remote, onShowFiles) }
+        MenuItem(Icons.Outlined.Share, tr(R.string.share_link)) { menu = false; shareText(context, t.name, remote.url) }
+        MenuItem(Icons.Outlined.Link, tr(R.string.copy_link)) {
+            menu = false
+            context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText(t.name, remote.url))
+            scope.launch { snackbar.showSnackbar(tr(R.string.link_copied)) }
+        }
+        MenuItem(Icons.Outlined.CloudDownload, tr(R.string.download)) { menu = false; model.downloadFiles(listOf(remote)) }
+        MenuDivider()
+        MenuItem(Icons.Outlined.Close, tr(R.string.remove_from_list), tr(R.string.remove_from_list_sub)) { menu = false; manager.remove(t.id) }
     }
 }
 

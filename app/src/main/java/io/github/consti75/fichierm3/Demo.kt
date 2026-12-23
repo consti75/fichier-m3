@@ -171,6 +171,9 @@ object Demo {
         Transfer("d2", TransferKind.DOWNLOAD, "Birthday party.mp4", 2_400 * MB, status = TransferStatus.QUEUED),
         Transfer("d3", TransferKind.DOWNLOAD, "Presentation.pdf", 4 * MB, done = 4 * MB, status = TransferStatus.DONE),
         Transfer("u1", TransferKind.UPLOAD, "Holiday 2026.mp4", 3_800 * MB, done = 1_100 * MB, status = TransferStatus.RUNNING, speed = 9 * MB),
-        Transfer("u2", TransferKind.UPLOAD, "Sunset.jpg", 6 * MB, done = 6 * MB, status = TransferStatus.DONE),
+        Transfer(
+            "u2", TransferKind.UPLOAD, "Sunset.jpg", 6 * MB, done = 6 * MB, status = TransferStatus.DONE,
+            fileUrl = "https://1fichier.com/?demo" + "Sunset.jpg".hashCode().toUInt().toString(36), folderName = "My files",
+        ),
     )
 }
