@@ -16,8 +16,8 @@ android {
         applicationId = "io.github.consti75.fichierm3"
         minSdk = 26
         targetSdk = 36
-        versionCode = 22
-        versionName = "1.11.0"
+        versionCode = 23
+        versionName = "1.11.1"
         buildConfigField("boolean", "UPDATER", "$updater")
         // FFmpeg-Bibliotheken nur für echte Handys und Tablets
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }

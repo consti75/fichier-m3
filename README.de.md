@@ -67,7 +67,7 @@ Was in welcher Version neu ist: [Neuigkeiten je Version](.github/releases) und [
 - **Musik**: Ansicht mit großem Titelbild und passenden Farben, Mini-Player, Warteschlange, Zufall,
   Wiederholen, ganze Ordner als Wiedergabeliste, Wiedergabe im Hintergrund und auf dem Sperrbildschirm
 - **Songtexte Wort für Wort**: Die Wörter füllen sich im Takt, direkt unter dem Titelbild oder im Vollbild, mit
-  Duetten, Hintergrundgesang, Übersetzung und Sprung zur angetippten Zeile. Aus der Datei, einer passenden `.lrc`- oder `.ttml`-Datei oder
+  Duetten, Hintergrundgesang, Übersetzung und Sprung zur angetippten Zeile. Vier Bewegungen (fließend, scharfe Kante, Wort für Wort, Karaoke). Aus der Datei, einer passenden `.lrc`- oder `.ttml`-Datei oder
   online aus acht Quellen (LyricsPlus, lrc.red, AMLL, LRCLIB, Unison, NetEase, KuGou, LunaBeat), sortierbar und einzeln abschaltbar
 - **Songtext selbst suchen**: Titel und Interpret eingeben, Treffer aller Quellen vergleichen und je Lied einen wählen
 - **Videos**: Untertitel, Tonspuren, kleines Fenster (Bild-in-Bild), Gesten für Helligkeit, Lautstärke und

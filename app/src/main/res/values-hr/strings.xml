@@ -576,4 +576,10 @@
     <string name="move_up">Pomakni gore</string>
     <string name="move_down">Pomakni dolje</string>
     <string name="lyrics_online_sub">Šalje naslov, izvođača, album i trajanje pjesme uključenim izvorima.</string>
+    <string name="lyrics_motion">Animacija</string>
+    <string name="lyrics_motion_sub">Tekst glatko teče zajedno s glazbom</string>
+    <string name="lyrics_motion_flow">Tečno</string>
+    <string name="lyrics_motion_sharp">Oštar rub</string>
+    <string name="lyrics_motion_word">Riječ po riječ</string>
+    <string name="lyrics_motion_karaoke">Karaoke</string>
 </resources>

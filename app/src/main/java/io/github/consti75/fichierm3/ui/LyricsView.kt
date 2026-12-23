@@ -83,7 +83,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.consti75.fichierm3.R
+import io.github.consti75.fichierm3.player.FlowPath
 import io.github.consti75.fichierm3.player.LyricLine
+import io.github.consti75.fichierm3.player.LyricMotion
 import io.github.consti75.fichierm3.player.LyricWord
 import io.github.consti75.fichierm3.player.Lyrics
 import io.github.consti75.fichierm3.player.PlayerHub
@@ -146,6 +148,10 @@ internal fun LyricsView(s: PlayerState, hub: PlayerHub, full: Boolean, onFull: (
                 FilterChip(size == i, onClick = { size = i; hub.lyricSize = i }, label = { Text(tr(label)) })
             }
         }
+        if (lyrics.lines.any { it.words.isNotEmpty() }) {
+            MenuTitle(tr(R.string.lyrics_motion))
+            MotionChips(hub)
+        }
         if (lyrics.synced) s.current?.let { track ->
             fun set(ms: Long) { shift = ms.coerceIn(-10_000, 10_000); hub.setLyricShift(track, shift) }
             MenuTitle(tr(R.string.lyrics_shift) + if (shift != 0L) " · " + "%+.1f s".format(shift / 1000f) else "")
@@ -203,6 +209,7 @@ internal fun LiveLyric(s: PlayerState, hub: PlayerHub, onSearch: () -> Unit, onO
     if (lyrics?.synced != true) return
     val shown = remember(lyrics) { lyrics.withGaps() }
     val now = lyricClock(hub, s.playing, s.current?.let(hub::lyricShift) ?: 0)
+    val motion by hub.lyricMotion.collectAsState()
     val current by remember(shown) { derivedStateOf { shown.lineAt(now() + 120) } }
     // Feste Höhe, damit das Titelbild darüber nicht bei jeder Zeile springt
     Box(
@@ -215,22 +222,23 @@ internal fun LiveLyric(s: PlayerState, hub: PlayerHub, onSearch: () -> Unit, onO
                 when {
                     line == null -> Unit
                     line.text.isEmpty() -> Dots(line, true, now)
-                    else -> SweepText(line.text, line.words, true, now, smallStyle(1), TextAlign.Center, maxLines = 2) { 1f }
+                    else -> SweepText(line.text, line.words, true, now, motion, smallStyle(1), TextAlign.Center, maxLines = 2) { 1f }
                 }
             }
         }
     }
 }
 
-/** Bei jedem Bild die genaue Stelle; gelesen wird sie nur beim Zeichnen, damit nichts neu aufgebaut wird. */
+/** Bei jedem Bild die Stelle im Lied (gleichmäßig, siehe [SmoothClock]); gelesen wird sie nur beim Zeichnen, damit nichts neu aufgebaut wird. */
 @Composable
 private fun lyricClock(hub: PlayerHub, playing: Boolean, shift: Long): () -> Long {
     var at by remember { mutableLongStateOf(hub.positionNow()) }
     val offset by rememberUpdatedState(shift)
     LaunchedEffect(playing) {
-        if (playing) while (true) withInfiniteAnimationFrameNanos { at = hub.positionNow() }
+        if (playing) while (true) withInfiniteAnimationFrameNanos { at = hub.lyricPosition(it) }
+        // Angehalten: nur noch folgen, wenn jemand im Lied springt
+        else hub.position.collect { if (abs(it - at) > 400) at = it }
     }
-    LaunchedEffect(Unit) { hub.position.collect { at = it } }
     return remember { { at + offset } }
 }
 
@@ -264,6 +272,7 @@ private fun SyncedLyrics(
     translation: (LyricLine) -> String?,
 ) {
     val now = lyricClock(hub, playing, shift)
+    val motion by hub.lyricMotion.collectAsState()
 
     val current by remember(lyrics) { derivedStateOf { lyrics.lineAt(now() + 120) } }
     val list = rememberLazyListState()
@@ -297,7 +306,7 @@ private fun SyncedLyrics(
                     derivedStateOf { i == current || (line.words.isNotEmpty() && now() in line.timeMs until maxOf(line.endMs, line.background?.endMs ?: 0)) }
                 }
                 LineBlock(
-                    line, active, distance = if (follow) abs(i - current.coerceAtLeast(0)) else 0, size, now,
+                    line, active, distance = if (follow) abs(i - current.coerceAtLeast(0)) else 0, size, now, motion,
                     roman(line), translation(line),
                     onClick = { follow = true; hub.seek((line.timeMs - shift).coerceAtLeast(0)) },
                 )
@@ -309,7 +318,7 @@ private fun SyncedLyrics(
 
 @Composable
 private fun LineBlock(
-    line: LyricLine, active: Boolean, distance: Int, size: Int, now: () -> Long,
+    line: LyricLine, active: Boolean, distance: Int, size: Int, now: () -> Long, motion: LyricMotion,
     roman: String?, translation: String?, onClick: () -> Unit,
 ) {
     val scale = animateFloatAsState(if (active) 1f else 0.94f, tween(350), label = "scale")
@@ -335,10 +344,10 @@ private fun LineBlock(
         if (line.text.isEmpty()) return@Column Dots(line, active, now)
         val small = Modifier.fillMaxWidth().padding(horizontal = 8.dp)
         roman?.let { Text(it, small.graphicsLayer { this.alpha = alpha.value }, style = smallStyle(size), textAlign = align, color = Color.White.copy(alpha = 0.8f)) }
-        SweepText(line.text, line.words, active, now, lineStyle(size), align) { alpha.value }
+        SweepText(line.text, line.words, active, now, motion, lineStyle(size), align) { alpha.value }
         // Hintergrundgesang erscheint nur, solange die Zeile dran ist
         Column(Modifier.fillMaxWidth().animateContentSize(tween(300))) {
-            line.background?.takeIf { active }?.let { SweepText(it.text, it.words, true, now, smallStyle(size), align) { 0.85f } }
+            line.background?.takeIf { active }?.let { SweepText(it.text, it.words, true, now, motion, smallStyle(size), align) { 0.85f } }
         }
         translation?.let { Text(it, small.padding(top = 2.dp).graphicsLayer { this.alpha = alpha.value }, style = smallStyle(size), textAlign = align, color = Color.White.copy(alpha = 0.7f)) }
     }
@@ -365,12 +374,34 @@ private fun Dots(line: LyricLine, active: Boolean, now: () -> Long) = Row(
 }
 
 /** Ein Stück eines Worts in einer Bildschirmzeile. [from]/[to]: Fläche, die es beim Zeichnen belegt. */
-private class Piece(val start: Long, val end: Long, val left: Float, val right: Float, val rtl: Boolean, val row: Int) {
+private class Piece(val start: Long, val end: Long, val word: LyricWord, val left: Float, val right: Float, val rtl: Boolean, val row: Int) {
     var from = 0f
     var to = 0f
 }
 
-private fun piecesOf(layout: TextLayoutResult, words: List<LyricWord>): List<List<Piece>> {
+/** Eine Bildschirmzeile. [path]: Weg der hellen Kante (von rechts nach links gespiegelt), null bei gemischter Schreibrichtung. */
+private class SweepRow(val pieces: List<Piece>) {
+    val index = pieces[0].row
+    val left = pieces.first().left
+    val right = pieces.last().right
+    val end = pieces.maxOf { it.end }
+    val rtl = pieces[0].rtl
+    val path: FlowPath? = if (pieces.any { it.rtl != rtl }) null else {
+        val way = if (rtl) pieces.reversed() else pieces
+        fun near(p: Piece) = (if (rtl) right - p.right else p.left - left).toDouble()
+        fun far(p: Piece) = (if (rtl) right - p.left else p.right - left).toDouble()
+        val knots = ArrayList<Pair<Double, Double>>()
+        way.forEachIndexed { i, p ->
+            knots += p.start.toDouble() to if (i == 0) 0.0 else (far(way[i - 1]) + near(p)) / 2
+            // Vor einer Pause am Ende des Worts ankommen, sonst ohne Halt ins nächste
+            val next = way.getOrNull(i + 1)
+            if (next == null || next.start - p.end > 250) knots += p.end.toDouble() to far(p)
+        }
+        FlowPath.of(knots)
+    }
+}
+
+private fun rowsOf(layout: TextLayoutResult, words: List<LyricWord>): List<SweepRow> {
     val all = ArrayList<Piece>()
     // Abgeschnittenes (…) zählt nicht mit
     val length = layout.getLineEnd(layout.lineCount - 1, visibleEnd = true)
@@ -384,27 +415,27 @@ private fun piecesOf(layout: TextLayoutResult, words: List<LyricWord>): List<Lis
             val boxes = chars.map(layout::getBoundingBox)
             fun time(c: Int) = w.startMs + (w.endMs - w.startMs) * (c - first) / (last - first)
             all += Piece(
-                time(chars.first()), time(chars.last() + 1), boxes.minOf { it.left }, boxes.maxOf { it.right },
+                time(chars.first()), time(chars.last() + 1), w, boxes.minOf { it.left }, boxes.maxOf { it.right },
                 layout.getBidiRunDirection(chars.first()) == ResolvedTextDirection.Rtl, row,
             )
         }
     }
     return all.groupBy { it.row }.toSortedMap().values.map { row ->
-        row.sortedBy { it.left }.also { sorted ->
-            sorted.forEachIndexed { i, p ->
-                p.from = if (i == 0) Float.NEGATIVE_INFINITY else sorted[i - 1].to
-                p.to = sorted.getOrNull(i + 1)?.let { (p.right + it.left) / 2 } ?: Float.POSITIVE_INFINITY
-            }
+        val sorted = row.sortedBy { it.left }
+        sorted.forEachIndexed { i, p ->
+            p.from = if (i == 0) Float.NEGATIVE_INFINITY else sorted[i - 1].to
+            p.to = sorted.getOrNull(i + 1)?.let { (p.right + it.left) / 2 } ?: Float.POSITIVE_INFINITY
         }
+        SweepRow(sorted)
     }
 }
 
-/** Text, dessen Wörter sich von links nach rechts füllen, dabei leicht anheben und leuchten. */
+/** Text, dessen Wörter mit der Musik hell werden, je nach [motion] fließend, mit scharfer Kante oder wortweise. */
 @Composable
-private fun SweepText(text: String, words: List<LyricWord>, active: Boolean, now: () -> Long, style: TextStyle, align: TextAlign, maxLines: Int = Int.MAX_VALUE, alpha: () -> Float) {
+internal fun SweepText(text: String, words: List<LyricWord>, active: Boolean, now: () -> Long, motion: LyricMotion, style: TextStyle, align: TextAlign, maxLines: Int = Int.MAX_VALUE, alpha: () -> Float) {
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
-    val pieces = remember(layout, words) { layout?.takeIf { words.isNotEmpty() && it.layoutInput.text.text == text }?.let { piecesOf(it, words) }.orEmpty() }
-    val sweep = active && pieces.isNotEmpty()
+    val rows = remember(layout, words) { layout?.takeIf { words.isNotEmpty() && it.layoutInput.text.text == text }?.let { rowsOf(it, words) }.orEmpty() }
+    val sweep = active && rows.isNotEmpty()
     Text(
         text,
         Modifier
@@ -413,25 +444,27 @@ private fun SweepText(text: String, words: List<LyricWord>, active: Boolean, now
                 this.alpha = if (sweep) 1f else alpha()
                 compositingStrategy = if (sweep) CompositingStrategy.Offscreen else CompositingStrategy.Auto
             }
-            .drawWithContent { if (sweep) layout?.let { drawSweep(it, pieces, now(), 8.dp.toPx()) } else drawContent() }
+            .drawWithContent { if (sweep) layout?.let { drawSweep(it, rows, now(), motion, 8.dp.toPx()) } else drawContent() }
             .padding(horizontal = 8.dp, vertical = 2.dp),
         onTextLayout = { layout = it },
         maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,
         textAlign = align,
         color = Color.White,
-        style = if (active) style.copy(shadow = Shadow(Color.White.copy(alpha = 0.4f), blurRadius = 22f)) else style,
+        style = if (active && motion == LyricMotion.FLOW) style.copy(shadow = Shadow(Color.White.copy(alpha = 0.4f), blurRadius = 22f)) else style,
     )
 }
 
-private fun ContentDrawScope.drawSweep(layout: TextLayoutResult, rows: List<List<Piece>>, now: Long, padX: Float) {
+private fun ContentDrawScope.drawSweep(layout: TextLayoutResult, rows: List<SweepRow>, now: Long, motion: LyricMotion, padX: Float) {
     val padY = 2.dp.toPx()
-    val soft = 18.dp.toPx()
-    val lift = 2.dp.toPx()
+    val flow = motion == LyricMotion.FLOW
+    val lift = if (flow) 2.dp.toPx() else 0f
+    val dim = Color.White.copy(alpha = DIM)
     rows.forEachIndexed { n, row ->
-        val top = if (n == 0) 0f else layout.getLineTop(row[0].row) + padY
-        val bottom = if (n == rows.lastIndex) size.height else layout.getLineTop(rows[n + 1][0].row) + padY
-        for (p in row) {
+        val top = if (n == 0) 0f else layout.getLineTop(row.index) + padY
+        val bottom = if (n == rows.lastIndex) size.height else layout.getLineTop(rows[n + 1].index) + padY
+        val whole = flow && row.path != null
+        for (p in row.pieces) {
             val done = if (now >= p.end) 1f else if (now <= p.start) 0f else (now - p.start).toFloat() / (p.end - p.start)
             val from = (p.from + padX).coerceIn(0f, size.width)
             val to = (p.to + padX).coerceIn(0f, size.width)
@@ -439,20 +472,69 @@ private fun ContentDrawScope.drawSweep(layout: TextLayoutResult, rows: List<List
             clipRect(from, top, to, bottom) {
                 translate(top = -lift * FastOutSlowInEasing.transform(done)) { this@drawSweep.drawContent() }
             }
-            if (done >= 1f) continue
-            // Heller Teil bis [head], danach weich ausblenden
-            val way = (p.right - p.left + soft) * done
-            val dim = Color.White.copy(alpha = DIM)
-            val brush = if (p.rtl) {
-                val head = p.right + padX - way
-                Brush.horizontalGradient(listOf(dim, Color.White), head, head + soft)
-            } else {
-                val head = p.left + padX + way
-                Brush.horizontalGradient(listOf(Color.White, dim), head - soft, head)
+            if (whole) continue
+            val area = Size(to - from, bottom - top)
+            if (motion == LyricMotion.WORD || motion == LyricMotion.KARAOKE) {
+                // Ganzes Wort auf einmal, kurz eingeblendet; Karaoke blendet es danach wieder ab
+                val on = ((now - p.word.startMs) / 120f).coerceIn(0f, 1f)
+                val off = if (motion == LyricMotion.KARAOKE) ((now - p.word.endMs) / 200f).coerceIn(0f, 1f) else 0f
+                drawRect(Color.White.copy(alpha = DIM + (1 - DIM) * on * (1 - off)), Offset(from, top), area, blendMode = BlendMode.DstIn)
+                continue
             }
-            drawRect(brush, Offset(from, top), Size(to - from, bottom - top), blendMode = BlendMode.DstIn)
+            if (done >= 1f) continue
+            val soft = if (flow) 18.dp.toPx() else 1.dp.toPx()
+            drawRect(edge(p.left + padX, p.right + padX, done * (p.right - p.left), done, soft, p.rtl, dim), Offset(from, top), area, blendMode = BlendMode.DstIn)
         }
+        if (!whole || now >= row.end) return@forEachIndexed
+        // Eine einzige weiche Kante gleitet durch die ganze Zeile
+        val way = row.path!!.at(now.toDouble()).toFloat()
+        val width = row.right - row.left
+        val brush = edge(row.left + padX, row.right + padX, way, if (width > 0) way / width else 1f, 30.dp.toPx(), row.rtl, dim)
+        drawRect(brush, Offset(0f, top), Size(size.width, bottom - top), blendMode = BlendMode.DstIn)
     }
+}
+
+/** Heller Teil bis zur Kante, danach blass. Die Kante ist am Anfang ganz davor und am Ende ganz dahinter. */
+private fun edge(left: Float, right: Float, way: Float, done: Float, soft: Float, rtl: Boolean, dim: Color): Brush =
+    if (rtl) {
+        val head = right - way - soft * done
+        Brush.horizontalGradient(listOf(dim, Color.White), head, head + soft)
+    } else {
+        val head = left + way + soft * done
+        Brush.horizontalGradient(listOf(Color.White, dim), head - soft, head)
+    }
+
+private val motionNames = listOf(R.string.lyrics_motion_flow, R.string.lyrics_motion_sharp, R.string.lyrics_motion_word, R.string.lyrics_motion_karaoke)
+
+/** Auswahl, wie der Text mitläuft. */
+@Composable
+internal fun MotionChips(hub: PlayerHub) {
+    val motion by hub.lyricMotion.collectAsState()
+    ChipRow {
+        LyricMotion.entries.forEach { m -> FilterChip(motion == m, onClick = { hub.setLyricMotion(m) }, label = { Text(tr(motionNames[m.ordinal])) }) }
+    }
+}
+
+/** Beispielzeile, die in der gewählten Art läuft. */
+@Composable
+internal fun MotionPreview(hub: PlayerHub) {
+    val motion by hub.lyricMotion.collectAsState()
+    val text = tr(R.string.lyrics_motion_sub)
+    val words = remember(text) {
+        var at = 300L
+        // Schriften ohne Leerzeichen: in kleinen Stücken
+        val parts = if (' ' in text) text.split(' ').let { p -> p.mapIndexed { i, w -> if (i < p.lastIndex) "$w " else w } } else text.chunked(2)
+        parts.map { p -> val ms = 140L + 55 * p.length; LyricWord(p, at, at + ms).also { at += ms } }
+    }
+    val around = words.last().endMs + 1200
+    var at by remember { mutableLongStateOf(0) }
+    LaunchedEffect(around) {
+        var begin = -1L
+        while (true) withInfiniteAnimationFrameNanos { if (begin < 0) begin = it; at = (it - begin) / 1_000_000 % around }
+    }
+    Box(
+        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp).background(Color(0xFF2A2440), RoundedCornerShape(16.dp)).padding(horizontal = 8.dp, vertical = 14.dp),
+    ) { SweepText(text, words, true, { at }, motion, smallStyle(2), TextAlign.Start) { 1f } }
 }
 
 /** Oben und unten weich ausblenden. */

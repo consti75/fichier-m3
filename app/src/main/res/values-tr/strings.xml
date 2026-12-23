@@ -576,4 +576,10 @@
     <string name="move_up">Yukarı taşı</string>
     <string name="move_down">Aşağı taşı</string>
     <string name="lyrics_online_sub">Şarkının adını, sanatçısını, albümünü ve uzunluğunu açık kaynaklara gönderir.</string>
+    <string name="lyrics_motion">Animasyon</string>
+    <string name="lyrics_motion_sub">Şarkı sözleri müzikle birlikte akıcı ilerler</string>
+    <string name="lyrics_motion_flow">Akıcı</string>
+    <string name="lyrics_motion_sharp">Keskin kenar</string>
+    <string name="lyrics_motion_word">Kelime kelime</string>
+    <string name="lyrics_motion_karaoke">Karaoke</string>
 </resources>

@@ -576,4 +576,10 @@
     <string name="move_up">Вверх</string>
     <string name="move_down">Вниз</string>
     <string name="lyrics_online_sub">Отправляет название, исполнителя, альбом и длину песни включённым источникам.</string>
+    <string name="lyrics_motion">Анимация</string>
+    <string name="lyrics_motion_sub">Текст плавно движется вместе с музыкой</string>
+    <string name="lyrics_motion_flow">Плавно</string>
+    <string name="lyrics_motion_sharp">Чёткий край</string>
+    <string name="lyrics_motion_word">Слово за словом</string>
+    <string name="lyrics_motion_karaoke">Караоке</string>
 </resources>

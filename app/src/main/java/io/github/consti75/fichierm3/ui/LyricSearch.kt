@@ -265,6 +265,9 @@ internal fun ColumnScope.SourceList(hub: PlayerHub) {
 @Composable
 internal fun LyricSettingsScreen(hub: PlayerHub, onBack: () -> Unit) = SubPage(tr(R.string.player_lyrics), onBack) {
     val on by hub.onlineLyrics.collectAsState()
+    Section(tr(R.string.lyrics_motion))
+    MotionPreview(hub)
+    MotionChips(hub)
     MenuSwitch(tr(R.string.lyrics_search_online), tr(R.string.lyrics_online_sub), on, hub::setOnlineLyrics)
     if (on) {
         Section(tr(R.string.lyrics_sources))

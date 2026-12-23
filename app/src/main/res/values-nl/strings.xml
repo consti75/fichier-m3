@@ -576,4 +576,10 @@
     <string name="move_up">Omhoog</string>
     <string name="move_down">Omlaag</string>
     <string name="lyrics_online_sub">Stuurt titel, artiest, album en lengte van het nummer naar de ingeschakelde bronnen.</string>
+    <string name="lyrics_motion">Animatie</string>
+    <string name="lyrics_motion_sub">De songtekst loopt vloeiend mee met de muziek</string>
+    <string name="lyrics_motion_flow">Vloeiend</string>
+    <string name="lyrics_motion_sharp">Scherpe rand</string>
+    <string name="lyrics_motion_word">Woord voor woord</string>
+    <string name="lyrics_motion_karaoke">Karaoke</string>
 </resources>

@@ -576,4 +576,10 @@
     <string name="move_up">Subir</string>
     <string name="move_down">Bajar</string>
     <string name="lyrics_online_sub">Envía título, artista, álbum y duración de la canción a las fuentes activadas.</string>
+    <string name="lyrics_motion">Animación</string>
+    <string name="lyrics_motion_sub">La letra fluye suavemente con la música</string>
+    <string name="lyrics_motion_flow">Fluida</string>
+    <string name="lyrics_motion_sharp">Borde nítido</string>
+    <string name="lyrics_motion_word">Palabra por palabra</string>
+    <string name="lyrics_motion_karaoke">Karaoke</string>
 </resources>

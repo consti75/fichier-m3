@@ -1,0 +1,2 @@
+- Lyrics now flow smoothly instead of stopping and jumping ahead on some phones
+- Choose the animation: flowing, sharp edge, word by word or karaoke (Settings → Lyrics)

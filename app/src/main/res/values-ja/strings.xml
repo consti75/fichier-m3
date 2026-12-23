@@ -576,4 +576,10 @@
     <string name="move_up">上へ移動</string>
     <string name="move_down">下へ移動</string>
     <string name="lyrics_online_sub">曲名、アーティスト、アルバム、長さを、オンにした提供元に送信します。</string>
+    <string name="lyrics_motion">アニメーション</string>
+    <string name="lyrics_motion_sub">歌詞が音楽に合わせてなめらかに流れます</string>
+    <string name="lyrics_motion_flow">なめらか</string>
+    <string name="lyrics_motion_sharp">くっきり</string>
+    <string name="lyrics_motion_word">単語ごと</string>
+    <string name="lyrics_motion_karaoke">カラオケ</string>
 </resources>

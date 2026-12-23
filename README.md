@@ -68,7 +68,7 @@ What is new in each version: [release notes](.github/releases) and the [releases
 - **Music**: view with large cover in matching colours, mini player, queue, shuffle, repeat, whole folders
   as a playlist, background playback with controls on the lock screen
 - **Word-by-word lyrics**: words fill in time with the music, right below the cover or full screen, with
-  duets, backing vocals, translation, tap a line to jump there. From the file, a matching `.lrc` or `.ttml` file, or online from eight
+  duets, backing vocals, translation, tap a line to jump there. Four animations (flowing, sharp edge, word by word, karaoke). From the file, a matching `.lrc` or `.ttml` file, or online from eight
   sources (LyricsPlus, lrc.red, AMLL, LRCLIB, Unison, NetEase, KuGou, LunaBeat) that can be sorted and turned off
 - **Find lyrics yourself**: enter title and artist, compare the results of all sources and pick one per song
 - **Videos**: subtitles, audio tracks, picture-in-picture, gestures for brightness, volume and seeking,

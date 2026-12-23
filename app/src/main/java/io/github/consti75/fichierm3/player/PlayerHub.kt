@@ -45,6 +45,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.UUID
+import kotlin.math.roundToLong
 
 /** Ein Titel der Warteschlange mit dem, was im selben Ordner dazugehört. */
 data class Track(
@@ -174,6 +175,17 @@ class PlayerHub private constructor(private val context: Context) {
     /** Genaue Stelle jetzt (für mitlaufende Songtexte), nicht nur alle 200 ms wie [position]. */
     fun positionNow(): Long = exo?.currentPosition ?: _position.value
 
+    private val lyricClock = SmoothClock()
+    private var jumps = 0
+
+    /** Stelle für mitlaufende Songtexte im Bild mit der Zeit [frame]: läuft gleichmäßig, auch wenn der Player in Sätzen meldet. */
+    fun lyricPosition(frame: Long): Long =
+        lyricClock.tick(frame, positionNow(), exo?.isPlaying == true, _state.value.speed, jumps).roundToLong()
+
+    private val _lyricMotion by lazy { MutableStateFlow(LyricMotion.entries.find { it.name == lyricPrefs.getString("motion", null) } ?: LyricMotion.FLOW) }
+    val lyricMotion: StateFlow<LyricMotion> get() = _lyricMotion
+    fun setLyricMotion(m: LyricMotion) { _lyricMotion.value = m; lyricPrefs.edit().putString("motion", m.name).apply() }
+
     // Anzeige der Songtexte: Schriftgröße (0…2), Lautschrift, Übersetzung, Zeitversatz je Titel
     private val lyricPrefs = context.getSharedPreferences("lyrics", Context.MODE_PRIVATE)
     var lyricSize: Int
@@ -296,7 +308,7 @@ class PlayerHub private constructor(private val context: Context) {
     fun pause() = exo?.pause() ?: Unit
     fun next() = player().seekToNext()
     fun previous() = player().seekToPrevious()
-    fun seek(ms: Long) { player().seekTo(ms.coerceAtLeast(0)); _position.value = ms }
+    fun seek(ms: Long) { jumps++; player().seekTo(ms.coerceAtLeast(0)); _position.value = ms }
     fun skip(ms: Long) = seek((player().currentPosition + ms).coerceIn(0, player().duration.coerceAtLeast(0)))
 
     fun jumpTo(index: Int) {
@@ -447,6 +459,7 @@ class PlayerHub private constructor(private val context: Context) {
         }
 
         override fun onPositionDiscontinuity(old: Player.PositionInfo, new: Player.PositionInfo, reason: Int) {
+            if (reason != Player.DISCONTINUITY_REASON_SILENCE_SKIP) jumps++
             val left = _state.value.queue.getOrNull(old.mediaItemIndex)
             if (old.mediaItemIndex != new.mediaItemIndex && left != null) positions.save(left.file.url, old.positionMs, 0)
         }
@@ -604,7 +617,7 @@ class PlayerHub private constructor(private val context: Context) {
     }
 
     /** Beispiel für Screenshots im Demo-Modus. */
-    internal fun showDemo(state: PlayerState, at: Long) { _state.value = state; _position.value = at }
+    internal fun showDemo(state: PlayerState, at: Long) { jumps++; _state.value = state; _position.value = at }
 
     companion object {
         const val SEEK_MS = 10_000L

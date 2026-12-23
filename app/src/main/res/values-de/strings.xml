@@ -576,4 +576,10 @@
     <string name="move_up">Nach oben</string>
     <string name="move_down">Nach unten</string>
     <string name="lyrics_online_sub">Sendet Titel, Interpret, Album und Länge des Lieds an die eingeschalteten Quellen.</string>
+    <string name="lyrics_motion">Bewegung</string>
+    <string name="lyrics_motion_sub">Der Songtext läuft fließend mit der Musik mit</string>
+    <string name="lyrics_motion_flow">Fließend</string>
+    <string name="lyrics_motion_sharp">Scharfe Kante</string>
+    <string name="lyrics_motion_word">Wort für Wort</string>
+    <string name="lyrics_motion_karaoke">Karaoke</string>
 </resources>

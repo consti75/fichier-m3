@@ -39,6 +39,7 @@ ein Redmi-Smartphone (Android 16, HyperOS 3) und ein Xiaomi Pad 6.
 - `player/LyricSources.kt` – Songtext-Quellen (`LyricSource`, `OnlineLyrics.find` fragt versetzt nach Reihenfolge und endet beim
   ersten Text Wort für Wort, `SongMatch` vergleicht Namen auch über Schriften hinweg, `OwnLyrics` = Wahl von Hand je Datei).
   `ui/LyricSearch.kt` – Suche von Hand, Quellen sortieren. Quellen ändern sich: mit echter Abfrage prüfen, nicht raten
+- `player/LyricClock.kt` – `SmoothClock` (gleichmäßige Uhr für Songtexte), `FlowPath` (Weg der hellen Kante), `LyricMotion` (vier Arten)
 - `ui/AppMenu.kt` – alle Menüs (`AppMenu`, `MenuItem`, `MenuTiles`, `MenuPages`): öffnen sich an der Berührung (`TouchPoint`)
 - `ui/GlassBar.kt` – Glas-Bausteine (`GlassPillBar`, `glassTopBar`, `glassPanel`, `GlassGroup`, `GlassFab`, `GlassBackdrop`, Haze-Unschärfe)
 - `transfer/` – Downloads/Uploads: Liste (JSON-Datei), `TransferRunner` (Ablauf), `TransferJobService` (ab Android 14)
@@ -142,6 +143,9 @@ Lehre: Neue Funktionen müssen ohne Suchen sichtbar sein.
 Werk an. Prüffall des Besitzers: „二口魔菜 Futakuchi Mana - QUEEN.opus“ (163 s) – LRCLIB kennt es nicht, LyricsPlus/lrc.red nur
 unter „二口魔菜“. Nicht eingebaut: bLyrics (API-Schlüssel), SimpMusic (nur eigene Apps), Spotify/Deezer/Musixmatch/Apple direkt
 (Konto oder Token), PetitLyrics (Kennung der offiziellen App), QQ direkt (abgelehnt), Kuwo (fand nichts), Genius (403, ohne Zeiten).
+1.11.1: Songtext ruckelte. Video des Besitzers Bild für Bild gemessen: `ExoPlayer.currentPosition` steht auf seinem Redmi rund
+260 ms still und springt dann um etwa 300 ms. Mitlaufendes deshalb nie direkt an `currentPosition` hängen, sondern an
+`PlayerHub.lyricPosition(frame)`. Dazu Auswahl der Bewegung wie bei Morphe.
 Bewusst nicht: Chromecast (unfreier Google-Code, würde F-Droid ausschließen).
 0.4.2: Menüs von unten als eigenes `AppSheet` statt ModalBottomSheet (Tipps gingen weiter verloren).
 Hinweis: 1fichier.com ist aus der Claude-Umgebung nicht erreichbar, der Aufbau der Preisseite

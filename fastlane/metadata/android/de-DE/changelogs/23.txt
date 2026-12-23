@@ -1,0 +1,2 @@
+- Songtexte laufen jetzt flüssig, statt auf manchen Handys stehen zu bleiben und zu springen
+- Bewegung wählen: fließend, scharfe Kante, Wort für Wort oder Karaoke (Einstellungen → Songtext)

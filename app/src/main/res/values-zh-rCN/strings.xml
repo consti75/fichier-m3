@@ -576,4 +576,10 @@
     <string name="move_up">上移</string>
     <string name="move_down">下移</string>
     <string name="lyrics_online_sub">将歌曲的歌名、歌手、专辑和时长发送给已开启的来源。</string>
+    <string name="lyrics_motion">动画</string>
+    <string name="lyrics_motion_sub">歌词随着音乐流畅地滚动</string>
+    <string name="lyrics_motion_flow">流畅</string>
+    <string name="lyrics_motion_sharp">清晰边缘</string>
+    <string name="lyrics_motion_word">逐词</string>
+    <string name="lyrics_motion_karaoke">卡拉OK</string>
 </resources>
