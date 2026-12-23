@@ -12,9 +12,10 @@ ein Redmi-Smartphone (Android 16, HyperOS 3) und ein Xiaomi Pad 6.
   `SIGNING_PASSWORD` (Alias `fichierm3`, PKCS12). Artifact `fichier-m3-apk`.
 - Lokal: `./gradlew assembleRelease` bzw. `assembleDebug` (Android SDK 37.2, JDK 17+). Ohne die
   Umgebungsvariablen `SIGNING_KEYSTORE`/`SIGNING_PASSWORD` wird mit dem Debug-Schlüssel signiert.
-- Release: Workflow `.github/workflows/release.yml` (von Hand starten, „Run workflow“) baut die
-  signierte APK und legt Release `v<versionName>` an (Text: `.github/release-notes.md`). Claude darf in
-  dieser Umgebung keine Releases anlegen (GitHub-API 403) – der Besitzer startet den Workflow.
+- Release: läuft von selbst (Wunsch des Besitzers). `.github/workflows/release.yml` veröffentlicht bei jedem Push auf `main`
+  die Version aus `app/build.gradle.kts`, wenn es dazu noch keinen Release gibt (Text: `.github/release-notes.md` und
+  `.github/releases/`). Also: neue Version erst auf dem Arbeitszweig bauen lassen, dann nach `main` schieben und prüfen, ob
+  der Release da ist. Achtung: Was auf `main` eine neue Versionsnummer hat, bekommen alle Nutzer als Update.
 - Debug-Builds ruckeln bei Compose deutlich: Leistung immer mit Release-Build beurteilen.
 
 ## Code
@@ -178,5 +179,5 @@ Jede Version sagt, was neu ist. Zu jeder Versionsnummer gehören:
 - Funktionen, die der Besitzer aus der Web-Oberfläche vermisst und die die API nicht bietet:
   bei ihm konkret nachfragen, welche das sind. Die App-Analyse hilft nur für das, was die
   offizielle App selbst kann.
-- Repo ist seit 23.12.2026 öffentlich (Verlauf vorher auf Geheimnisse geprüft), Release v1.10.0 ist da. Für F-Droid fehlt
+- Repo ist seit 23.12.2026 öffentlich (Verlauf vorher auf Geheimnisse geprüft), Releases ab v1.10.0 sind da. Für F-Droid fehlt
   nur noch der Antrag (siehe `docs/FDROID.md`). Lizenz: GPLv3 (`LICENSE`).

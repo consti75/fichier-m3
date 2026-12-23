@@ -1,17 +1,55 @@
 name: Release veröffentlichen
 
-# Von Hand starten: GitHub → Actions → „Release veröffentlichen“ → „Run workflow“ (Branch wählen).
-# Baut die signierte APK und legt einen normalen Release (kein Vorab-Release) mit der
-# Versionsnummer aus app/build.gradle.kts an, z. B. v1.0 mit fichier-m3-1.0.apk.
+# Läuft von selbst: Sobald auf main eine Versionsnummer (app/build.gradle.kts) steht, zu der es noch
+# keinen Release gibt, wird die signierte APK gebaut und als normaler Release veröffentlicht,
+# z. B. v1.0 mit fichier-m3-1.0.apk. Gibt es den Release schon, passiert nichts.
+# Von Hand geht es weiterhin: GitHub → Actions → „Release veröffentlichen“ → „Run workflow“.
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+
+# Nie zwei Releases gleichzeitig
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
-  release:
+  check:
     runs-on: ubuntu-latest
+    outputs:
+      new: ${{ steps.version.outputs.new }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: version
+        name: Neue Version?
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts | head -1)
+          if [ -z "$VERSION" ]; then
+            echo "::error::Keine Versionsnummer in app/build.gradle.kts gefunden."
+            exit 1
+          fi
+          # Nur „nicht gefunden“ heißt neu; bei anderen Fehlern (Netz, Rechte) lieber abbrechen
+          TAGS=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name')
+          if echo "$TAGS" | grep -qxF "v$VERSION"; then
+            echo "Release v$VERSION gibt es schon."
+            echo "new=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "Neue Version: $VERSION"
+            echo "new=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  release:
+    needs: check
+    if: needs.check.outputs.new == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
@@ -33,6 +71,16 @@ jobs:
         env:
           SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
         run: ./gradlew assembleRelease
+      - name: Signatur prüfen
+        run: |
+          # Mit einem anderen Schlüssel ließe sich das Update nicht über die alte Version installieren
+          EXPECTED=d9f3c7b40145e1fa4ea99f452376eb8dd83e3b2dca31cf808dbdce982a4e2d06
+          TOOL=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$TOOL" verify --print-certs app/build/outputs/apk/release/app-release.apk | tee certs.txt
+          if ! grep -q "$EXPECTED" certs.txt; then
+            echo "::error::Die APK ist nicht mit dem festen Schlüssel signiert."
+            exit 1
+          fi
       - name: Release anlegen
         env:
           GH_TOKEN: ${{ github.token }}

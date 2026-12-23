@@ -7,8 +7,8 @@ in `fastlane/metadata/android/<sprache>/` (F-Droid liest sie von dort). Für jed
 ## Was noch nötig ist
 
 1. ~~Repo öffentlich machen~~ (erledigt am 23.12.2026).
-2. **Git-Tag je Version** (`v1.10.0` ist da). Der Release-Workflow legt ihn an (Actions → Release →
-   „Run workflow“). F-Droid baut genau diesen Stand.
+2. **Git-Tag je Version** (`v1.10.0` ist da). Der Release-Workflow legt ihn von selbst an, sobald
+   eine neue Versionsnummer auf `main` liegt. F-Droid baut genau diesen Stand.
 3. **Antrag bei F-Droid**: `docs/fdroid/io.github.consti75.fichierm3.yml` als
    `metadata/io.github.consti75.fichierm3.yml` in einem Fork von
    <https://gitlab.com/fdroid/fdroiddata> ablegen und einen Merge-Request öffnen. Dafür braucht es ein
