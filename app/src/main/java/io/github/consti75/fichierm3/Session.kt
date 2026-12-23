@@ -8,23 +8,34 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /** Hält den API-Zugang der ganzen App (Oberfläche und Hintergrund-Übertragungen). */
 class Session private constructor(private val context: Context) {
-    private val vault = KeyVault(context)
+    val vault = KeyVault(context)
     private val prefs = context.getSharedPreferences("session", Context.MODE_PRIVATE)
     private val _demo = MutableStateFlow(prefs.getBoolean("demo", false))
     /** Demo-Modus: Beispieldaten statt des eigenen Kontos (für Screenshots). */
     val demo: StateFlow<Boolean> = _demo.asStateFlow()
-    private val _api = MutableStateFlow(if (_demo.value) DemoApi() else vault.load()?.let { FichierApi(it) })
+    private val _api = MutableStateFlow(if (_demo.value) DemoApi() else storedApi())
     val api: StateFlow<FichierApi?> = _api.asStateFlow()
+
+    /** Zugang mit gespeichertem Schlüssel; entschlüsselt wird erst bei der ersten Anfrage. */
+    private fun storedApi(): FichierApi? =
+        if (vault.exists()) FichierApi { vault.load() ?: throw ApiException(tr(R.string.err_unauthorized), 401) } else null
 
     /** Entwickler-Optionen in den Einstellungen sichtbar (7× auf die Versionsnummer tippen). */
     var developer: Boolean
         get() = prefs.getBoolean("developer", false)
         set(value) { prefs.edit().putBoolean("developer", value).apply() }
 
+    /** Gemerkte Dateilisten gehören zum Konto: bei jedem Wechsel löschen. */
+    private fun clearLocalData() {
+        ListingStore.get(context).clear()
+        AccountIndex.get(context).clear()
+    }
+
     fun setDemo(on: Boolean) {
+        clearLocalData()
         prefs.edit().putBoolean("demo", on).apply()
         _demo.value = on
-        _api.value = if (on) DemoApi() else vault.load()?.let { FichierApi(it) }
+        _api.value = if (on) DemoApi() else storedApi()
         FichierDocumentsProvider.notifyRootsChanged(context)
     }
 
@@ -35,6 +46,7 @@ class Session private constructor(private val context: Context) {
         val candidate = FichierApi(key.trim())
         val root = candidate.list(0)
         vault.save(key.trim())
+        clearLocalData()
         prefs.edit().putBoolean("demo", false).apply()
         _demo.value = false
         _api.value = candidate
@@ -52,6 +64,7 @@ class Session private constructor(private val context: Context) {
     fun logout() {
         if (_demo.value) { setDemo(false); return }
         vault.clear()
+        clearLocalData()
         _api.value = null
         FichierDocumentsProvider.notifyRootsChanged(context)
     }

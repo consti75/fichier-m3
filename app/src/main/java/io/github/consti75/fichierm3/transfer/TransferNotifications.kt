@@ -21,33 +21,58 @@ class TransferNotifications(private val context: Context) {
 
     fun idFor(transferId: String) = 1000 + (transferId.hashCode() and 0x7fffff)
 
-    fun progress(t: Transfer): Notification {
-        val title = when (t.kind) {
-            TransferKind.DOWNLOAD -> context.getString(R.string.notif_downloading, t.name)
-            TransferKind.UPLOAD -> context.getString(R.string.notif_uploading, t.name)
+    /** Eine Benachrichtigung für alles, was gerade läuft. */
+    fun summary(running: List<Transfer>): Notification {
+        val one = running.singleOrNull()
+        val title = when {
+            running.isEmpty() -> context.getString(R.string.status_waiting)
+            one?.kind == TransferKind.DOWNLOAD -> context.getString(R.string.notif_downloading, one.name)
+            one != null -> context.getString(R.string.notif_uploading, one.name)
+            else -> context.getString(R.string.notif_many, running.size)
         }
-        val text = if (t.total > 0) {
-            "${Formatter.formatShortFileSize(context, t.done)} / ${Formatter.formatShortFileSize(context, t.total)}" +
-                if (t.speed > 0) " · ${Formatter.formatShortFileSize(context, t.speed)}/s" else ""
-        } else {
-            context.getString(R.string.status_waiting)
-        }
-        return NotificationCompat.Builder(context, CHANNEL_PROGRESS)
-            .setSmallIcon(if (t.kind == TransferKind.DOWNLOAD) android.R.drawable.stat_sys_download else android.R.drawable.stat_sys_upload)
+        val done = running.sumOf { it.done }
+        val total = running.sumOf { it.total.coerceAtLeast(it.done) }
+        val speed = running.sumOf { it.speed }
+        val known = running.isNotEmpty() && running.all { it.total > 0 }
+        val builder = NotificationCompat.Builder(context, CHANNEL_PROGRESS)
+            .setSmallIcon(
+                if (running.isNotEmpty() && running.all { it.kind == TransferKind.UPLOAD }) android.R.drawable.stat_sys_upload
+                else android.R.drawable.stat_sys_download,
+            )
             .setContentTitle(title)
-            .setContentText(text)
             .setOnlyAlertOnce(true)
             .setOngoing(true)
             .setSilent(true)
             .setContentIntent(openApp())
-            .setProgress(100, (t.progress * 100).toInt(), t.total <= 0)
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
-            .build()
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+            .setProgress(100, if (known) (done * 100 / total.coerceAtLeast(1)).toInt() else 0, !known)
+        if (known) {
+            builder.setContentText(
+                "${Formatter.formatShortFileSize(context, done)} / ${Formatter.formatShortFileSize(context, total)}" +
+                    if (speed > 0) " · ${Formatter.formatShortFileSize(context, speed)}/s" else "",
+            )
+        }
+        return builder.build()
     }
 
-    fun showProgress(t: Transfer) = notify(idFor(t.id), progress(t))
+    fun showSummary(running: List<Transfer>) = notify(SUMMARY_ID, summary(running))
 
-    fun cancelProgress(transferId: String) = manager.cancel(idFor(transferId))
+    /** Große Dateien schaffen es im Hintergrund nicht: App öffnen lässt sie ohne Zeitgrenze weiterlaufen. */
+    fun openAppToContinue(count: Int) = notify(
+        STUCK_ID,
+        NotificationCompat.Builder(context, CHANNEL_DONE)
+            .setSmallIcon(android.R.drawable.stat_sys_upload)
+            .setContentTitle(context.getString(R.string.notif_stuck_title, count))
+            .setContentText(context.getString(R.string.notif_stuck_text))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(context.getString(R.string.notif_stuck_text)))
+            .setOnlyAlertOnce(true)
+            .setAutoCancel(true)
+            .setContentIntent(openApp())
+            .build(),
+    )
+
+    fun cancelStuck() = manager.cancel(STUCK_ID)
 
     fun finished(t: Transfer, success: Boolean) {
         val title = when {
@@ -91,6 +116,8 @@ class TransferNotifications(private val context: Context) {
     }
 
     companion object {
+        const val SUMMARY_ID = 900
+        private const val STUCK_ID = 901
         const val CHANNEL_PROGRESS = "transfers"
         const val CHANNEL_DONE = "transfers_done"
 

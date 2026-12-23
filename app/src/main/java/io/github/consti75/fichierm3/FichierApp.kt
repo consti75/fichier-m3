@@ -10,9 +10,7 @@ class FichierApp : Application() {
         super.onCreate()
         L.ctx = this
         TransferNotifications.createChannels(this)
-        if (Session.get(this).api.value != null) {
-            TransferManager.get(this).restoreQueue()
-        }
+        TransferManager.get(this).tidyUp()
         // Automatisches Sichern: Job (falls eingeschaltet) sicherstellen, z. B. nach einem Update der App.
         runCatching { Backup.get(this).schedule() }
     }

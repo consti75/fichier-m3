@@ -15,12 +15,13 @@ class DemoApi : FichierApi("demo") {
         return Demo.listings[folderId] ?: Listing(folderId, "", emptyList(), emptyList())
     }
 
-    override suspend fun fileInfo(url: String): FileInfo {
+    override suspend fun fileInfo(url: String, password: String?): FileInfo {
         val f = Demo.listings.values.flatMap { it.files }.firstOrNull { it.url == url } ?: blocked()
         return FileInfo(
             name = f.name, size = f.size, date = f.date, contentType = f.contentType,
             checksum = "3f8a1c0e9b7d4f2a6c5e8b1d0a9f7e3c", description = "", path = "/",
             hasPassword = f.hasPassword, url = f.url,
+            folderId = Demo.listings.values.first { f in it.files }.id,
         )
     }
 
@@ -31,7 +32,11 @@ class DemoApi : FichierApi("demo") {
     override suspend fun remoteUploads(): List<RemoteUploadRequest> =
         listOf(RemoteUploadRequest(1, "2026-12-01 18:20:00", "2026-12-01 18:21:00"))
 
-    override suspend fun createFolder(parentId: Long, name: String) = blocked()
+    override suspend fun createFolder(parentId: Long, name: String): Long? = blocked()
+    override suspend fun allFiles(): List<RemoteFile> = Demo.listings.values.flatMap { it.files }
+    override suspend fun publicFolder(id: String, password: String?): List<RemoteFile> = blocked()
+    override suspend fun setAccess(urls: List<String>, rules: AccessRules) = blocked()
+    override suspend fun scan(url: String): String = blocked()
     override suspend fun renameFolder(folderId: Long, parentId: Long, newName: String) = blocked()
     override suspend fun moveFolder(folderId: Long, destinationId: Long) = blocked()
     override suspend fun deleteFolder(folderId: Long) = blocked()
@@ -41,9 +46,9 @@ class DemoApi : FichierApi("demo") {
     override suspend fun setPassword(urls: List<String>, password: String) = blocked()
     override suspend fun setDescription(urls: List<String>, description: String) = blocked()
     override suspend fun moveFiles(urls: List<String>, destinationId: Long) = blocked()
-    override suspend fun copyFiles(urls: List<String>, destinationId: Long) = blocked()
+    override suspend fun copyFiles(urls: List<String>, destinationId: Long, password: String?) = blocked()
     override suspend fun deleteFiles(urls: List<String>) = blocked()
-    override suspend fun downloadToken(url: String, inline: Boolean): DownloadToken = blocked()
+    override suspend fun downloadToken(url: String, inline: Boolean, password: String?): DownloadToken = blocked()
     override suspend fun uploadServer(): UploadServer = blocked()
     override suspend fun remoteUpload(urls: List<String>, folderId: Long) = blocked()
     override suspend fun setUseCdn(enabled: Boolean) = blocked()

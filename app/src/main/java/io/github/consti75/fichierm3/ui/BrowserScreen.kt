@@ -25,6 +25,10 @@ import androidx.compose.foundation.layout.ColumnScope
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Intent
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material3.FilterChip
+import io.github.consti75.fichierm3.AccountIndex
+import io.github.consti75.fichierm3.TaskState
 import android.os.Build
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
@@ -198,14 +202,17 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
     BackHandler(enabled = selecting || searching || state.path.size > 1) {
         when {
             selecting -> model.clearSelection()
-            searching -> { searching = false; model.setQuery("") }
+            searching -> { searching = false; model.closeSearch() }
             else -> model.back()
         }
     }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isEmpty()) return@rememberLauncherForActivityResult
-        val persisted = uris.all { uri ->
+        // Android merkt sich höchstens 512 Berechtigungen je App (auch die Ordner fürs Sichern):
+        // bei sehr vielen Dateien lieber eine Kopie hochladen.
+        val room = context.contentResolver.persistedUriPermissions.size + uris.size <= 400
+        val persisted = room && uris.all { uri ->
             runCatching {
                 context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }.isSuccess
@@ -230,24 +237,26 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
 
     // Sortieren und Suchen
     val listing = state.listing
-    val entries: List<Entry> = remember(listing, settings.sort, settings.sortDescending, state.query) {
-        if (listing == null) return@remember emptyList()
+    val indexState by model.index.state.collectAsState()
+    val everywhere = searching && state.everywhere
+    val entries: List<Entry> = remember(listing, if (everywhere) indexState.files else null, everywhere, settings.sort, settings.sortDescending, state.query) {
         val q = state.query.trim().lowercase()
-        val folders = listing.folders.filter { q.isEmpty() || q in it.name.lowercase() }
+        if (everywhere && q.isEmpty() || !everywhere && listing == null) return@remember emptyList()
+        val folders = if (everywhere) emptyList() else listing!!.folders.filter { q.isEmpty() || q in it.name.lowercase() }
             .let { list ->
                 val sorted = when (settings.sort) {
                     SortOrder.DATE -> list.sortedBy { it.created }
-                    else -> list.sortedBy { it.name.lowercase() }
+                    else -> list.sortedNaturally { it.name }
                 }
                 if (settings.sortDescending && settings.sort in setOf(SortOrder.NAME, SortOrder.DATE)) sorted.reversed() else sorted
             }
-        val files = listing.files.filter { q.isEmpty() || q in it.name.lowercase() }
+        val files = (if (everywhere) indexState.files.orEmpty() else listing!!.files).filter { q.isEmpty() || q in it.name.lowercase() }
             .let { list ->
                 val sorted = when (settings.sort) {
-                    SortOrder.NAME -> list.sortedBy { it.name.lowercase() }
+                    SortOrder.NAME -> list.sortedNaturally { it.name }
                     SortOrder.DATE -> list.sortedBy { it.date }
                     SortOrder.SIZE -> list.sortedBy { it.size }
-                    SortOrder.TYPE -> list.sortedWith(compareBy({ it.extension }, { it.name.lowercase() }))
+                    SortOrder.TYPE -> list.sortedNaturally { it.name }.sortedBy { it.extension }
                 }
                 if (settings.sortDescending) sorted.reversed() else sorted
             }
@@ -269,7 +278,7 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
                         readOnly = state.inForeignShare,
                         onClose = model::clearSelection,
                         onSelectAll = { model.selectAll(entries) },
-                        onDownload = { model.download(model.selectedEntries().filterIsInstance<Entry.File>().map { it.file }) },
+                        onDownload = { model.download(model.selectedEntries()) },
                         onMove = { dialog = BrowserDialog.Move(model.selectedEntries()) },
                         onCopy = { dialog = BrowserDialog.Copy(model.selectedEntries()) },
                         onDelete = { dialog = BrowserDialog.Delete(model.selectedEntries()) },
@@ -282,7 +291,7 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
                         colors = glassTopBarColors(),
                         navigationIcon = {
                             if (searching) {
-                                IconButton(onClick = { searching = false; model.setQuery("") }) {
+                                IconButton(onClick = { searching = false; model.closeSearch() }) {
                                     Icon(Icons.AutoMirrored.Outlined.ArrowBack, tr(R.string.search_close))
                                 }
                             } else if (state.path.size > 1) {
@@ -298,7 +307,7 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
                                 TextField(
                                     value = state.query,
                                     onValueChange = model::setQuery,
-                                    placeholder = { Text(tr(R.string.search_hint)) },
+                                    placeholder = { Text(tr(if (everywhere) R.string.search_hint_all else R.string.search_hint), maxLines = 1) },
                                     singleLine = true,
                                     colors = TextFieldDefaults.colors(
                                         focusedContainerColor = Color.Transparent,
@@ -349,7 +358,9 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
                     )
                 }
                 if (state.path.size > 1 && !searching) Breadcrumbs(state.path.map { it.name }, onClick = model::goTo)
+                if (searching) SearchScope(everywhere, indexState, onChange = model::setEverywhere, onRefresh = { model.refreshIndex(force = true) })
                 if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                model.task?.let { TaskBar(it, onCancel = model::cancelTask) }
             }
         },
         floatingActionButton = {
@@ -387,13 +398,13 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
         val pullState = rememberPullToRefreshState()
 
         PullToRefreshBox(
-            isRefreshing = state.loading,
-            onRefresh = model::refresh,
+            isRefreshing = if (everywhere) indexState.loading else state.loading,
+            onRefresh = { if (everywhere) model.refreshIndex(force = true) else model.refresh() },
             state = pullState,
             indicator = {
                 PullToRefreshDefaults.Indicator(
                     state = pullState,
-                    isRefreshing = state.loading,
+                    isRefreshing = if (everywhere) indexState.loading else state.loading,
                     modifier = Modifier.align(Alignment.TopCenter).padding(top = topPad),
                 )
             },
@@ -413,7 +424,14 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
                     is Entry.File -> BrowserDialog.FileActions(e.file)
                 }
             }
-            val header: @Composable () -> Unit = {
+            val header: @Composable () -> Unit = header@{
+                if (everywhere) {
+                    indexState.error?.let { ErrorCard(it, onRetry = { model.refreshIndex(force = true) }) }
+                    if (indexState.files != null && entries.isEmpty()) {
+                        EmptyState(tr(if (state.query.isBlank()) R.string.search_all_start else R.string.nothing_found))
+                    }
+                    return@header
+                }
                 state.error?.let { ErrorCard(it, onRetry = model::refresh) }
                 if (state.inForeignShare) {
                     InfoCard(Icons.Outlined.FolderShared, tr(R.string.foreign_share_info, state.current.owner ?: ""))
@@ -519,9 +537,10 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
             file = d.file,
             readOnly = state.inForeignShare,
             onDismiss = { dialog = null },
-            onDownload = { dialog = null; model.download(listOf(d.file)) },
+            onDownload = { dialog = null; model.downloadFiles(listOf(d.file)) },
+            onShowFolder = if (everywhere) ({ dialog = null; model.openFolderOf(d.file) { searching = false } }) else null,
             onJd = { dialog = null; sendToJDownloader(context, listOf(d.file.url)) },
-            onStats = { dialog = BrowserDialog.Stats(d.file.name, listOf(StatsFile(d.file.url, state.current.id, d.file.name))) },
+            onStats = { dialog = null; model.statsFile(d.file) { dialog = BrowserDialog.Stats(d.file.name, listOf(it)) } },
             onPlay = { dialog = null; model.play(d.file, ::startIntent) },
             onShare = { dialog = null; shareText(context, d.file.name, d.file.url) },
             onCopyLink = { dialog = null; copyLink(d.file.url) },
@@ -538,6 +557,7 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
             readOnly = state.inForeignShare || d.folder.owner != null,
             onDismiss = { dialog = null },
             onOpen = { dialog = null; model.open(d.folder) },
+            onDownload = { dialog = null; model.download(listOf(Entry.Folder(d.folder))) },
             onJd = { dialog = null; model.collectLinks(listOf(Entry.Folder(d.folder))) { sendToJDownloader(context, it) } },
             onStats = { dialog = null; model.collectStatsFiles(d.folder) { dialog = BrowserDialog.Stats(d.folder.name, it) } },
             onShare = {
@@ -574,6 +594,58 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
 }
 
 // ---------- Bausteine ----------
+
+/** Umschalter „Dieser Ordner / Ganzes Konto“ unter dem Suchfeld. */
+@Composable
+private fun SearchScope(everywhere: Boolean, index: AccountIndex.State, onChange: (Boolean) -> Unit, onRefresh: () -> Unit) {
+    Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected = !everywhere, onClick = { onChange(false) }, label = { Text(tr(R.string.scope_folder)) })
+            FilterChip(selected = everywhere, onClick = { onChange(true) }, label = { Text(tr(R.string.scope_account)) })
+        }
+        if (everywhere) IndexStatus(index, onRefresh)
+    }
+}
+
+/** Stand der Konto-Liste; 1fichier gibt sie höchstens einmal pro Stunde heraus. */
+@Composable
+fun IndexStatus(index: AccountIndex.State, onRefresh: () -> Unit) {
+    val files = index.files
+    val context = LocalContext.current
+    val now = System.currentTimeMillis()
+    val next = AccountIndex.get(context).nextRefreshAt
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            when {
+                index.loading -> tr(R.string.index_loading)
+                files == null -> tr(R.string.index_none)
+                else -> tr(R.string.index_state, files.size, formatTime(index.updatedAt))
+            },
+            Modifier.weight(1f),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (!index.loading && now >= next) {
+            IconButton(onClick = onRefresh) { Icon(Icons.Outlined.Refresh, tr(R.string.refresh)) }
+        }
+    }
+}
+
+/** Fortschritt einer längeren Aufgabe mit Abbrechen-Knopf. */
+@Composable
+private fun TaskBar(task: TaskState, onCancel: () -> Unit) {
+    Column {
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                if (task.count > 0) "${task.label} (${tr(R.string.n_files, task.count)})" else task.label,
+                Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            TextButton(onClick = onCancel) { Text(tr(R.string.cancel)) }
+        }
+        LinearProgressIndicator(Modifier.fillMaxWidth())
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -701,7 +773,7 @@ private fun EntryRow(
 }
 
 @Composable
-private fun EntryIcon(entry: Entry, selected: Boolean, big: Boolean = false) {
+internal fun EntryIcon(entry: Entry, selected: Boolean, big: Boolean = false) {
     val size = if (big) 56.dp else 44.dp
     if (selected) {
         Box(Modifier.size(size).background(MaterialTheme.colorScheme.primary, CircleShape), contentAlignment = Alignment.Center) {
@@ -871,6 +943,7 @@ private fun FileSheet(
     readOnly: Boolean,
     onDismiss: () -> Unit,
     onDownload: () -> Unit,
+    onShowFolder: (() -> Unit)?,
     onJd: () -> Unit,
     onStats: () -> Unit,
     onPlay: () -> Unit,
@@ -894,6 +967,7 @@ private fun FileSheet(
             )
             HorizontalDivider(Modifier.padding(vertical = 4.dp))
             SheetAction(Icons.Outlined.CloudDownload, tr(R.string.download), tr(R.string.download_sub), onDownload)
+            if (onShowFolder != null) SheetAction(Icons.Outlined.Folder, tr(R.string.show_folder), null, onShowFolder)
             SheetAction(Icons.AutoMirrored.Outlined.Send, tr(R.string.send_to_jd), tr(R.string.send_to_jd_sub), onJd)
             if (file.isVideo || file.isAudio) {
                 SheetAction(Icons.Outlined.PlayCircle, tr(R.string.play), tr(R.string.play_sub), onPlay)
@@ -925,6 +999,7 @@ private fun FolderSheet(
     readOnly: Boolean,
     onDismiss: () -> Unit,
     onOpen: () -> Unit,
+    onDownload: () -> Unit,
     onJd: () -> Unit,
     onStats: () -> Unit,
     onShare: () -> Unit,
@@ -942,6 +1017,7 @@ private fun FolderSheet(
             )
             HorizontalDivider(Modifier.padding(vertical = 4.dp))
             SheetAction(Icons.Outlined.Folder, tr(R.string.open), null, onOpen)
+            SheetAction(Icons.Outlined.CloudDownload, tr(R.string.download), tr(R.string.download_folder_sub), onDownload)
             SheetAction(Icons.AutoMirrored.Outlined.Send, tr(R.string.send_to_jd), tr(R.string.send_to_jd_folder_sub), onJd)
             SheetAction(Icons.Outlined.QueryStats, tr(R.string.download_stats), tr(R.string.download_stats_sub), onStats)
             if (!readOnly) {

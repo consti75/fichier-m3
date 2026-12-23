@@ -102,3 +102,37 @@ fun sendToJDownloader(context: Context, links: List<String>): Boolean {
     context.startActivity(Intent.createChooser(send, io.github.consti75.fichierm3.tr(io.github.consti75.fichierm3.R.string.send_to_jd)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     return false
 }
+
+/** Sortiert Zahlen in Namen nach ihrem Wert: „Folge 2“ vor „Folge 10“. Erwartet Kleinbuchstaben. */
+object NaturalOrder : Comparator<String> {
+    override fun compare(a: String, b: String): Int {
+        var i = 0
+        var j = 0
+        while (i < a.length && j < b.length) {
+            val x = a[i]
+            val y = b[j]
+            if (x.isAsciiDigit() && y.isAsciiDigit()) {
+                var ei = i; while (ei < a.length && a[ei].isAsciiDigit()) ei++
+                var ej = j; while (ej < b.length && b[ej].isAsciiDigit()) ej++
+                var si = i; while (si < ei - 1 && a[si] == '0') si++
+                var sj = j; while (sj < ej - 1 && b[sj] == '0') sj++
+                if (ei - si != ej - sj) return (ei - si) - (ej - sj)
+                while (si < ei) {
+                    if (a[si] != b[sj]) return a[si] - b[sj]
+                    si++; sj++
+                }
+                i = ei; j = ej
+            } else {
+                if (x != y) return x - y
+                i++; j++
+            }
+        }
+        return (a.length - i) - (b.length - j)
+    }
+
+    private fun Char.isAsciiDigit() = this in '0'..'9'
+}
+
+/** Nach Namen sortieren; der Kleinbuchstaben-Name wird je Eintrag nur einmal gebildet. */
+inline fun <T> List<T>.sortedNaturally(crossinline name: (T) -> String): List<T> =
+    map { name(it).lowercase() to it }.sortedWith { a, b -> NaturalOrder.compare(a.first, b.first) }.map { it.second }

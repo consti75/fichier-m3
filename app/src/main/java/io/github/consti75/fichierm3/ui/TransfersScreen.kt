@@ -61,6 +61,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -89,9 +90,9 @@ fun TransfersScreen(model: MainViewModel, snackbar: SnackbarHostState) {
     val all = if (demo) io.github.consti75.fichierm3.Demo.transfers else real
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val kind = if (tab == 1) TransferKind.UPLOAD else TransferKind.DOWNLOAD
-    val items = all.filter { it.kind == kind }.sortedWith(
-        compareBy<Transfer> { it.status.finished }.thenByDescending { it.created },
-    )
+    val items = remember(all, kind) {
+        all.filter { it.kind == kind }.sortedWith(compareBy<Transfer> { it.status.finished }.thenByDescending { it.created })
+    }
     val screenHaze = rememberGlassHaze()
 
     Scaffold(

@@ -15,6 +15,8 @@ data class Settings(
     val theme: ThemeMode = ThemeMode.SYSTEM,
     val dynamicColor: Boolean = true,
     val glassBlur: Boolean = true,
+    /** Unschärfe gröber berechnen: flüssiger, weniger Akku. */
+    val blurSaver: Boolean = false,
     val barLabels: Boolean = true,
     val sort: SortOrder = SortOrder.NAME,
     val sortDescending: Boolean = false,
@@ -43,6 +45,7 @@ class AppSettings private constructor(context: Context) {
             .putString("theme", next.theme.name)
             .putBoolean("dynamic_color", next.dynamicColor)
             .putBoolean("glass_blur", next.glassBlur)
+            .putBoolean("blur_saver", next.blurSaver)
             .putBoolean("bar_labels", next.barLabels)
             .putString("sort", next.sort.name)
             .putBoolean("sort_desc", next.sortDescending)
@@ -57,6 +60,7 @@ class AppSettings private constructor(context: Context) {
         theme = enumOr(prefs.getString("theme", null), ThemeMode.SYSTEM),
         dynamicColor = prefs.getBoolean("dynamic_color", true),
         glassBlur = prefs.getBoolean("glass_blur", true),
+        blurSaver = prefs.getBoolean("blur_saver", false),
         barLabels = prefs.getBoolean("bar_labels", true),
         sort = enumOr(prefs.getString("sort", null), SortOrder.NAME),
         sortDescending = prefs.getBoolean("sort_desc", false),

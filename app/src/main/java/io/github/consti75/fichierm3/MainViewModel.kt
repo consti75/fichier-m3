@@ -12,6 +12,8 @@ import androidx.lifecycle.viewModelScope
 import io.github.consti75.fichierm3.stats.StatsFile
 import io.github.consti75.fichierm3.transfer.TransferKind
 import io.github.consti75.fichierm3.transfer.TransferManager
+import io.github.consti75.fichierm3.transfer.DownloadItem
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -46,17 +48,23 @@ data class BrowserState(
     val error: String? = null,
     val query: String = "",
     val selection: Set<String> = emptySet(),
+    /** Suche im ganzen Konto statt nur in diesem Ordner. */
+    val everywhere: Boolean = false,
 ) {
     val current get() = path.last()
     val inForeignShare get() = current.owner != null
 }
+
+/** Längere Aufgabe (Ordner einlesen, Dateien vorbereiten), die andere Aktionen nicht blockiert. */
+data class TaskState(val label: String, val count: Int = 0)
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val session = Session.get(app)
     val settings = AppSettings.get(app)
     val transfers = TransferManager.get(app)
 
-    private val cache = mutableMapOf<Pair<Long, String?>, Listing>()
+    private val listings = ListingStore.get(app)
+    val index = AccountIndex.get(app)
     private var loadJob: Job? = null
 
     private val _messages = Channel<String>(Channel.BUFFERED)
@@ -91,8 +99,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var pendingShare by mutableStateOf<List<Uri>>(emptyList())
         private set
 
+    /** Laufende längere Aufgabe (Fortschritt mit Abbrechen-Knopf). */
+    var task by mutableStateOf<TaskState?>(null)
+        private set
+    private var taskJob: Job? = null
+
     init {
         if (loggedIn) load()
+        // Änderungen am offenen Ordner (eigene Aktionen, fertige Uploads) sofort anzeigen.
+        viewModelScope.launch {
+            listings.changes.collect { key ->
+                val ref = browser.current
+                if (key != listings.key(ref.id, ref.owner)) return@collect
+                val entry = listings.peek(ref.id, ref.owner) ?: return@collect
+                browser = browser.copy(listing = entry.listing)
+                if (entry.fetchedAt == 0L) load()
+            }
+        }
     }
 
     // ---------- Anmeldung ----------
@@ -108,10 +131,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 val root = block()
-                cache.clear()
-                cache[0L to null] = root
+                listings.put(root, null)
                 browser = BrowserState(listing = root)
-                transfers.restoreQueue()
+                transfers.onAppVisible()
             } catch (e: Exception) {
                 loginError = friendly(e)
             } finally {
@@ -133,7 +155,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setDemo(on: Boolean) {
         loadJob?.cancel()
         session.setDemo(on)
-        cache.clear()
+        cancelTask()
         account = null
         accountError = null
         accountLoadedAt = 0
@@ -149,7 +171,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         loadJob?.cancel()
         if (!session.demo.value) TransferKind.entries.forEach { transfers.pauseAll(it) }
         session.logout()
-        cache.clear()
+        cancelTask()
         account = null
         remoteUploads = null
         browser = BrowserState()
@@ -160,7 +182,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun open(folder: RemoteFolder) {
         val owner = folder.owner ?: browser.current.owner
-        browser = browser.copy(path = browser.path + FolderRef(folder.id, folder.name, owner), query = "", selection = emptySet())
+        browser = browser.copy(path = browser.path + FolderRef(folder.id, folder.name, owner), query = "", selection = emptySet(), everywhere = false)
         load()
     }
 
@@ -170,7 +192,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             return true
         }
         if (browser.path.size <= 1) return false
-        browser = browser.copy(path = browser.path.dropLast(1), query = "", selection = emptySet())
+        browser = browser.copy(path = browser.path.dropLast(1), query = "", selection = emptySet(), everywhere = false)
         load()
         return true
     }
@@ -179,13 +201,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun goHome() {
         homeTick++
         val atRoot = browser.path.size == 1 && browser.query.isEmpty() && browser.selection.isEmpty()
-        browser = browser.copy(path = browser.path.take(1), query = "", selection = emptySet())
+        browser = browser.copy(path = browser.path.take(1), query = "", selection = emptySet(), everywhere = false)
         if (!atRoot) load()
     }
 
     fun goTo(index: Int) {
         if (index >= browser.path.lastIndex) return
-        browser = browser.copy(path = browser.path.take(index + 1), query = "", selection = emptySet())
+        browser = browser.copy(path = browser.path.take(index + 1), query = "", selection = emptySet(), everywhere = false)
         load()
     }
 
@@ -198,19 +220,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun load(force: Boolean = false) {
         val api = session.api.value ?: return
         val ref = browser.current
-        val key = ref.id to ref.owner
         loadJob?.cancel()
-        val cached = cache[key]
-        if (cached != null && !force) {
-            browser = browser.copy(listing = cached, loading = false, error = null)
+        val known = listings.peek(ref.id, ref.owner)
+        if (known != null && !force && known.age < FRESH_MS) {
+            browser = browser.copy(listing = known.listing, loading = false, error = null)
             return
         }
-        browser = browser.copy(listing = cached, loading = true, error = null)
+        browser = browser.copy(listing = known?.listing, loading = force || known == null, error = null)
         loadJob = viewModelScope.launch {
             try {
+                // Letzter Stand vom Gerät: sofort zeigen, dann im Hintergrund auffrischen.
+                if (known == null) {
+                    listings.get(ref.id, ref.owner)?.let {
+                        if (browser.current == ref) browser = browser.copy(listing = it.listing, loading = force)
+                    }
+                }
                 val listing = api.list(ref.id, ref.owner)
                 ensureActive()
-                cache[key] = listing
+                listings.put(listing, ref.owner)
                 if (browser.current == ref) browser = browser.copy(listing = listing, loading = false)
             } catch (e: Exception) {
                 ensureActive()
@@ -219,12 +246,90 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Ordnerinhalt für die Zielauswahl beim Verschieben/Kopieren (nutzt den Cache). */
-    suspend fun foldersOf(id: Long): Listing {
-        cache[id to null]?.let { return it }
-        val listing = session.requireApi().list(id)
-        cache[id to null] = listing
-        return listing
+    /** Ordnerinhalt für die Zielauswahl beim Verschieben/Kopieren (nutzt den Speicher). */
+    suspend fun foldersOf(id: Long): Listing = listingOf(session.requireApi(), id, null)
+
+    /** Ordnerinhalt; was in den letzten Minuten geladen wurde, wird nicht noch einmal abgefragt. */
+    private suspend fun listingOf(api: FichierApi, id: Long, owner: String?): Listing {
+        listings.peek(id, owner)?.takeIf { it.age < WALK_FRESH_MS }?.let { return it.listing }
+        return api.list(id, owner).also { listings.put(it, owner) }
+    }
+
+    /** Ordner samt Unterordnern der Reihe nach durchgehen. [visit] liefert false, um aufzuhören. */
+    private suspend fun walk(
+        api: FichierApi,
+        id: Long,
+        owner: String?,
+        path: String = "",
+        depth: Int = 0,
+        visit: suspend (Listing, String) -> Boolean,
+    ): Boolean {
+        if (depth > 20) return true
+        val listing = listingOf(api, id, owner)
+        if (!visit(listing, path)) return false
+        for (f in listing.folders) {
+            val sub = if (path.isEmpty()) f.name.replace('/', '_') else path + "/" + f.name.replace('/', '_')
+            if (!walk(api, f.id, f.owner ?: owner, sub, depth + 1, visit)) return false
+        }
+        return true
+    }
+
+    /** Längere Aufgabe starten; eine laufende wird ersetzt. Blockiert andere Aktionen nicht. */
+    private fun startTask(label: String, block: suspend (FichierApi) -> Unit) {
+        val api = session.api.value ?: return
+        taskJob?.cancel()
+        task = TaskState(label)
+        taskJob = viewModelScope.launch {
+            val me = coroutineContext[Job]
+            try {
+                block(api)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _messages.send(friendly(e))
+            } finally {
+                if (taskJob === me) task = null
+            }
+        }
+    }
+
+    private fun progress(count: Int) {
+        task = task?.copy(count = count)
+    }
+
+    fun cancelTask() {
+        taskJob?.cancel()
+        taskJob = null
+        task = null
+    }
+
+    // ---------- Suche im ganzen Konto ----------
+
+    fun closeSearch() {
+        browser = browser.copy(query = "", selection = emptySet(), everywhere = false)
+    }
+
+    fun setEverywhere(on: Boolean) {
+        browser = browser.copy(everywhere = on, selection = emptySet())
+        if (on) refreshIndex()
+    }
+
+    fun refreshIndex(force: Boolean = false) {
+        viewModelScope.launch { index.ensure(force) }
+    }
+
+    /** Ordner einer gefundenen Datei öffnen. */
+    fun openFolderOf(file: RemoteFile, onOpened: () -> Unit = {}) = read { api ->
+        val info = api.fileInfo(file.url)
+        val id = info.folderId ?: return@read _messages.send(tr(R.string.msg_folder_unknown))
+        val name = info.path.trim('/').substringAfterLast('/')
+        val root = FolderRef(0, "")
+        browser = browser.copy(
+            path = if (id == 0L) listOf(root) else listOf(root, FolderRef(id, name.ifEmpty { "…" })),
+            query = "", selection = emptySet(), everywhere = false,
+        )
+        load()
+        onOpened()
     }
 
     // ---------- Auswahl ----------
@@ -243,55 +348,92 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun selectedEntries(): List<Entry> {
-        val l = browser.listing ?: return emptyList()
         val sel = browser.selection
+        if (sel.isEmpty()) return emptyList()
+        if (browser.everywhere) return index.state.value.files.orEmpty().map { Entry.File(it) }.filter { it.key in sel }
+        val l = browser.listing ?: return emptyList()
         return l.folders.map { Entry.Folder(it) }.filter { it.key in sel } +
             l.files.map { Entry.File(it) }.filter { it.key in sel }
     }
 
     // ---------- Aktionen ----------
+    // Nach einer Änderung wird die gemerkte Liste angepasst statt der Ordner neu geladen.
 
-    fun createFolder(name: String) = action(tr(R.string.msg_folder_created, name)) {
-        it.createFolder(browser.current.id, name.trim())
-        invalidate(browser.current.id)
-    }
-
-    fun rename(entry: Entry, newName: String) = action(tr(R.string.msg_renamed, newName)) { api ->
-        when (entry) {
-            is Entry.Folder -> api.renameFolder(entry.folder.id, browser.current.id, newName.trim())
-            is Entry.File -> api.renameFile(entry.file.url, newName.trim())
+    fun createFolder(name: String) {
+        val parent = browser.current.id
+        action(tr(R.string.msg_folder_created, name.trim())) { api ->
+            val id = api.createFolder(parent, name.trim())
+            if (id == null) {
+                listings.markStale(parent)
+            } else {
+                val now = java.time.LocalDateTime.now(java.time.ZoneId.of("Europe/Paris")).toString().take(19).replace('T', ' ')
+                listings.patch(parent) { it.copy(folders = it.folders + RemoteFolder(id, name.trim(), created = now)) }
+            }
         }
-        invalidate(browser.current.id)
     }
 
-    fun delete(entries: List<Entry>) = action(if (entries.size == 1) tr(R.string.msg_deleted_one, entries[0].name) else tr(R.string.msg_deleted_many, entries.size)) { api ->
-        val files = entries.filterIsInstance<Entry.File>().map { it.file.url }
-        if (files.isNotEmpty()) api.deleteFiles(files)
+    fun rename(entry: Entry, newName: String) {
+        val parent = browser.current.id
+        val name = newName.trim()
+        action(tr(R.string.msg_renamed, name)) { api ->
+            when (entry) {
+                is Entry.Folder -> {
+                    api.renameFolder(entry.folder.id, parent, name)
+                    listings.changeFolder(entry.folder.id) { it.copy(name = name) }
+                }
+                is Entry.File -> {
+                    api.renameFile(entry.file.url, name)
+                    changeFiles(setOf(entry.file.url)) { it.copy(name = name) }
+                }
+            }
+        }
+    }
+
+    private fun changeFiles(urls: Set<String>, change: (RemoteFile) -> RemoteFile) {
+        listings.changeFiles(urls, change)
+        index.changeFiles(urls, change)
+    }
+
+    fun delete(entries: List<Entry>, onDone: () -> Unit = {}) = action(if (entries.size == 1) tr(R.string.msg_deleted_one, entries[0].name) else tr(R.string.msg_deleted_many, entries.size)) { api ->
+        // Höchstens 100 Dateien pro Anfrage
+        entries.filterIsInstance<Entry.File>().map { it.file.url }.chunked(100).forEach { urls ->
+            api.deleteFiles(urls)
+            listings.removeFiles(urls.toSet())
+            index.remove(urls.toSet())
+        }
         entries.filterIsInstance<Entry.Folder>().forEach {
             api.deleteFolder(it.folder.id)
-            cache.keys.removeAll { k -> k.first == it.folder.id }
+            listings.removeFolder(it.folder.id)
         }
-        invalidate(browser.current.id)
+        onDone()
     }
 
     fun move(entries: List<Entry>, target: FolderRef) = action(tr(R.string.msg_moved, target.name.ifEmpty { tr(R.string.my_files) })) { api ->
-        val files = entries.filterIsInstance<Entry.File>().map { it.file.url }
-        if (files.isNotEmpty()) api.moveFiles(files, target.id)
-        entries.filterIsInstance<Entry.Folder>().forEach { api.moveFolder(it.folder.id, target.id) }
-        invalidate(browser.current.id)
-        invalidate(target.id)
+        val files = entries.filterIsInstance<Entry.File>().map { it.file }
+        files.chunked(100).forEach { part ->
+            api.moveFiles(part.map { it.url }, target.id)
+            val urls = part.mapTo(HashSet()) { it.url }
+            listings.removeFiles(urls)
+            listings.patch(target.id) { it.copy(files = it.files.filterNot { f -> f.url in urls } + part) }
+        }
+        entries.filterIsInstance<Entry.Folder>().forEach { e ->
+            api.moveFolder(e.folder.id, target.id)
+            val kept = listings.peek(e.folder.id, null)?.listing
+            listings.removeFolder(e.folder.id)
+            if (kept != null) listings.put(kept, null)
+            listings.patch(target.id) { it.copy(folders = it.folders.filterNot { f -> f.id == e.folder.id } + e.folder) }
+        }
     }
 
     fun copy(entries: List<Entry>, target: FolderRef) = action(tr(R.string.msg_copied, target.name.ifEmpty { tr(R.string.my_files) })) { api ->
-        val files = entries.filterIsInstance<Entry.File>().map { it.file.url }
-        if (files.isNotEmpty()) api.copyFiles(files, target.id)
-        invalidate(target.id)
-        if (target.id == browser.current.id) invalidate(target.id)
+        entries.filterIsInstance<Entry.File>().map { it.file.url }.chunked(100).forEach { api.copyFiles(it, target.id) }
+        // Kopien haben neue Links, die nur 1fichier kennt.
+        listings.markStale(target.id)
     }
 
-    fun shareFolder(folder: RemoteFolder, onLink: (String) -> Unit) = action(null, reload = false) {
+    fun shareFolder(folder: RemoteFolder, onLink: (String) -> Unit) = action(null) {
         val link = it.shareFolder(folder.id)
-        invalidate(browser.current.id)
+        listings.changeFolder(folder.id) { f -> f.copy(shared = true) }
         if (link.isBlank()) _messages.send(tr(R.string.msg_folder_shared)) else onLink(link)
     }
 
@@ -304,7 +446,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         onLink: (String) -> Unit,
     ) = action(null) {
         val link = it.shareFolder(folder.id, public, password, users)
-        invalidate(browser.current.id)
+        if (public || users.isNotEmpty()) {
+            listings.changeFolder(folder.id) { f -> f.copy(shared = true, hasPassword = public && !password.isNullOrEmpty()) }
+        } else {
+            // Nutzer-Freigaben können weiter bestehen: Server fragen.
+            listings.markStale(browser.current.id, browser.current.owner)
+        }
         when {
             public && link.isNotBlank() -> onLink(link)
             public || users.isNotEmpty() -> _messages.send(tr(R.string.msg_share_saved))
@@ -316,61 +463,100 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setPassword(files: List<RemoteFile>, password: String) =
         action(tr(if (password.isEmpty()) R.string.msg_password_removed else R.string.msg_password_set)) {
             it.setPassword(files.map { f -> f.url }, password)
-            invalidate(browser.current.id)
+            changeFiles(files.mapTo(HashSet()) { f -> f.url }) { f -> f.copy(hasPassword = password.isNotEmpty()) }
         }
 
     fun setDescription(file: RemoteFile, description: String) =
-        action(tr(R.string.msg_description_saved), reload = false) {
+        action(tr(R.string.msg_description_saved)) {
             it.setDescription(listOf(file.url), description)
         }
 
-    fun fileInfo(file: RemoteFile, onResult: (FileInfo) -> Unit) = action(null, reload = false) {
+    fun fileInfo(file: RemoteFile, onResult: (FileInfo) -> Unit) = read {
         onResult(it.fileInfo(file.url))
     }
 
-    fun download(files: List<RemoteFile>) {
-        transfers.download(files)
+    /** Dateien und ganze Ordner (mit ihrer Unterordner-Struktur) herunterladen. */
+    fun download(entries: List<Entry>) {
         clearSelection()
+        val files = entries.filterIsInstance<Entry.File>().map { DownloadItem(it.file) }
+        val folders = entries.filterIsInstance<Entry.Folder>().map { it.folder }
+        if (folders.isEmpty()) return startDownloads(files)
+        val owner = browser.current.owner
+        startTask(tr(R.string.task_reading_folders)) { api ->
+            val items = files.toMutableList()
+            folders.forEach { folder ->
+                walk(api, folder.id, folder.owner ?: owner, folder.name.replace('/', '_')) { listing, path ->
+                    listing.files.mapTo(items) { DownloadItem(it, path) }
+                    progress(items.size)
+                    items.size < MAX_FILES
+                }
+            }
+            startDownloads(items.take(MAX_FILES))
+        }
+    }
+
+    fun downloadFiles(files: List<RemoteFile>) = download(files.map { Entry.File(it) })
+
+    private fun startDownloads(items: List<DownloadItem>) {
+        val n = transfers.downloadItems(items)
         viewModelScope.launch {
-            _messages.send(if (files.size == 1) tr(R.string.msg_download_started, files[0].name) else tr(R.string.msg_downloads_started, files.size))
+            _messages.send(
+                when {
+                    items.isEmpty() -> tr(R.string.msg_jd_no_files)
+                    n == 0 -> tr(R.string.msg_already_queued)
+                    n == 1 -> tr(R.string.msg_download_started, items[0].file.name)
+                    else -> tr(R.string.msg_downloads_started, n)
+                },
+            )
         }
     }
 
     /**
      * Download-Links für JDownloader sammeln: Dateien direkt, Ordner samt Unterordnern
-     * (nacheinander abgefragt, höchstens [JD_MAX_LINKS] Links).
+     * (nacheinander abgefragt, höchstens [MAX_FILES] Links).
      */
     fun collectLinks(entries: List<Entry>, onLinks: (List<String>) -> Unit) = collectFiles(entries) { files -> onLinks(files.map { it.url }) }
 
     /** Alle Dateien der Einträge, Ordner samt Unterordnern (nacheinander abgefragt). */
-    fun collectFiles(entries: List<Entry>, onFiles: (List<RemoteFile>) -> Unit) = action(null, reload = false) { api ->
-        val files = LinkedHashMap<String, RemoteFile>()
-        entries.filterIsInstance<Entry.File>().forEach { files[it.file.url] = it.file }
-        suspend fun walk(id: Long, owner: String?, depth: Int) {
-            if (files.size >= JD_MAX_LINKS || depth > 20) return
-            val listing = api.list(id, owner)
-            listing.files.forEach { if (files.size < JD_MAX_LINKS) files[it.url] = it }
-            listing.folders.forEach { walk(it.id, it.owner ?: owner, depth + 1) }
+    fun collectFiles(entries: List<Entry>, onFiles: (List<RemoteFile>) -> Unit) {
+        val owner = browser.current.owner
+        val direct = entries.filterIsInstance<Entry.File>().map { it.file }
+        val folders = entries.filterIsInstance<Entry.Folder>().map { it.folder }
+        clearSelection()
+        if (folders.isEmpty()) return onFiles(direct)
+        startTask(tr(R.string.task_reading_folders)) { api ->
+            val files = LinkedHashMap<String, RemoteFile>()
+            direct.forEach { files[it.url] = it }
+            folders.forEach { folder ->
+                walk(api, folder.id, folder.owner ?: owner) { listing, _ ->
+                    listing.files.forEach { if (files.size < MAX_FILES) files[it.url] = it }
+                    progress(files.size)
+                    files.size < MAX_FILES
+                }
+            }
+            if (files.isEmpty()) _messages.send(tr(R.string.msg_jd_no_files)) else onFiles(files.values.toList())
         }
-        entries.filterIsInstance<Entry.Folder>().forEach { walk(it.folder.id, it.folder.owner, 0) }
-        if (files.isEmpty()) _messages.send(tr(R.string.msg_jd_no_files)) else onFiles(files.values.toList())
     }
 
     /** Alle Dateien eines Ordners samt Unterordnern, mit ihrer Ordner-Nummer (für die Statistik). */
-    fun collectStatsFiles(folder: RemoteFolder, onFiles: (List<StatsFile>) -> Unit) = action(null, reload = false) { api ->
+    fun collectStatsFiles(folder: RemoteFolder, onFiles: (List<StatsFile>) -> Unit) = startTask(tr(R.string.task_reading_folders)) { api ->
         val files = ArrayList<StatsFile>()
-        suspend fun walk(id: Long, owner: String?, depth: Int) {
-            if (files.size >= JD_MAX_LINKS || depth > 20) return
-            val listing = api.list(id, owner)
-            listing.files.forEach { if (files.size < JD_MAX_LINKS) files += StatsFile(it.url, id, it.name) }
-            listing.folders.forEach { walk(it.id, it.owner ?: owner, depth + 1) }
+        walk(api, folder.id, folder.owner) { listing, _ ->
+            listing.files.forEach { if (files.size < MAX_FILES) files += StatsFile(it.url, listing.id, it.name) }
+            progress(files.size)
+            files.size < MAX_FILES
         }
-        walk(folder.id, folder.owner, 0)
         if (files.isEmpty()) _messages.send(tr(R.string.msg_jd_no_files)) else onFiles(files)
     }
 
+    /** Eine einzelne Datei für die Statistik; bei Treffern der Konto-Suche fehlt ihr Ordner noch. */
+    fun statsFile(file: RemoteFile, onFile: (StatsFile) -> Unit) {
+        if (!browser.everywhere) return onFile(StatsFile(file.url, browser.current.id, file.name))
+        read { onFile(StatsFile(file.url, it.fileInfo(file.url).folderId ?: 0, file.name)) }
+    }
+
     /** Video/Audio direkt in einem externen Player abspielen (Streaming-Link mit inline). */
-    fun play(file: RemoteFile, onIntent: (Intent) -> Unit) = action(null, reload = false) {
+    fun play(file: RemoteFile, onIntent: (Intent) -> Unit) = read {
         val token = it.downloadToken(file.url, inline = true)
         val type = when {
             file.isVideo -> file.contentType.takeIf { t -> t.startsWith("video/") } ?: "video/*"
@@ -387,18 +573,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun upload(uris: List<Uri>, persistable: Boolean, target: FolderRef = browser.current) {
         if (uris.isEmpty()) return
-        viewModelScope.launch {
-            busy = !persistable
-            try {
-                val prepared = if (persistable) uris else withContext(Dispatchers.IO) { uris.map { transfers.cacheCopy(it) } }
-                transfers.upload(prepared, target.id, target.name.ifEmpty { tr(R.string.my_files) })
-                _messages.send(if (uris.size == 1) tr(R.string.msg_upload_started) else tr(R.string.msg_uploads_started, uris.size))
-                invalidate(target.id)
-            } catch (e: Exception) {
-                _messages.send(tr(R.string.msg_upload_failed, friendly(e)))
-            } finally {
-                busy = false
+        val name = target.name.ifEmpty { tr(R.string.my_files) }
+        val done = if (uris.size == 1) tr(R.string.msg_upload_started) else tr(R.string.msg_uploads_started, uris.size)
+        if (persistable) {
+            viewModelScope.launch {
+                withContext(Dispatchers.IO) { transfers.upload(uris, target.id, name) }
+                _messages.send(done)
             }
+            return
+        }
+        // Ohne dauerhafte Leseberechtigung: erst kopieren, jede Datei startet, sobald ihre Kopie fertig ist.
+        startTask(tr(R.string.task_preparing)) {
+            uris.forEachIndexed { i, uri ->
+                withContext(Dispatchers.IO) { transfers.upload(listOf(transfers.cacheCopy(uri)), target.id, name) }
+                progress(i + 1)
+            }
+            _messages.send(done)
         }
     }
 
@@ -412,12 +602,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         upload(uris, persistable = false)
     }
 
-    fun remoteUpload(urls: List<String>) = action(tr(R.string.msg_remote_requested, urls.size), reload = false) {
+    fun remoteUpload(urls: List<String>) = action(tr(R.string.msg_remote_requested, urls.size)) {
         it.remoteUpload(urls, browser.current.id)
         remoteUploads = runCatching { it.remoteUploads() }.getOrNull() ?: remoteUploads
     }
 
-    fun loadRemoteUploads() = action(null, reload = false) {
+    fun loadRemoteUploads() = action(null) {
         remoteUploads = it.remoteUploads()
     }
 
@@ -439,25 +629,35 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun voucher(code: String, apply: Boolean, onResult: (String) -> Unit) = action(null, reload = false) {
+    fun voucher(code: String, apply: Boolean, onResult: (String) -> Unit) = action(null) {
         val msg = if (apply) it.useVoucher(code.trim(), account?.email) else it.checkVoucher(code.trim())
         onResult(msg.ifBlank { if (apply) tr(R.string.msg_voucher_used) else tr(R.string.msg_voucher_valid) })
         if (apply) loadAccount(force = true)
     }
 
     /** CDN-Guthaben für eigene Downloads nutzen (Konto-Einstellung bei 1fichier). */
-    fun setUseCdn(enabled: Boolean) = action(null, reload = false) {
+    fun setUseCdn(enabled: Boolean) = action(null) {
         it.setUseCdn(enabled)
         account = account?.copy(useCdn = enabled)
     }
 
     // ---------- Hilfen ----------
 
-    private fun invalidate(id: Long) {
-        cache.keys.removeAll { it.first == id }
+    /** Nur lesen (Details, Abspielen): läuft neben anderen Aktionen. */
+    private fun read(block: suspend (FichierApi) -> Unit) {
+        val api = session.api.value ?: return
+        viewModelScope.launch {
+            try {
+                block(api)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _messages.send(friendly(e))
+            }
+        }
     }
 
-    private fun action(success: String?, reload: Boolean = true, block: suspend (FichierApi) -> Unit) {
+    private fun action(success: String?, block: suspend (FichierApi) -> Unit) {
         val api = session.api.value ?: return
         if (busy) {
             viewModelScope.launch { _messages.send(tr(R.string.msg_wait)) }
@@ -473,7 +673,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 _messages.send(friendly(e))
             } finally {
                 busy = false
-                if (reload) load(force = true)
             }
         }
     }
@@ -493,4 +692,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 }
 
-private const val JD_MAX_LINKS = 5000
+private const val MAX_FILES = 5000
+
+/** Solange gilt ein geladener Ordner beim Öffnen als aktuell (1fichier: 1 Abfrage pro Ordner und 30 s). */
+private const val FRESH_MS = 45_000L
+
+/** Beim Durchgehen vieler Ordner darf der gemerkte Stand älter sein. */
+private const val WALK_FRESH_MS = 10 * 60_000L

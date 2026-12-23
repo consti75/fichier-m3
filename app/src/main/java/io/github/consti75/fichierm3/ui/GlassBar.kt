@@ -55,6 +55,7 @@ import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -96,6 +97,9 @@ val LocalGlassHaze = staticCompositionLocalOf<HazeState?> { null }
 
 /** Einstellung „Glas-Unschärfe“: an = echte Unschärfe unter Leisten und Menüs. */
 val LocalGlassEnabled = staticCompositionLocalOf { true }
+
+/** Sparsame Unschärfe: gröber berechnet, der „Neu“-Knopf bleibt ohne. */
+val LocalGlassSaver = staticCompositionLocalOf { false }
 
 /** Platz über der System-Navigationsleiste, den die schwebende Glas-Leiste belegt. */
 val LocalBottomBarSpace = staticCompositionLocalOf { 0.dp }
@@ -161,6 +165,7 @@ fun Modifier.glassFill(
 ): Modifier {
     val screen = MaterialTheme.colorScheme.background
     val solid = glass.compositeOver(screen)
+    val saver = LocalGlassSaver.current
     if (haze == null) return this.background(solid, shape)
     return this
         .clip(shape)
@@ -168,9 +173,9 @@ fun Modifier.glassFill(
             backgroundColor = screen
             tints = listOf(HazeTint(solid.copy(alpha = 0.55f)))
             fallbackTint = HazeTint(solid)
-            blurRadius = 24.dp
+            blurRadius = if (saver) 16.dp else 24.dp
             noiseFactor = 0f
-            inputScale = HazeInputScale.Auto
+            inputScale = if (saver) HazeInputScale.Fixed(0.25f) else HazeInputScale.Auto
         }
 }
 
@@ -253,7 +258,7 @@ fun GlassFab(icon: ImageVector, text: String, haze: HazeState?, modifier: Modifi
         modifier
             .pressScale(interaction)
             .height(56.dp)
-            .glassFill(GlassBarDefaults.containerColor(selected = true), shape, haze)
+            .glassFill(GlassBarDefaults.containerColor(selected = true), shape, haze.takeUnless { LocalGlassSaver.current })
             .border(GlassBarDefaults.EdgeWidth, GlassBarDefaults.borderColor(selected = true), shape)
             .clip(shape)
             .clickable(interactionSource = interaction, indication = ripple(), role = Role.Button, onClick = onClick)
@@ -278,21 +283,16 @@ fun GlassBackdrop(modifier: Modifier = Modifier, content: @Composable BoxScope.(
     Box(
         modifier
             .background(MaterialTheme.colorScheme.background)
-            .drawWithContent {
-                val r = size.maxDimension * 0.65f
-                if (r > 1f) {
-                    drawCircle(
-                        Brush.radialGradient(listOf(primary, Color.Transparent), center = Offset(0f, 0f), radius = r),
-                        radius = r,
-                        center = Offset(0f, 0f),
-                    )
-                    drawCircle(
-                        Brush.radialGradient(listOf(tertiary, Color.Transparent), center = Offset(size.width, size.height), radius = r),
-                        radius = r,
-                        center = Offset(size.width, size.height),
-                    )
+            .drawWithCache {
+                // Verläufe nur bei neuer Größe berechnen, nicht bei jedem Bild
+                val r = (size.maxDimension * 0.65f).coerceAtLeast(1f)
+                val end = Offset(size.width, size.height)
+                val first = Brush.radialGradient(listOf(primary, Color.Transparent), center = Offset.Zero, radius = r)
+                val second = Brush.radialGradient(listOf(tertiary, Color.Transparent), center = end, radius = r)
+                onDrawBehind {
+                    drawCircle(first, radius = r, center = Offset.Zero)
+                    drawCircle(second, radius = r, center = end)
                 }
-                drawContent()
             },
         content = content,
     )

@@ -140,7 +140,7 @@ class Backup private constructor(private val context: Context) {
                 val set = seen.getOrPut(tree) { mutableSetOf() }
                 val fresh = scan(Uri.parse(tree)).filter { it.key !in set }
                 if (fresh.isNotEmpty()) {
-                    manager.upload(fresh.map { it.uri }, c.targetId, c.targetName.ifEmpty { tr(R.string.my_files) })
+                    manager.upload(fresh.map { it.uri }, c.targetId, c.targetName.ifEmpty { tr(R.string.my_files) }, auto = true)
                     fresh.forEach { set += it.key }
                     found += fresh.size
                     saveSeen(seen)

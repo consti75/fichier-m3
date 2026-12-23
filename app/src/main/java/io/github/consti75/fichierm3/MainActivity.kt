@@ -56,11 +56,14 @@ import io.github.consti75.fichierm3.ui.GlassPillBar
 import io.github.consti75.fichierm3.ui.GlassPillItem
 import io.github.consti75.fichierm3.ui.LocalBottomBarSpace
 import io.github.consti75.fichierm3.ui.LocalGlassEnabled
+import io.github.consti75.fichierm3.ui.LocalGlassSaver
 import io.github.consti75.fichierm3.ui.LocalGlassHaze
 import io.github.consti75.fichierm3.ui.LoginScreen
 import io.github.consti75.fichierm3.ui.SettingsScreen
 import io.github.consti75.fichierm3.ui.TransfersScreen
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 class MainActivity : ComponentActivity() {
     private val model: MainViewModel by viewModels()
@@ -76,11 +79,16 @@ class MainActivity : ComponentActivity() {
         setContent {
             val settings by model.settings.state.collectAsState()
             FichierTheme(settings) {
-                CompositionLocalProvider(LocalGlassEnabled provides settings.glassBlur) {
+                CompositionLocalProvider(LocalGlassEnabled provides settings.glassBlur, LocalGlassSaver provides settings.blurSaver) {
                     Surface(Modifier.fillMaxSize()) { App(model, requestedTab) }
                 }
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (model.loggedIn) model.transfers.onAppVisible()
     }
 
     override fun onDestroy() {
@@ -159,8 +167,10 @@ private fun App(model: MainViewModel, requestedTab: MutableStateFlow<Int?>) {
         }
     }
 
-    val transfers by model.transfers.store.items.collectAsState()
-    val active = transfers.count { !it.status.finished }
+    // Nur die Anzahl beobachten: Sonst baut sich hier bei jeder Fortschrittsmeldung alles neu auf.
+    val active by remember {
+        model.transfers.store.items.map { list -> list.count { !it.status.finished } }.distinctUntilChanged()
+    }.collectAsState(0)
     val hazeState = rememberHazeState()
     val blur = settings.glassBlur
     val showBar = !(tab == 0 && model.pendingShare.isNotEmpty()) && !(tab == 2 && settingsSubPage)

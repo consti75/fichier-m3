@@ -33,6 +33,23 @@ class KeyVault(context: Context) {
         }.getOrNull()
     }
 
+    /** Liegt ein Schlüssel vor? (ohne ihn zu entschlüsseln, schnell für den App-Start) */
+    fun exists(): Boolean = prefs.contains("iv") && prefs.contains("data")
+
+    /** Kleine Geheimnisse (z. B. Passwort eines fremden Links) für die Übertragungsliste verschlüsseln. */
+    fun seal(text: String): String {
+        val cipher = Cipher.getInstance(TRANSFORMATION)
+        cipher.init(Cipher.ENCRYPT_MODE, secretKey())
+        return encode(cipher.iv) + ":" + encode(cipher.doFinal(text.toByteArray()))
+    }
+
+    fun unseal(sealed: String): String? = runCatching {
+        val (iv, data) = sealed.split(':')
+        val cipher = Cipher.getInstance(TRANSFORMATION)
+        cipher.init(Cipher.DECRYPT_MODE, secretKey(), GCMParameterSpec(128, decode(iv)))
+        String(cipher.doFinal(decode(data)))
+    }.getOrNull()
+
     fun clear() = prefs.edit().clear().apply()
 
     private fun secretKey(): SecretKey {

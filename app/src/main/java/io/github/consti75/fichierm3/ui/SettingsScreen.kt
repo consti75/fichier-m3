@@ -29,6 +29,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.Backup
+import androidx.compose.material.icons.outlined.BatterySaver
+import androidx.compose.material.icons.outlined.CleaningServices
 import androidx.compose.material.icons.outlined.BlurOn
 import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.CloudUpload
@@ -97,6 +99,7 @@ import io.github.consti75.fichierm3.tr
 private const val PAGE_MAIN = 0
 private const val PAGE_OFFERS = 1
 private const val PAGE_BACKUP = 2
+private const val PAGE_CLEANUP = 3
 
 @Composable
 fun SettingsScreen(
@@ -111,13 +114,14 @@ fun SettingsScreen(
     when (page) {
         PAGE_OFFERS -> OffersScreen(model, snackbar, onBack = { page = PAGE_MAIN })
         PAGE_BACKUP -> BackupScreen(model, snackbar, onBack = { page = PAGE_MAIN })
-        else -> SettingsMain(model, snackbar, onOffers = { page = PAGE_OFFERS }, onBackup = { page = PAGE_BACKUP })
+        PAGE_CLEANUP -> CleanupScreen(model, snackbar, onBack = { page = PAGE_MAIN })
+        else -> SettingsMain(model, snackbar, onOpen = { page = it })
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SettingsMain(model: MainViewModel, snackbar: SnackbarHostState, onOffers: () -> Unit, onBackup: () -> Unit) {
+private fun SettingsMain(model: MainViewModel, snackbar: SnackbarHostState, onOpen: (Int) -> Unit) {
     val settings by model.settings.state.collectAsState()
     val context = LocalContext.current
     val backup by Backup.get(context).config.collectAsState()
@@ -162,7 +166,7 @@ private fun SettingsMain(model: MainViewModel, snackbar: SnackbarHostState, onOf
 
                 Section(tr(R.string.account))
                 GlassGroup {
-                    ClickSetting(Icons.Outlined.LocalOffer, tr(R.string.offers), tr(R.string.offers_sub), onClick = onOffers)
+                    ClickSetting(Icons.Outlined.LocalOffer, tr(R.string.offers), tr(R.string.offers_sub), onClick = { onOpen(PAGE_OFFERS) })
                     if (account != null) {
                         GlassDivider()
                         SwitchSetting(
@@ -184,6 +188,15 @@ private fun SettingsMain(model: MainViewModel, snackbar: SnackbarHostState, onOf
                         tr(R.string.glass_blur_sub),
                         settings.glassBlur,
                     ) { v -> model.settings.update { it.copy(glassBlur = v) } }
+                    if (settings.glassBlur) {
+                        GlassDivider()
+                        SwitchSetting(
+                            Icons.Outlined.BatterySaver,
+                            tr(R.string.blur_saver),
+                            tr(R.string.blur_saver_sub),
+                            settings.blurSaver,
+                        ) { v -> model.settings.update { it.copy(blurSaver = v) } }
+                    }
                     GlassDivider()
                     SwitchSetting(
                         Icons.Outlined.Label,
@@ -241,18 +254,22 @@ private fun SettingsMain(model: MainViewModel, snackbar: SnackbarHostState, onOf
                         Icons.Outlined.Backup,
                         tr(R.string.backup_auto),
                         if (backup.enabled) tr(R.string.backup_on_summary, backup.folders.size) else tr(R.string.backup_off_summary),
-                        onClick = onBackup,
+                        onClick = { onOpen(PAGE_BACKUP) },
                     )
+                    GlassDivider()
+                    ClickSetting(Icons.Outlined.CleaningServices, tr(R.string.cleanup), tr(R.string.cleanup_sub)) { onOpen(PAGE_CLEANUP) }
                 }
 
                 Section(tr(R.string.transfers))
                 GlassGroup {
                     SliderSetting(Icons.Outlined.CloudDownload, tr(R.string.parallel_downloads), settings.parallelDownloads) { v ->
                         model.settings.update { it.copy(parallelDownloads = v) }
+                        model.transfers.kick()
                     }
                     GlassDivider()
                     SliderSetting(Icons.Outlined.CloudUpload, tr(R.string.parallel_uploads), settings.parallelUploads) { v ->
                         model.settings.update { it.copy(parallelUploads = v) }
+                        model.transfers.kick()
                     }
                     GlassDivider()
                     SwitchSetting(Icons.Outlined.Wifi, tr(R.string.wifi_only), tr(R.string.wifi_only_sub), settings.wifiOnly) { v ->

@@ -10,6 +10,7 @@ import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLEncoder
 
 data class RemoteFolder(
     val id: Long,
@@ -59,6 +60,8 @@ data class FileInfo(
     val path: String,
     val hasPassword: Boolean,
     val url: String,
+    /** Ordner der Datei (nur bei eigenen Dateien bekannt). */
+    val folderId: Long? = null,
 )
 
 data class AccountInfo(
@@ -87,6 +90,16 @@ data class UserShare(val email: String, val write: Boolean, val hideLinks: Boole
 
 data class RemoteUploadRequest(val id: Long, val requested: String, val executed: String)
 
+/** Wer eine Datei herunterladen darf (leer = alle). */
+data class AccessRules(
+    val countries: List<String> = emptyList(),
+    val emails: List<String> = emptyList(),
+    val ips: List<String> = emptyList(),
+    val premiumOnly: Boolean = false,
+) {
+    val isEmpty get() = countries.isEmpty() && emails.isEmpty() && ips.isEmpty() && !premiumOnly
+}
+
 data class DownloadToken(val url: String, val contentType: String)
 
 data class UploadServer(val host: String, val id: String)
@@ -102,7 +115,12 @@ class ApiException(message: String, val code: Int = 0) : IOException(message) {
  * der ganzen App nacheinander, mit mindestens 500 ms Abstand und ohne automatische Wiederholung.
  * Die eigentlichen Datei-Übertragungen (Upload-/Download-Server) laufen nicht über diese Sperre.
  */
-open class FichierApi(private val apiKey: String) {
+open class FichierApi(keyOf: () -> String) {
+    constructor(apiKey: String) : this({ apiKey })
+
+    /** Erst bei der ersten Anfrage entschlüsselt (im Hintergrund), damit der App-Start nicht wartet. */
+    private val apiKey by lazy(keyOf)
+
 
     // ---------- Ordner ----------
 
@@ -129,9 +147,21 @@ open class FichierApi(private val apiKey: String) {
         )
     }
 
-    open suspend fun createFolder(parentId: Long, name: String) {
+    /** Legt einen Ordner an und liefert seine Nummer (null, falls der Server keine nennt). */
+    open suspend fun createFolder(parentId: Long, name: String): Long? =
         post("folder/mkdir.cgi", JSONObject().put("name", name).put("folder_id", parentId))
-    }
+            .optLong("folder_id", -1).takeIf { it > 0 }
+
+    /**
+     * Alle Dateien des Kontos auf einmal (ohne Ordnerangabe).
+     * 1fichier erlaubt das nur **einmal pro Stunde**: nur über [AccountIndex] aufrufen.
+     */
+    open suspend fun allFiles(): List<RemoteFile> =
+        post("file/ls.cgi", JSONObject().put("folder_id", -1)).optJSONArray("items").objects().map { it.toRemoteFile() }
+
+    /** Dateien eines öffentlich freigegebenen Ordners (`https://1fichier.com/dir/…`). */
+    open suspend fun publicFolder(id: String, password: String?): List<RemoteFile> =
+        throttled { fetchPublicFolder(id, password) }
 
     open suspend fun renameFolder(folderId: Long, parentId: Long, newName: String) {
         post(
@@ -172,8 +202,8 @@ open class FichierApi(private val apiKey: String) {
 
     // ---------- Dateien ----------
 
-    open suspend fun fileInfo(url: String): FileInfo {
-        val o = post("file/info.cgi", JSONObject().put("url", url))
+    open suspend fun fileInfo(url: String, password: String? = null): FileInfo {
+        val o = post("file/info.cgi", JSONObject().put("url", url).withPass(password))
         return FileInfo(
             name = o.optString("filename"),
             size = o.optLong("size"),
@@ -184,8 +214,23 @@ open class FichierApi(private val apiKey: String) {
             path = o.optString("path"),
             hasPassword = o.optInt("pass") != 0,
             url = o.optString("url", url),
+            folderId = if (o.has("folder_id")) o.optLong("folder_id") else null,
         )
     }
+
+    /** Zugriff einschränken (leere Regeln heben die Einschränkung auf). */
+    open suspend fun setAccess(urls: List<String>, rules: AccessRules) {
+        val acl = JSONObject()
+        if (rules.ips.isNotEmpty()) acl.put("ip", JSONArray(rules.ips))
+        if (rules.countries.isNotEmpty()) acl.put("country", JSONArray(rules.countries))
+        if (rules.emails.isNotEmpty()) acl.put("email", JSONArray(rules.emails))
+        if (rules.premiumOnly) acl.put("premium", 1)
+        post("file/chattr.cgi", JSONObject().put("urls", JSONArray(urls)).put("acl", acl))
+    }
+
+    /** Virenprüfung (unter 5 GB). Achtung: Findet 1fichier einen Virus, löscht es die Datei. */
+    open suspend fun scan(url: String): String =
+        post("file/scan.cgi", JSONObject().put("url", url)).optString("message")
 
     open suspend fun renameFile(url: String, newName: String) {
         val entry = JSONObject().put("url", url).put("filename", newName)
@@ -205,8 +250,8 @@ open class FichierApi(private val apiKey: String) {
         post("file/mv.cgi", JSONObject().put("urls", JSONArray(urls)).put("destination_folder_id", destinationId))
     }
 
-    open suspend fun copyFiles(urls: List<String>, destinationId: Long) {
-        post("file/cp.cgi", JSONObject().put("urls", JSONArray(urls)).put("folder_id", destinationId))
+    open suspend fun copyFiles(urls: List<String>, destinationId: Long, password: String? = null) {
+        post("file/cp.cgi", JSONObject().put("urls", JSONArray(urls)).put("folder_id", destinationId).withPass(password))
     }
 
     open suspend fun deleteFiles(urls: List<String>) {
@@ -216,8 +261,8 @@ open class FichierApi(private val apiKey: String) {
     }
 
     /** Kurzlebiger Download-Link. [inline] = zum Abspielen im Player. */
-    open suspend fun downloadToken(url: String, inline: Boolean = false): DownloadToken {
-        val body = JSONObject().put("url", url)
+    open suspend fun downloadToken(url: String, inline: Boolean = false, password: String? = null): DownloadToken {
+        val body = JSONObject().put("url", url).withPass(password)
         if (inline) body.put("inline", 1)
         val o = post("download/get_token.cgi", body)
         return DownloadToken(o.getString("url"), o.optString("content-type", o.optString("content_type")))
@@ -307,6 +352,34 @@ open class FichierApi(private val apiKey: String) {
                 withContext(Dispatchers.IO) { block() }
             } finally {
                 lastRequest = System.currentTimeMillis()
+            }
+        }
+
+        private fun JSONObject.withPass(password: String?): JSONObject =
+            if (password.isNullOrEmpty()) this else put("pass", password)
+
+        /** Öffentlicher Ordner als JSON-Liste (ohne API-Schlüssel, so macht es auch rclone). */
+        private fun fetchPublicFolder(id: String, password: String?): List<RemoteFile> {
+            val base = "https://1fichier.com/dir/" + URLEncoder.encode(id, "UTF-8")
+            val connection = URL(if (password.isNullOrEmpty()) "$base?json=1" else base).openConnection() as HttpURLConnection
+            try {
+                connection.connectTimeout = 30_000
+                connection.readTimeout = 60_000
+                if (!password.isNullOrEmpty()) {
+                    connection.requestMethod = "POST"
+                    connection.doOutput = true
+                    connection.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
+                    connection.outputStream.use { it.write("json=1&pass=${URLEncoder.encode(password, "UTF-8")}".toByteArray()) }
+                }
+                val code = connection.responseCode
+                if (code !in 200..299) throw ApiException("HTTP $code", code)
+                val text = connection.inputStream.bufferedReader().use { it.readText() }
+                val array = runCatching { JSONArray(text) }.getOrNull() ?: throw ApiException(tr(R.string.err_public_folder), code)
+                return array.objects().map {
+                    RemoteFile(name = it.optString("filename"), size = it.optLong("size"), url = it.optString("link"), date = "")
+                }
+            } finally {
+                connection.disconnect()
             }
         }
 
