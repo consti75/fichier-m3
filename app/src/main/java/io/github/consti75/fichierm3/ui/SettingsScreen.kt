@@ -31,6 +31,7 @@ import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.BatterySaver
 import androidx.compose.material.icons.outlined.CleaningServices
+import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.outlined.BlurOn
 import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.CloudUpload
@@ -256,6 +257,10 @@ private fun SettingsMain(model: MainViewModel, snackbar: SnackbarHostState, onOp
                         if (backup.enabled) tr(R.string.backup_on_summary, backup.folders.size) else tr(R.string.backup_off_summary),
                         onClick = { onOpen(PAGE_BACKUP) },
                     )
+                    GlassDivider()
+                    SwitchSetting(Icons.Outlined.PlayCircle, tr(R.string.tap_opens), tr(R.string.tap_opens_sub), settings.tapOpens) { v ->
+                        model.settings.update { it.copy(tapOpens = v) }
+                    }
                     GlassDivider()
                     ClickSetting(Icons.Outlined.CleaningServices, tr(R.string.cleanup), tr(R.string.cleanup_sub)) { onOpen(PAGE_CLEANUP) }
                 }

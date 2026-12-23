@@ -13,8 +13,10 @@ android {
         applicationId = "io.github.consti75.fichierm3"
         minSdk = 26
         targetSdk = 36
-        versionCode = 16
-        versionName = "1.6.0"
+        versionCode = 17
+        versionName = "1.7.0"
+        // FFmpeg-Bibliotheken nur für echte Handys und Tablets
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
     // Fester Signaturschlüssel aus GitHub-Secrets (siehe README, Abschnitt „Signatur“).
@@ -57,6 +59,9 @@ android {
         includeInBundle = false
     }
 
+    // Bibliotheken komprimiert in der APK: deutlich kleinerer Download
+    packaging { jniLibs.useLegacyPackaging = true }
+
     buildFeatures {
         compose = true
         buildConfig = true
@@ -74,6 +79,11 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.11.1")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.1")
     implementation("androidx.work:work-runtime-ktx:2.11.2")
+    // Player: Media3/ExoPlayer (Apache 2.0) mit FFmpeg-Decodern aus NextLib (GPLv3, z. B. AC3, DTS, TrueHD)
+    implementation("androidx.media3:media3-exoplayer:1.11.1")
+    implementation("androidx.media3:media3-session:1.11.1")
+    implementation("androidx.media3:media3-ui:1.11.1")
+    implementation("io.github.anilbeesetti:nextlib-media3ext:1.11.1-0.19.0")
     // QR-Code scannen (Open Source, Apache 2.0)
     implementation("com.journeyapps:zxing-android-embedded:4.3.0")
 }

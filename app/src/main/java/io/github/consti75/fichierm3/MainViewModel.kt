@@ -9,6 +9,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.consti75.fichierm3.player.PlayerHub
+import io.github.consti75.fichierm3.player.VideoActivity
+import io.github.consti75.fichierm3.player.tracksOf
+import io.github.consti75.fichierm3.ui.sortedNaturally
 import io.github.consti75.fichierm3.stats.StatsFile
 import io.github.consti75.fichierm3.transfer.TransferKind
 import io.github.consti75.fichierm3.transfer.TransferManager
@@ -553,6 +557,63 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun statsFile(file: RemoteFile, onFile: (StatsFile) -> Unit) {
         if (!browser.everywhere) return onFile(StatsFile(file.url, browser.current.id, file.name))
         read { onFile(StatsFile(file.url, it.fileInfo(file.url).folderId ?: 0, file.name)) }
+    }
+
+    /** Bilder im Betrachter (Liste und Startbild). */
+    class ViewerState(val images: List<RemoteFile>, val start: Int)
+
+    var viewer by mutableStateOf<ViewerState?>(null)
+
+    /** Zählt hoch, wenn die Musik-Ansicht aufgehen soll. */
+    var openPlayerTick by mutableIntStateOf(0)
+        private set
+
+    /** Kann die App diese Datei selbst öffnen? */
+    fun canOpen(file: RemoteFile) = file.isVideo || file.isAudio || file.isImage
+
+    /**
+     * Datei in der App öffnen. [around]: die gerade sichtbaren Dateien in ihrer Reihenfolge –
+     * gleichartige werden zur Wiedergabeliste bzw. zum Blättern.
+     */
+    fun openHere(file: RemoteFile, around: List<RemoteFile>) {
+        when {
+            file.isImage -> around.filter { it.isImage }.ifEmpty { listOf(file) }.let { viewer = ViewerState(it, it.indexOf(file).coerceAtLeast(0)) }
+            file.isVideo -> {
+                val list = around.filter { it.isVideo }.ifEmpty { listOf(file) }
+                playTracks(list, list.indexOf(file).coerceAtLeast(0), video = true)
+            }
+            file.isAudio -> {
+                val list = around.filter { it.isAudio }.ifEmpty { listOf(file) }
+                playTracks(list, list.indexOf(file).coerceAtLeast(0), video = false)
+            }
+        }
+    }
+
+    private fun playTracks(list: List<RemoteFile>, start: Int, video: Boolean, shuffle: Boolean = false) {
+        PlayerHub.get(getApplication()).play(tracksOf(list, browser.listing?.files.orEmpty()), start, video, shuffle)
+        if (video) {
+            val app = getApplication<Application>()
+            app.startActivity(Intent(app, VideoActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } else openPlayerTick++
+    }
+
+    /** Musik eines Ordners (ohne Unterordner) abspielen, gibt es keine, dann die Videos. */
+    fun playFolder(folder: RemoteFolder, shuffle: Boolean) = read { api ->
+        val files = listingOf(api, folder.id, folder.owner).files.sortedNaturally { it.name }
+        val audio = files.filter { it.isAudio }
+        val list = audio.ifEmpty { files.filter { it.isVideo } }
+        if (list.isEmpty()) return@read _messages.send(tr(R.string.msg_no_media))
+        PlayerHub.get(getApplication()).let {
+            if (audio.isNotEmpty()) { it.play(tracksOf(list, files), 0, video = false, shuffle = shuffle); openPlayerTick++ }
+            else playTracks(list, 0, video = true, shuffle = shuffle)
+        }
+    }
+
+    fun enqueue(files: List<RemoteFile>) {
+        val audio = files.filter { it.isAudio }
+        if (audio.isEmpty()) return
+        PlayerHub.get(getApplication()).enqueue(tracksOf(audio, browser.listing?.files.orEmpty()))
+        viewModelScope.launch { _messages.send(tr(R.string.msg_queued_music, audio.size)) }
     }
 
     /** Video/Audio direkt in einem externen Player abspielen (Streaming-Link mit inline). */

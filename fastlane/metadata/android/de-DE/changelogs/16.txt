@@ -1,0 +1,6 @@
+- Suche im ganzen Konto, mit Sprung in den Ordner des Treffers
+- Speicher aufräumen: größte, doppelte und älteste Dateien (Einstellungen)
+- Ganze Ordner herunterladen samt Unterordnern
+- Schneller: Ordner öffnen sofort aus dem Speicher, Änderungen erscheinen gleich, lange Aufgaben lassen sich abbrechen, sparsame Unschärfe wählbar
+- Behoben: hochgeladene Dateien fehlten in der Liste
+- Behoben: das Sichern konnte nach vielen Uploads den Zugriff auf seine Ordner verlieren

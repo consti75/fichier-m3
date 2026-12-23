@@ -25,6 +25,10 @@ import androidx.compose.foundation.layout.ColumnScope
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Intent
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.automirrored.outlined.QueueMusic
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Shuffle
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.FilterChip
 import io.github.consti75.fichierm3.AccountIndex
@@ -414,7 +418,9 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
                 if (selecting) model.toggle(e)
                 else when (e) {
                     is Entry.Folder -> model.open(e.folder)
-                    is Entry.File -> dialog = BrowserDialog.FileActions(e.file)
+                    is Entry.File ->
+                        if (settings.tapOpens && model.canOpen(e.file)) model.openHere(e.file, entries.mapNotNull { (it as? Entry.File)?.file })
+                        else dialog = BrowserDialog.FileActions(e.file)
                 }
             }
             val onLongClick: (Entry) -> Unit = { e -> model.toggle(e) }
@@ -451,7 +457,7 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
                 ) {
                     item(span = { GridItemSpan(maxLineSpan) }) { Column { header() } }
                     items(entries, key = { it.key }, contentType = { if (it is Entry.Folder) 0 else 1 }) { e ->
-                        GridTile(e, e.key in state.selection, { onClick(e) }, { onLongClick(e) })
+                        GridTile(e, e.key in state.selection, selecting, { onClick(e) }, { onLongClick(e) }, { onMore(e) })
                     }
                 }
             } else {
@@ -541,6 +547,8 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
             onShowFolder = if (everywhere) ({ dialog = null; model.openFolderOf(d.file) { searching = false } }) else null,
             onJd = { dialog = null; sendToJDownloader(context, listOf(d.file.url)) },
             onStats = { dialog = null; model.statsFile(d.file) { dialog = BrowserDialog.Stats(d.file.name, listOf(it)) } },
+            onOpenHere = { dialog = null; model.openHere(d.file, entries.mapNotNull { (it as? Entry.File)?.file }) },
+            onEnqueue = { dialog = null; model.enqueue(listOf(d.file)) },
             onPlay = { dialog = null; model.play(d.file, ::startIntent) },
             onShare = { dialog = null; shareText(context, d.file.name, d.file.url) },
             onCopyLink = { dialog = null; copyLink(d.file.url) },
@@ -557,6 +565,7 @@ fun BrowserScreen(model: MainViewModel, snackbar: SnackbarHostState) {
             readOnly = state.inForeignShare || d.folder.owner != null,
             onDismiss = { dialog = null },
             onOpen = { dialog = null; model.open(d.folder) },
+            onPlay = { shuffle -> dialog = null; model.playFolder(d.folder, shuffle) },
             onDownload = { dialog = null; model.download(listOf(Entry.Folder(d.folder))) },
             onJd = { dialog = null; model.collectLinks(listOf(Entry.Folder(d.folder))) { sendToJDownloader(context, it) } },
             onStats = { dialog = null; model.collectStatsFiles(d.folder) { dialog = BrowserDialog.Stats(d.folder.name, it) } },
@@ -797,7 +806,7 @@ internal fun EntryIcon(entry: Entry, selected: Boolean, big: Boolean = false) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun GridTile(entry: Entry, selected: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun GridTile(entry: Entry, selected: Boolean, selecting: Boolean, onClick: () -> Unit, onLongClick: () -> Unit, onMore: () -> Unit) {
     val context = LocalContext.current
     Card(
         colors = CardDefaults.cardColors(containerColor = Color.Transparent),
@@ -810,6 +819,9 @@ private fun GridTile(entry: Entry, selected: Boolean, onClick: () -> Unit, onLon
         Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.fillMaxWidth().aspectRatio(1.6f), contentAlignment = Alignment.Center) {
                 EntryIcon(entry, selected, big = true)
+                if (!selecting) {
+                    IconButton(onClick = onMore, modifier = Modifier.align(Alignment.TopEnd)) { Icon(Icons.Outlined.MoreVert, tr(R.string.more)) }
+                }
             }
             Text(
                 entry.name,
@@ -946,6 +958,8 @@ private fun FileSheet(
     onShowFolder: (() -> Unit)?,
     onJd: () -> Unit,
     onStats: () -> Unit,
+    onOpenHere: () -> Unit,
+    onEnqueue: () -> Unit,
     onPlay: () -> Unit,
     onShare: () -> Unit,
     onCopyLink: () -> Unit,
@@ -966,11 +980,16 @@ private fun FileSheet(
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
             )
             HorizontalDivider(Modifier.padding(vertical = 4.dp))
+            when {
+                file.isVideo || file.isAudio -> SheetAction(Icons.Outlined.PlayCircle, tr(R.string.play), null, onOpenHere)
+                file.isImage -> SheetAction(Icons.Outlined.Image, tr(R.string.image_view), null, onOpenHere)
+            }
+            if (file.isAudio) SheetAction(Icons.AutoMirrored.Outlined.QueueMusic, tr(R.string.player_enqueue), null, onEnqueue)
             SheetAction(Icons.Outlined.CloudDownload, tr(R.string.download), tr(R.string.download_sub), onDownload)
             if (onShowFolder != null) SheetAction(Icons.Outlined.Folder, tr(R.string.show_folder), null, onShowFolder)
             SheetAction(Icons.AutoMirrored.Outlined.Send, tr(R.string.send_to_jd), tr(R.string.send_to_jd_sub), onJd)
             if (file.isVideo || file.isAudio) {
-                SheetAction(Icons.Outlined.PlayCircle, tr(R.string.play), tr(R.string.play_sub), onPlay)
+                SheetAction(Icons.AutoMirrored.Outlined.OpenInNew, tr(R.string.play_external), tr(R.string.play_sub), onPlay)
             }
             SheetAction(Icons.Outlined.Share, tr(R.string.share_link), null, onShare)
             SheetAction(Icons.Outlined.Link, tr(R.string.copy_link), null, onCopyLink)
@@ -999,6 +1018,7 @@ private fun FolderSheet(
     readOnly: Boolean,
     onDismiss: () -> Unit,
     onOpen: () -> Unit,
+    onPlay: (shuffle: Boolean) -> Unit,
     onDownload: () -> Unit,
     onJd: () -> Unit,
     onStats: () -> Unit,
@@ -1017,6 +1037,8 @@ private fun FolderSheet(
             )
             HorizontalDivider(Modifier.padding(vertical = 4.dp))
             SheetAction(Icons.Outlined.Folder, tr(R.string.open), null, onOpen)
+            SheetAction(Icons.Outlined.PlayCircle, tr(R.string.play_folder), tr(R.string.play_folder_sub), { onPlay(false) })
+            SheetAction(Icons.Outlined.Shuffle, tr(R.string.play_folder_shuffle), null, { onPlay(true) })
             SheetAction(Icons.Outlined.CloudDownload, tr(R.string.download), tr(R.string.download_folder_sub), onDownload)
             SheetAction(Icons.AutoMirrored.Outlined.Send, tr(R.string.send_to_jd), tr(R.string.send_to_jd_folder_sub), onJd)
             SheetAction(Icons.Outlined.QueryStats, tr(R.string.download_stats), tr(R.string.download_stats_sub), onStats)
@@ -1037,7 +1059,7 @@ private fun FolderSheet(
  * Tippen daneben oder Zurück.
  */
 @Composable
-private fun AppSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+internal fun AppSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     val glassEnabled = LocalGlassEnabled.current
     val context = LocalContext.current
     Dialog(
@@ -1111,7 +1133,7 @@ private fun AppSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() 
 }
 
 @Composable
-private fun SheetAction(icon: ImageVector, title: String, subtitle: String?, onClick: () -> Unit, destructive: Boolean = false) {
+internal fun SheetAction(icon: ImageVector, title: String, subtitle: String?, onClick: () -> Unit, destructive: Boolean = false) {
     val color = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
     ListItem(
         modifier = Modifier.combinedClickableCompat(onClick),

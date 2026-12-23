@@ -1,0 +1,3 @@
+- Eigener Player für Musik und Videos, auf Basis der freien Player Media3/ExoPlayer und FFmpeg
+- Musik-Ansicht mit großem Titelbild und passenden Farben, Mini-Player, Warteschlange, Zufall, Wiederholen, mitlaufendem Songtext, Wiedergabe im Hintergrund und auf dem Sperrbildschirm
+- Videos mit Untertiteln, Tonspur-Wahl, kleinem Fenster, Gesten für Helligkeit, Lautstärke und Spulen, Bediensperre

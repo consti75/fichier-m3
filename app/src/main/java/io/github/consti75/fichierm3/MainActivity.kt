@@ -20,6 +20,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Folder
@@ -48,7 +49,13 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
+import io.github.consti75.fichierm3.player.PlayerHub
+import io.github.consti75.fichierm3.player.VideoActivity
 import io.github.consti75.fichierm3.ui.BrowserScreen
+import io.github.consti75.fichierm3.ui.ImageViewer
+import io.github.consti75.fichierm3.ui.MINI_PLAYER_SPACE
+import io.github.consti75.fichierm3.ui.MiniPlayer
+import io.github.consti75.fichierm3.ui.NowPlayingScreen
 import io.github.consti75.fichierm3.ui.FichierTheme
 import io.github.consti75.fichierm3.ui.GlassBackdrop
 import io.github.consti75.fichierm3.ui.GlassBarDefaults
@@ -71,6 +78,9 @@ class MainActivity : ComponentActivity() {
     /** Tab, der von außen (Benachrichtigung) geöffnet werden soll. */
     private val requestedTab = MutableStateFlow<Int?>(null)
 
+    /** Musik-Ansicht öffnen (Tipp auf die Benachrichtigung). */
+    private val requestedPlayer = MutableStateFlow(false)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         L.ctx = this
@@ -80,7 +90,7 @@ class MainActivity : ComponentActivity() {
             val settings by model.settings.state.collectAsState()
             FichierTheme(settings) {
                 CompositionLocalProvider(LocalGlassEnabled provides settings.glassBlur, LocalGlassSaver provides settings.blurSaver) {
-                    Surface(Modifier.fillMaxSize()) { App(model, requestedTab) }
+                    Surface(Modifier.fillMaxSize()) { App(model, requestedTab, requestedPlayer) }
                 }
             }
         }
@@ -105,6 +115,9 @@ class MainActivity : ComponentActivity() {
     private fun handleIntent(intent: Intent?) {
         intent ?: return
         if (intent.getBooleanExtra(EXTRA_OPEN_TRANSFERS, false)) requestedTab.value = 1
+        if (intent.getBooleanExtra(EXTRA_OPEN_PLAYER, false)) {
+            if (PlayerHub.get(this).state.value.video) startActivity(Intent(this, VideoActivity::class.java)) else requestedPlayer.value = true
+        }
         val shared: List<Uri> = when (intent.action) {
             Intent.ACTION_SEND -> listOfNotNull(intent.parcelable(Intent.EXTRA_STREAM))
             Intent.ACTION_SEND_MULTIPLE -> intent.parcelableList(Intent.EXTRA_STREAM)
@@ -127,6 +140,7 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_OPEN_TRANSFERS = "open_transfers"
+        const val EXTRA_OPEN_PLAYER = "open_player"
     }
 }
 
@@ -139,7 +153,7 @@ private val destinations = listOf(
 )
 
 @Composable
-private fun App(model: MainViewModel, requestedTab: MutableStateFlow<Int?>) {
+private fun App(model: MainViewModel, requestedTab: MutableStateFlow<Int?>, requestedPlayer: MutableStateFlow<Boolean>) {
     val api by model.apiState.collectAsState()
     if (api == null) {
         LoginScreen(model)
@@ -154,6 +168,12 @@ private fun App(model: MainViewModel, requestedTab: MutableStateFlow<Int?>) {
     LaunchedEffect(requested) {
         requested?.let { tab = it; requestedTab.value = null }
     }
+    val hub = remember { PlayerHub.get(model.getApplication()) }
+    val music by remember { hub.state.map { it.active && !it.video }.distinctUntilChanged() }.collectAsState(false)
+    var showPlayer by rememberSaveable { mutableStateOf(false) }
+    val playerWanted by requestedPlayer.collectAsState()
+    LaunchedEffect(playerWanted) { if (playerWanted) { showPlayer = true; requestedPlayer.value = false } }
+    LaunchedEffect(model.openPlayerTick) { if (model.openPlayerTick > 0) showPlayer = true }
     LaunchedEffect(Unit) { model.messages.collect { snackbar.showSnackbar(it) } }
 
     // Benachrichtigungen für den Fortschritt von Übertragungen (Android 13+ fragt nach).
@@ -177,7 +197,11 @@ private fun App(model: MainViewModel, requestedTab: MutableStateFlow<Int?>) {
 
     Box(Modifier.fillMaxSize()) {
         CompositionLocalProvider(
-            LocalBottomBarSpace provides if (showBar) GlassBarDefaults.BottomBarSpace else 0.dp,
+            LocalBottomBarSpace provides when {
+                !showBar -> 0.dp
+                music -> GlassBarDefaults.BottomBarSpace + MINI_PLAYER_SPACE
+                else -> GlassBarDefaults.BottomBarSpace
+            },
         ) {
             GlassBackdrop(
                 Modifier
@@ -206,6 +230,8 @@ private fun App(model: MainViewModel, requestedTab: MutableStateFlow<Int?>) {
             modifier = Modifier.align(Alignment.BottomCenter),
         ) {
             CompositionLocalProvider(LocalGlassHaze provides if (blur) hazeState else null) {
+                Column {
+                if (music) MiniPlayer(hub, onOpen = { showPlayer = true })
                 GlassPillBar(
                     items = destinations.mapIndexed { i, d ->
                         GlassPillItem(
@@ -219,7 +245,21 @@ private fun App(model: MainViewModel, requestedTab: MutableStateFlow<Int?>) {
                     },
                     showLabels = settings.barLabels,
                 )
+                }
             }
         }
+
+        AnimatedVisibility(
+            visible = showPlayer && music,
+            enter = slideInVertically(tween(280)) { it } + fadeIn(),
+            exit = slideOutVertically(tween(220)) { it } + fadeOut(),
+        ) {
+            NowPlayingScreen(
+                hub,
+                onClose = { showPlayer = false },
+                onDownload = { model.downloadFiles(listOf(it)) },
+            )
+        }
+        model.viewer?.let { ImageViewer(it, onClose = { model.viewer = null }, onDownload = { f -> model.downloadFiles(listOf(f)) }) }
     }
 }

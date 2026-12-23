@@ -1,0 +1,3 @@
+- Built-in player for music and videos, based on the free engines Media3/ExoPlayer and FFmpeg
+- Music view with large cover in matching colours, mini player, queue, shuffle, repeat, lyrics that follow the song, playback in the background and on the lock screen
+- Videos with subtitles, audio track selection, small floating window, gestures for brightness, volume and seeking, control lock

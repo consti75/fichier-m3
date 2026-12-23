@@ -1,0 +1,6 @@
+- Search your whole account and jump to the folder of a result
+- Clean up storage: largest, duplicate and oldest files (Settings)
+- Download whole folders including subfolders
+- Faster: folders open instantly from memory, changes appear at once, long tasks can be cancelled, optional economical blur
+- Fixed: uploaded files did not show up in the list
+- Fixed: the backup could lose access to its folders after many uploads

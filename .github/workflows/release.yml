@@ -44,8 +44,15 @@ jobs:
             echo "::error::Release v$VERSION gibt es schon – erst versionName erhöhen."
             exit 1
           fi
+          # Neuigkeiten: .github/releases/<version>.md, alle Versionen seit dem letzten Release
+          if [ ! -s ".github/releases/$VERSION.md" ]; then
+            echo "::error::.github/releases/$VERSION.md fehlt (Neuigkeiten dieser Version)."
+            exit 1
+          fi
+          LAST=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=1" --jq '.[0].tag_name // "v0"')
+          python3 .github/release_notes.py "$VERSION" "${LAST#v}" > notes.md
           gh release create "v$VERSION" "$APK" \
             --target "$GITHUB_SHA" \
             --title "Fichier M3 $VERSION" \
-            --notes-file .github/release-notes.md \
+            --notes-file notes.md \
             --latest

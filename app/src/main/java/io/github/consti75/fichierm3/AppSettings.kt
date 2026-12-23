@@ -21,6 +21,8 @@ data class Settings(
     val sort: SortOrder = SortOrder.NAME,
     val sortDescending: Boolean = false,
     val grid: Boolean = false,
+    /** Antippen spielt Musik/Videos ab und zeigt Bilder, statt das Menü zu öffnen. */
+    val tapOpens: Boolean = true,
 )
 
 /** Einfache Einstellungen in SharedPreferences, als StateFlow für die Oberfläche. */
@@ -50,6 +52,7 @@ class AppSettings private constructor(context: Context) {
             .putString("sort", next.sort.name)
             .putBoolean("sort_desc", next.sortDescending)
             .putBoolean("grid", next.grid)
+            .putBoolean("tap_opens", next.tapOpens)
             .apply()
     }
 
@@ -65,6 +68,7 @@ class AppSettings private constructor(context: Context) {
         sort = enumOr(prefs.getString("sort", null), SortOrder.NAME),
         sortDescending = prefs.getBoolean("sort_desc", false),
         grid = prefs.getBoolean("grid", false),
+        tapOpens = prefs.getBoolean("tap_opens", true),
     )
 
     private inline fun <reified E : Enum<E>> enumOr(name: String?, default: E): E =
